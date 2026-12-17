@@ -3,8 +3,6 @@
 
 """
     function gen_rand_id()
-using Base: diff_names
-using Base: diff_names
 
 Generates a random id.
 """
@@ -120,9 +118,9 @@ in the output `Index`.
 function combineinds(inds::Vector{Index{Int}};
                      maxdim::Union{Nothing, Int} = nothing, 
                      kwargs...)::Index{Int}
-    sumdim = sum(x -> dim(x), inds)     
-    !isnothing(maxdim) && sumdim > maxdim && (sumdim = maxdim)
-    return Index(sumdim; kwargs...)
+    proddim = prod(x -> dim(x), inds)     
+    !isnothing(maxdim) && proddim > maxdim && (proddim = maxdim)
+    return Index(proddim; kwargs...)
 end
 
 function combineinds(inds::Vector{Index{QNBlocks}};
@@ -182,9 +180,9 @@ in the output `Index`.
 function indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}};
                            maxdim::Union{Nothing, Int} = nothing,
                            kwargs...)::Index{Int}
-    sumdim = min(sum(x -> dim(x), inds1), sum(x -> dim(x), inds2))
-    !isnothing(sumdim) && sumdim > maxdim && (sumdim = maxdim)
-    return Index(sumdim; kwargs...)
+    proddim = min(prod(x -> dim(x), inds1), prod(x -> dim(x), inds2))
+    !isnothing(maxdim) && proddim > maxdim && (proddim = maxdim)
+    return Index(proddim; kwargs...)
 end
 
 function indexintersection(inds1::Vector{Index{QNBlocks}},

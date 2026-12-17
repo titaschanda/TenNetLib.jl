@@ -166,7 +166,7 @@ function Base.eltype(env::LinkTensorsTTN, psi::TTN)
     elt = Bool
     for ll in links
         if haskey(env, ll)
-            elt = promote_type(elt, eltype(env[ll]))
+            elt = promote_type(elt, _scalartype(env[ll]))
         end
     end
     return elt

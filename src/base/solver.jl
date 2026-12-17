@@ -47,14 +47,14 @@ end
 """
     function exp_solver(env, phi0::ITensor, time_step::Union{Float64, ComplexF64}; kwargs...)
 
-Exponentiation solver to find `exp(env * phi0 * time_step)`.
+Exponentiation solver to find `exp(time_step * env) * phi0`.
 
 #### Named arguments for `solver` and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`
  - `solver_tol::Float64 = 1E-12`.
  - `solver_krylovdim::Int = 30`.
- - `solver_maxiter::Int = 10`.
+ - `solver_maxiter::Int = 100`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = true`.
  - `solver_check_convergence::Bool = true`.
@@ -66,9 +66,6 @@ See the documentation of KrylovKit.jl.
 function exp_solver(env, phi0::ITensor,
                     time_step::Union{Float64, ComplexF64}; 
                     kwargs...)::Tuple{Float64, ITensor}
-    if isnothing(time_step)
-        error("`exp_solver()` is not defined with `time_step=$time_step` !!")
-    end
     solver_kwargs = (;
                      ishermitian = get(kwargs, :ishermitian, true),
                      tol = get(kwargs, :solver_tol, 1E-12),
@@ -79,9 +76,9 @@ function exp_solver(env, phi0::ITensor,
                      )
     psi, info = exponentiate(env, time_step, phi0; solver_kwargs...)
 
-    check_conv = get(kwargs, :solver_check_convergence, false)
+    check_conv = get(kwargs, :solver_check_convergence, true)
     if check_conv && info.converged < 1
-        error("`eig_solver()` not converged !!")
+        error("`exp_solver()` not converged !!")
     end
 
     return NaN, psi

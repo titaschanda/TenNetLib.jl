@@ -132,16 +132,20 @@ end
     function addedge!(graph::Graph{T}, node1::T, node2::T) where T
 
 Adds an edge between `node1` and `node2`. If `node1` or `node2` are not present in
-the `Graph`, they are added.
+the `Graph`, they are added. If `node1` and `node2` are same, throws an error.
 """
 function addedge!(graph::Graph{T}, node1::T, node2::T)::Nothing where T    
+    if node1 == node2
+        error("`addedge!()`: Cannot add an edge between `node=$node1` and itself !!")
+    end
+
     if hasnode(graph, node1)
-        node1 != node2 &&  push!(graph[node1], node2)
+        push!(graph[node1], node2)
     else
         graph[node1] = Set(T[node2])
     end  
     if hasnode(graph, node2)
-        node1 != node2 && push!(graph[node2], node1)
+        push!(graph[node2], node1)
     else
         graph[node2] = Set(T[node1])
     end    

@@ -32,7 +32,7 @@ Base.length(model::CouplingModel) = length(model.sites)
 
 Shallow copy of `CouplingModel`.
 """
-Base.copy(model::CouplingModel) = CouplingModel(Base.copy(model.sites), Base.copy(terms))
+Base.copy(model::CouplingModel) = CouplingModel(Base.copy(model.sites), Base.copy(model.terms))
 
 #################################################################################
 
@@ -111,20 +111,20 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
         new_cmterms = Vector2{ITensor}(undef, length(chunks))
 
         @threaded_loop for ii = 1 : length(chunks)          
-            new_cmterms[ii] = _chunksum_cmterms(cmterms[chunks[ii]],
-                                                chunksize,
-                                                maxdim,
-                                                mindim,
-                                                cutoff,
-                                                svd_alg)
+            new_cmterms[ii] = _chunksum_cm_terms(cmterms[chunks[ii]],
+                                                 chunksize,
+                                                 maxdim,
+                                                 mindim,
+                                                 cutoff,
+                                                 svd_alg)
         end
 
-        return _chunksum_cmterms(new_cmterms,
-                                 chunksize,
-                                 maxdim,
-                                 mindim,
-                                 cutoff,
-                                 svd_alg)
+        return _chunksum_cm_terms(new_cmterms,
+                                  chunksize,
+                                  maxdim,
+                                  mindim,
+                                  cutoff,
+                                  svd_alg)
     end
 end
 
@@ -136,7 +136,7 @@ end
                        merge::Bool = true,
                        maxdim::Int = typemax(Int),
                        mindim::Int = 1,
-                       cutoff::Float64 = Float64_threashold(),
+                       cutoff::Float64 = Float64_threshold(),
                        svd_alg::String = "divide_and_conquer",
                        chunksize::Int = 12) where {T1 <: Number, T2}
 
@@ -146,7 +146,7 @@ Internal helper function for the construction of `CouplingModel`.
  - `merge::Bool = true`.
  - `maxdim::Int = typemax(Int)`.
  - `mindim::Int = 1`.
- - `cutoff::Float64 = Float64_threashold()`.
+ - `cutoff::Float64 = Float64_threshold()`.
  - `svd_alg::String = "divide_and_conquer"`.
  - `chunksize::Int = 12`.
 """
@@ -155,7 +155,7 @@ function _initCouplingModel(os::OpStrings{T1},
                             merge::Bool = true,
                             maxdim::Int = typemax(Int),
                             mindim::Int = 1,
-                            cutoff::Float64 = Float64_threashold(),
+                            cutoff::Float64 = Float64_threshold(),
                             svd_alg::String = "divide_and_conquer",
                             chunksize::Int = 12
                             )::Vector{IDTensors} where {T1 <: Number, T2}
@@ -164,14 +164,18 @@ function _initCouplingModel(os::OpStrings{T1},
     collected_tensors = Dict{Vector{Int}, Vector2{ITensor}}()
 
     os = removeIdsZeros(os)
-    os = bosonize(os, sites)
-    os = mergeterms(os)
-    
+
     for term in os
-        
         if minsite(term) < 1 || maxsite(term) > numsites
             error("`CouplingModel()`: Out-of-bounds error in OpStrings !!")
         end
+    end
+
+    os = bosonize(os, sites)
+    os = mergeterms(os)
+    os = removeIdsZeros(os) # Terms may cancel each other after merging
+    
+    for term in os
         
         coeff = coefficient(term)
         ops = operators(term)
@@ -259,7 +263,7 @@ Constructor of the `CouplingModel` from `os::OpStrings` and `sites::Vector{Index
    in larger virtual dimension. Otherwise, all the terms have virtual dimension one.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_Threshold()`: Cutoff for SVD truncation.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `svd_alg::String = "divide_and_conquer"`.
  - `chunksize::Int = 12`.
 
@@ -314,7 +318,7 @@ Resultant `CouplingModel` is the sum of `os` and the `mpo`.
    in larger virtual dimension. Otherwise, all the terms have virtual dimension one.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_Threshold()`: Cutoff for SVD truncation.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `svd_alg::String = "divide_and_conquer"`.
  - `chunksize::Int = 12`.
 """
@@ -339,7 +343,7 @@ function CouplingModel(os::OpStrings{T1},
                                chunksize
                                )
 
-    replacetags!(linkinds, mpo, "Link", "OpLink")
+    mpo = replacetags(linkinds, mpo, "Link", "OpLink")
     id = gen_rand_id()
     for b = 1 : numsites
         terms[b][id] = mpo[b]

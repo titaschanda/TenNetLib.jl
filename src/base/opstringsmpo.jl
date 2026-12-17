@@ -113,13 +113,19 @@ function ITensorMPS.MPO(os::OpStrings{T1},
     
     numsites::Int = length(sites)
     os = removeIdsZeros(os)
-    os = bosonize(os, sites)
-    os = mergeterms(os)
-    
-    for term in os 
+
+    for term in os
         if minsite(term) < 1 || maxsite(term) > numsites
             error("`MPO()`: Out-of-bounds error in OpStrings !!")
         end
+    end
+
+    os = bosonize(os, sites)
+    os = mergeterms(os)
+    os = removeIdsZeros(os) # Terms may cancel each other after merging
+
+    if length(os) == 0
+        error("`MPO()`: No non-zero term in OpStrings !!")
     end
     
     numterms = length(os)

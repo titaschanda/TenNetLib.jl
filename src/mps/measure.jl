@@ -61,9 +61,6 @@ end
     function entropy(psi::MPS, bond::Int)
 
 Compute von Neumann entropy of a given MPS `psi` at `bond`.
-
-**Note:** Since both ITensors.jl and ITensorMPS.jl export a function named
-`entropy()`, this function must be explicitly called as `TenNetLib.entropy().`
 """
 function entropy(psi::MPS, bond::Int)::Float64
     eigs = _bond_spectrum(psi, bond)
@@ -79,9 +76,6 @@ Compute von Neumann entropies of a given MPS `psi` at all the bonds.
 
 Optionally, for specific bonds, keyword argument `bonds` can be specified, e.g.,
 `bonds = [1, 2, 3]`.
-
-**Note:** Since both ITensors.jl and ITensorMPS.jl export a function named
-`entropy()`, this function must be explicitly called as `TenNetLib.entropy().`
 """
 function entropy(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing)::Vector{Float64}
     N = length(psi)    

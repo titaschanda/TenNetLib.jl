@@ -50,7 +50,7 @@ Base.copy(params::DMRGParams) = DMRGParams(Base.copy(params.maxdim),
 
 """
     function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int}, 
-                        cutoff::Union{Vector{Float64}, Float64, Int} = _Float64_Threshold,
+                        cutoff::Union{Vector{Float64}, Float64, Int} = Float64_threshold(),
                         noise::Union{Vector{Float64}, Float64, Int} = 0.0,
                         noisedecay::Union{Vector{Float64}, Float64, Int} = 1.0,
                         disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))

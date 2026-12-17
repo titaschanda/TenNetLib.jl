@@ -34,7 +34,11 @@ import ITensorMPS:
     site_range,
     truncate,
     rproj,
-    lproj
+    lproj,
+    coefficient,
+    contract,
+    entropy,
+    product
 
 
 

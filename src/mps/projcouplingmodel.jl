@@ -111,11 +111,11 @@ end
 Returns the element type (e.g., `Float64` or `ComplexF64`) of `ProjCouplingModel`.
 """
 function Base.eltype(P::ProjCouplingModel)
-    elt = eltype(lproj(P))
+    elt = _scalartype(lproj(P))
     for j in site_range(P)
-        elt = promote_type(elt, eltype(P.M[j]))
+        elt = promote_type(elt, _scalartype(P.M[j]))
     end
-    return promote_type(elt, eltype(rproj(P)))
+    return promote_type(elt, _scalartype(rproj(P)))
 end
 
 #################################################################################

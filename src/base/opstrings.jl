@@ -75,13 +75,13 @@ Base.length(opstr::OpString) = Base.length(opstr.ops)
 #################################################################################
 
 """
-    function isless(opstr1::OpString{T1},
-                    opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
+    function Base.isless(opstr1::OpString{T1},
+                         opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
 
 Comparisions between two `OpStrings` required for sorting.
 """
-function isless(opstr1::OpString{T1},
-                opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
+function Base.isless(opstr1::OpString{T1},
+                     opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
     ops1 = operators(opstr1)
     ops2 = operators(opstr2)
 
@@ -97,7 +97,8 @@ end
 """
     function removeIds(opstr::OpString{T}) where {T <: Number}
 
-Returns an `OpString` with all "Id" operators removed from the original.
+Returns an `OpString` with all "Id" operators removed from the original. If the original
+has only "Id" operators (i.e., a constant term), the first one is kept.
 """
 function removeIds(opstr::OpString{T})::OpString{T} where {T <: Number}
     coeff = opstr.coeff
@@ -106,6 +107,7 @@ function removeIds(opstr::OpString{T})::OpString{T} where {T <: Number}
     hasId = any(x -> x.first == "Id", ops)
     if hasId
         newops = filter(x -> x.first != "Id", ops)
+        length(newops) == 0 && (newops = ops[begin:begin])
         return OpString(coeff, newops)
     else
         return opstr
@@ -142,6 +144,8 @@ Collection of `OpString`s.
     os += 1, "Sx" => i, "Sx" => j, "Sx" => k, ....
     os += "Sx" => i, "Sx" => j, "Sx" => k, ....
 
+For large number of terms, use in-place `add!` instead.
+
 #### Example:
     os = OpStrings()    
     for j=1:N-1
@@ -163,34 +167,67 @@ OpStrings() = Vector{OpString{ComplexF64}}()
 
 #################################################################################
 
-Base.:+(os::OpStrings{T}, 
-        term::Tuple{Number, Vararg{Pair{String, Int}}}) where T <: Number = 
-            push!(os, OpString(T(term[1]), collect(term[2:end])))
+"""
+    function ITensorMPS.add!(os::OpStrings, coeff::Number, ops::Pair{String, Int}...)
+    function ITensorMPS.add!(os::OpStrings, ops::Pair{String, Int}...)
+    function ITensorMPS.add!(os::OpStrings, coeff::Number, ops::Vector{Pair{String, Int}})
+    function ITensorMPS.add!(os::OpStrings, ops::Vector{Pair{String, Int}})
+    function ITensorMPS.add!(os::OpStrings, term::Tuple)
 
-Base.:+(os::OpStrings{T}, 
-        term::Tuple{Vararg{Pair{String, Int}}}) where T <: Number = 
-            push!(os, OpString(T(1.0), collect(term[1:end])))
+Adds a term to `os::OpStrings` in-place. If `coeff` is not given, it is set to `1`.
 
-Base.:+(os::OpStrings{T}, 
-        term::Pair{String, Int}) where T <: Number = 
-            push!(os, OpString(T(1.0), typeof(term)[term]))
+**Note**: `os += term` creates a new `OpStrings` by copying `os` every time. For large number
+of terms, `add!` is much faster.
 
-Base.:+(os::OpStrings{T}, 
+#### Example:
+    os = OpStrings()    
+    for j=1:N-1
+        add!(os, 1, "Sz" => j, "Sz" => j+1)
+        add!(os, 0.5, "S+" => j, "S-" => j+1)
+        add!(os, 0.5, "S-" => j, "S+" => j+1)
+    end
+"""
+ITensorMPS.add!(os::OpStrings{T}, 
+                coeff::Number, 
+                ops::Vector{Pair{String, Int}}) where T <: Number = 
+                    push!(os, OpString(T(coeff), copy(ops)))
+
+ITensorMPS.add!(os::OpStrings, ops::Vector{Pair{String, Int}}) = add!(os, 1.0, ops)
+
+ITensorMPS.add!(os::OpStrings, 
+                coeff::Number, 
+                op1::Pair{String, Int}, 
+                ops::Pair{String, Int}...) = add!(os, coeff, [op1, ops...])
+
+ITensorMPS.add!(os::OpStrings, 
+                op1::Pair{String, Int}, 
+                ops::Pair{String, Int}...) = add!(os, 1.0, [op1, ops...])
+
+ITensorMPS.add!(os::OpStrings, term::Tuple) = add!(os, term...)
+
+#################################################################################
+
+Base.:+(os::OpStrings, 
+        term::Tuple{Number, Vararg{Pair{String, Int}}}) = add!(copy(os), term)
+
+Base.:+(os::OpStrings, 
+        term::Tuple{Vararg{Pair{String, Int}}}) = add!(copy(os), term)
+
+Base.:+(os::OpStrings, term::Pair{String, Int}) = add!(copy(os), term)
+
+Base.:+(os::OpStrings, 
         coeff::Number, 
-        ops::Vector{Pair{String, Int}}) where T <: Number = 
-            push!(os, OpString(T{coeff}, ops))
+        ops::Vector{Pair{String, Int}}) = add!(copy(os), coeff, ops)
 
-Base.:+(os::OpStrings{T}, 
-        ops::Vector{Pair{String, Int}}) where T <: Number = 
-            push!(os, OpString(T{1.0}, ops))
+Base.:+(os::OpStrings, ops::Vector{Pair{String, Int}}) = add!(copy(os), ops)
 
 #################################################################################
 
 """
     function removeIdsZeros(os::OpStrings{T}) where {T <: Number}
 
-Returns an `OpStrings` with all "Id" operators removed from the original,
-as well as any `OpString` term that has `coeff` less than `Float64_threshold()`.
+Returns an `OpStrings` with all "Id" operators removed from the original (except for
+constant terms, see [`removeIds`](@ref)), as well as any `OpString` term that has `coeff` less than `Float64_threshold()`.
 """
 function removeIdsZeros(os::OpStrings{T})::OpStrings{T} where T <: Number
     osnew = removeIds.(os)

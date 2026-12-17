@@ -66,27 +66,29 @@ parallel loop is being executed.
     end
 """
 macro threaded_loop(code)
-    return esc(:(
+    return quote
         if using_threaded_loop() && Threads.nthreads() > 1
 
             blas_nthreads = BLAS.get_num_threads()
-            blas_nthreads > 1 && BLAS.set_num_threads(1)
-
             using_threaded_bsp = ITensors.using_threaded_blocksparse()
-            using_threaded_bsp && ITensors.disable_threaded_blocksparse()
-
             strd_nthreads = ITensors.Strided.get_num_threads()
-            strd_nthreads > 1 && ITensors.Strided.set_num_threads(1)
-            
-            Threads.@threads($code)
 
-            blas_nthreads > 1 && BLAS.set_num_threads(blas_nthreads)
-            using_threaded_bsp && ITensors.enable_threaded_blocksparse()
-            strd_nthreads > 1 && ITensors.Strided.set_num_threads(strd_nthreads)
+            try
+                blas_nthreads > 1 && BLAS.set_num_threads(1)
+                using_threaded_bsp && ITensors.disable_threaded_blocksparse()
+                strd_nthreads > 1 && ITensors.Strided.set_num_threads(1)
+                
+                $(esc(:(Base.Threads.@threads $code)))
+            finally
+                # Restore the settings even if the loop throws an error
+                blas_nthreads > 1 && BLAS.set_num_threads(blas_nthreads)
+                using_threaded_bsp && ITensors.enable_threaded_blocksparse()
+                strd_nthreads > 1 && ITensors.Strided.set_num_threads(strd_nthreads)
+            end
         else
-            $code
+            $(esc(code))
         end
-    ))
+    end
 end
 
 #################################################################################
