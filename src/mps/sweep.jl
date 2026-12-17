@@ -234,8 +234,8 @@ that bond in the subsequent halfsweep, otherwise performs two-site update.
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
- - `solver_krylovdim::Int = 3` if `eig_solver`, `30` if `exp_solver`.
- - `solver_maxiter::Int = 1` if `eig_solver`, `100` if `exp_solver`.
+ - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
+ - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false` if `eig_solver`, `true` if `exp_solver`.
  - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`.
@@ -243,10 +243,11 @@ See the documentation of KrylovKit.jl.
 
 #### Arguments for Global Subspace Expansion and their default values:
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
- - `extension_applyH_cutoff::Float64 = 0.0`: Cutoff for the application of the MPO to the MPS.
- - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 1`: Maximum bond/link dimension
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application of
+   the MPO to the MPS.
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link dimension
    for the application of the MPO to the MPS.
- - `extension_cutoff::Float64 = 1E-10`: Cutoff for the basis extension step in GSE.
+ - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Change in Energy ΔE. It is complex if `ishermitian == false`.
@@ -487,7 +488,7 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
     for j in reverse(2:N)
         # SVD psi[j] to compute B
         linds = (s[j - 1], linkind(psi, j - 1))
-        _, S, B = svd(psi[j], linds...; righttags="Link,l=$j")
+        _, S, B = svd(psi[j], linds...; righttags="Link,l=$(j-1)")
         rinds = uniqueinds(B, S)
 
         # Make projector

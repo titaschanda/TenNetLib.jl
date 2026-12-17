@@ -73,7 +73,7 @@ function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int},
                     cutoff::Union{Vector{Float64}, Float64, Int} = Float64_threshold(),
                     noise::Union{Vector{Float64}, Float64, Int} = 0.0,
                     noisedecay::Union{Vector{Float64}, Float64, Int} = 1.0,
-                    disable_noise_after::Union{Vector{Int}, Int} = -1)
+                    disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
     
     cutoffVec = typeof(cutoff) != Vector{Float64} ?
         fill(Float64(cutoff), length(nsweeps)) : cutoff
@@ -188,7 +188,7 @@ function dmrg!(sysenv::StateEnvs, params::DMRGParams, nsite::Int;
                 elseif !isnothing(enerrgoal)
                     errGoalMet = (abs(enerr) < abs(enerrgoal))
                 elseif !isnothing(enterrgoal)
-                    (abs(enterr) < abs(enterrgoal))
+                    errGoalMet = (abs(enterr) < abs(enterrgoal))
                 end
             end
             

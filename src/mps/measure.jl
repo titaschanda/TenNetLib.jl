@@ -38,18 +38,18 @@ function _bond_spectrum_by_charge(psi::MPS, bond::Int)::Vector{Pair{QN, Vector{F
 
     orthogonalize!(psi, bond)
     inds = uniqueinds(psi[bond], psi[bond+1])
-    _, S, _, _, u, v = svd(psi[bond], inds)
+    _, S, _, _, u, _ = svd(psi[bond], inds)
 
     if !hasqns(u)
         error("`bond_spectrum()`: `by_charge` cannot be `true` for QN non-conserving MPS !!")
     end
 
     ret::Vector{Pair{QN, Vector{Float64}}} = []
-    for ii in 1:length(space(v))
-        jj = findfirst(b -> first(b) + first(space(v)[ii]) == QN(), space(u))
-
-        qn = dir(v) == ITensors.Out ? first(space(v)[ii]) : QN() - first(space(v)[ii])
-        push!(ret, qn => diag(S[Block(jj, ii)]).^2)
+    for b in nzblocks(S)
+        # QN of the left half of the system
+        qnu = first(space(u)[b[1]])
+        qn = dir(u) == ITensors.Out ? qnu : QN() - qnu
+        push!(ret, qn => diag(S[b]).^2)
     end    
     return ret
 end
@@ -95,7 +95,8 @@ If `by_charge == false`, the function returns the full spectrum as a `Vector{Flo
 
 If `by_charge == true`, the spectrum is grouped into different QN sectors, and the result is
 returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN label and its
-associated eigenvalue spectrum.
+associated eigenvalue spectrum. The QN label is the total QN of the left half of the system,
+i.e., of the sites `1:bond`.
 """
 function bond_spectrum(psi::MPS, bond::Int; by_charge = false)
     if by_charge == false
@@ -123,7 +124,8 @@ If `by_charge == false`, the function returns the full spectrum as a `Vector{Vec
 
 If `by_charge == true`, the spectrum is grouped into different QN sectors, and the result is
 returned as a `Vector{Vector{Pair{QN, Vector{Float64}}}}`, where each pair contains a QN label
-and its associated eigenvalue spectrum.
+and its associated eigenvalue spectrum. The QN label is the total QN of the left half of the
+system, i.e., of the sites `1:bond`.
 """
 function bond_spectrum(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing, by_charge = false)
     N = length(psi)    
@@ -210,7 +212,7 @@ function measure(::Type{T}, psi::MPS, opstr::String;
 end
 
 measure(psi::MPS, opstr::String; kwargs...) =
-    measure(ComplexF64, psi, opstr; kwargs)
+    measure(ComplexF64, psi, opstr; kwargs...)
 
 #################################################################################
 

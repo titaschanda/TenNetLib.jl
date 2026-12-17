@@ -139,9 +139,9 @@ Performs Global Subspace Expansion.
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
  - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application
    the MPO to the MPS.
- - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 1`: Maximum bond/link
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
    dimension of the resulting MPS after the application of the MPO to the MPS.
- - `extension_cutoff::Float64 = 1E-10`: Cutoff for the basis extension step in GSE.
+ - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
 krylov_extend!(engine::TDVPEngine{ProjMPO}; kwargs...) =
     krylov_extend!(engine.sysenv; kwargs...)
@@ -153,7 +153,7 @@ krylov_extend!(engine::TDVPEngine{ProjMPO}; kwargs...) =
 
 Returns the (shallow copy of) `SweepData`.
 """
-sweepdata(engine::TDVPEngine) = engine.swdata
+sweepdata(engine::TDVPEngine) = Base.copy(engine.swdata)
 
 #################################################################################
 
@@ -240,7 +240,7 @@ Only applicable for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
  - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application
    the MPO to the MPS.
- - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 1`: Maximum bond/link
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
    dimension of the resulting MPS after the application of the MPO to the MPS.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """

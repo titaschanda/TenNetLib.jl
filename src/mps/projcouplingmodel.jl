@@ -33,12 +33,12 @@ ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M,
 #################################################################################
 
 """
-    Base.copy(M::ProjCouplingModel)
+    Base.copy(P::ProjCouplingModel)
 
 Shallow copy of `ProjCouplingModel`.
 """
-Base.copy(M::ProjCouplingModel) = ProjCouplingModel(M.lpos, M.rpos, M.nsite,
-                                                    Base.copy(M), Base.copy(LR))
+Base.copy(P::ProjCouplingModel) = ProjCouplingModel(P.lpos, P.rpos, P.nsite,
+                                                    Base.copy(P.M), Base.copy(P.LR))
 
 #################################################################################
 
@@ -425,7 +425,7 @@ function ITensorMPS.noiseterm(P::ProjCouplingModel, phi::ITensor, ortho::String)
             (length(oplinkinds) != 0) && setprime!(phitemp, 0, oplinkinds)
             linds = inds(phitemp; tags = "Link,l=$(first(site_range_P)-1)")
             (length(linds) != 0) && setprime!(phitemp, 1, linds)
-            sinds = inds(phitemp; tags = "Site,n=$(first(site_range_P))")
+            sinds = inds(phitemp; id = ITensors.id(siteinds(P.M)[first(site_range_P)]))
             (length(sinds) != 0) && setprime!(phitemp, 1, sinds)
             
             phitemp *= dag(noprime(phitemp))          
@@ -471,7 +471,7 @@ function ITensorMPS.noiseterm(P::ProjCouplingModel, phi::ITensor, ortho::String)
             (length(oplinkinds) != 0) && setprime!(phitemp, 0, oplinkinds)
             rinds = inds(phitemp; tags = "Link,l=$(last(site_range_P))")
             (length(rinds) != 0) && setprime!(phitemp, 1, rinds)
-            sinds = inds(phitemp; tags = "Site,n=$(last(site_range_P))")
+            sinds = inds(phitemp; id = ITensors.id(siteinds(P.M)[last(site_range_P)]))
             (length(sinds) != 0) && setprime!(phitemp, 1, sinds)
             
             phitemp *= dag(noprime(phitemp))

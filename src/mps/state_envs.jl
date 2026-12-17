@@ -72,7 +72,7 @@ function StateEnvs(psi::MPS, Hs::Vector{MPO})
         ITensorMPS.check_hascommoninds(siteinds, H, psi)
         ITensorMPS.check_hascommoninds(siteinds, H, psi')
     end
-    Hs .= permute.(Hs, Ref((linkind, siteinds, linkind)))
+    Hs = permute.(Hs, Ref((linkind, siteinds, linkind)))
     PHS = ProjMPOSum2(Hs)
     return StateEnvs(copy(psi), PHS)
 end
@@ -93,7 +93,7 @@ function StateEnvs(psi::MPS, H::MPO, Ms::Vector{MPS}; weight::Float64)
         ITensorMPS.check_hascommoninds(siteinds, M, psi)
     end
     H = permute(H, (linkind, siteinds, linkind))
-    Ms .= permute.(Ms, Ref((linkind, siteinds, linkind)))
+    Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
     if weight <= 0.0
         error(string("`weight` parameter should be > 0.0",
                      " (value passed was `weight=$weight`)")
@@ -117,13 +117,12 @@ function StateEnvs(psi::MPS, Hs::Vector{MPO}, Ms::Vector{MPS}; weight::Float64)
         ITensorMPS.check_hascommoninds(siteinds, H, psi)
         ITensorMPS.check_hascommoninds(siteinds, H, psi')
     end
-    Hs .= permute.(Hs, Ref((linkind, siteinds, linkind)))
+    Hs = permute.(Hs, Ref((linkind, siteinds, linkind)))
 
     for M in Ms
         ITensorMPS.check_hascommoninds(siteinds, M, psi)
     end
-    H = permute(H, (linkind, siteinds, linkind))
-    Ms .= permute.(Ms, Ref((linkind, siteinds, linkind)))
+    Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
     if weight <= 0.0
         error(string("`weight` parameter should be > 0.0",
                      " (value passed was `weight=$weight`)")
@@ -160,7 +159,7 @@ function StateEnvs(psi::MPS, H::CouplingModel, Ms::Vector{MPS}; weight::Float64)
     
     @assert siteinds(psi) == siteinds(H)
 
-    Ms .= permute.(Ms, Ref((linkind, siteinds, linkind)))
+    Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
     if weight <= 0.0
         error(string("`weight` parameter should be > 0.0",
                      " (value passed was `weight=$weight`)")
@@ -221,7 +220,7 @@ function updateH!(sysenv::StateEnvs{ProjMPOSum2}, Hs::Vector{MPO}; recalcEnv::Bo
             ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi)
             ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi')
         end
-        Hs .= permute.(Hs, Ref((linkind, siteinds, linkind)))
+        Hs = permute.(Hs, Ref((linkind, siteinds, linkind)))
         PHS = ProjMPOSum2(Hs)
         sysenv.PH = PHS
     else
@@ -232,11 +231,29 @@ end
 #################################################################################
 
 """
+    function updateH!(sysenv::StateEnvs{ProjCouplingModel}, H::CouplingModel; recalcEnv::Bool = true)
+
+Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
+"""
+function updateH!(sysenv::StateEnvs{ProjCouplingModel}, H::CouplingModel; recalcEnv::Bool = true)
+    
+    if recalcEnv
+        @assert siteinds(sysenv.psi) == siteinds(H)
+        sysenv.PH = ProjCouplingModel(H)
+    else
+        error(string("`updateH!()` :: Not implemented for `recalcEnv=$recalcEnv` ",
+                     "with `ProjCouplingModel` !!"))
+    end
+end
+
+#################################################################################
+
+"""
     function updateH!(sysenv::StateEnvs{ProjMPO_MPS2}, H::MPO, Ms::Vector{MPS};
                       weight::Float64, recalcEnv::Bool = true)
 
 Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
- - `weight::Union{Nothing, Float64} = nothing`.
+ - `weight::Float64`: Weight of the penalty terms. Must be greater than `0`.
 """
 function updateH!(sysenv::StateEnvs{ProjMPO_MPS2}, H::MPO, Ms::Vector{MPS};
                   weight::Float64, recalcEnv::Bool = true)
@@ -245,10 +262,10 @@ function updateH!(sysenv::StateEnvs{ProjMPO_MPS2}, H::MPO, Ms::Vector{MPS};
         ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi)
         ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi')
         for M in Ms
-            ITensorMPS.check_hascommoninds(siteinds, M, psi)
+            ITensorMPS.check_hascommoninds(siteinds, M, sysenv.psi)
         end
         H = permute(H, (linkind, siteinds, linkind))
-        Ms .= permute.(Ms, Ref((linkind, siteinds, linkind)))
+        Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
         if weight <= 0.0
             error(string("`weight` parameter should be > 0.0",
                          " (value passed was `weight=$weight`)")
@@ -269,24 +286,23 @@ end
                       weight::Float64, recalcEnv::Bool = true)
 
 Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
- - `weight::Union{Nothing, Float64} = nothing`.
+ - `weight::Float64`: Weight of the penalty terms. Must be greater than `0`.
 """
-function updateH!(sysenv::StateEnvs{ProjMPOSum_MPS}, H::Vector{MPO}, Ms::Vector{MPS};
+function updateH!(sysenv::StateEnvs{ProjMPOSum_MPS}, Hs::Vector{MPO}, Ms::Vector{MPS};
                   weight::Float64, recalcEnv::Bool = true)
     
     if recalcEnv
 
         for H in Hs
-            ITensorMPS.check_hascommoninds(siteinds, H, psi)
-            ITensorMPS.check_hascommoninds(siteinds, H, psi')
+            ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi)
+            ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi')
         end
-        Hs .= permute.(Hs, Ref((linkind, siteinds, linkind)))
+        Hs = permute.(Hs, Ref((linkind, siteinds, linkind)))
                 
         for M in Ms
-            ITensorMPS.check_hascommoninds(siteinds, M, psi)
+            ITensorMPS.check_hascommoninds(siteinds, M, sysenv.psi)
         end
-        H = permute(H, (linkind, siteinds, linkind))
-        Ms .= permute.(Ms, Ref((linkind, siteinds, linkind)))
+        Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
         if weight <= 0.0
             error(string("`weight` parameter should be > 0.0",
                          " (value passed was `weight=$weight`)")
@@ -307,15 +323,15 @@ end
                       weight::Float64, recalcEnv::Bool = true)
 
 Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
-- `weight::Union{Nothing, Float64} = nothing`.
+ - `weight::Float64`: Weight of the penalty terms. Must be greater than `0`.
 """
 function updateH!(sysenv::StateEnvs{ProjCouplingModel_MPS}, H::CouplingModel, Ms::Vector{MPS};
                   weight::Float64, recalcEnv::Bool = true)
     
     if recalcEnv
-        @assert siteinds(psi) == siteinds(H)
+        @assert siteinds(sysenv.psi) == siteinds(H)
 
-        Ms .= permute.(Ms, Ref((linkind, siteinds, linkind)))
+        Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
         if weight <= 0.0
             error(string("`weight` parameter should be > 0.0",
                          " (value passed was `weight=$weight`)")

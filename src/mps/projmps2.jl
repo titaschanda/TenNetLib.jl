@@ -74,6 +74,21 @@ end
 
 #################################################################################
 
+"""
+    Base.eltype(P::ProjMPS2)
+
+Returns the element type (e.g., `Float64` or `ComplexF64`) of `ProjMPS2`.
+"""
+function Base.eltype(P::ProjMPS2)
+    elt = eltype(lproj(P))
+    for j in site_range(P)
+        elt = promote_type(elt, eltype(P.M[j]))
+    end
+    return promote_type(elt, eltype(rproj(P)))
+end
+
+#################################################################################
+
 function _makeL!(P::ProjMPS2, psi::MPS, k::Int)::Union{ITensor, Nothing}
     ll = P.lpos
     if ll ≥ k
