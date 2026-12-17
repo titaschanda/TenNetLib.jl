@@ -94,12 +94,12 @@ See the documentation of KrylovKit.jl.
 function fullsweep!(sysenv::StateEnvs, solver, nsite::Int, swdata::SweepData;
                     kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
     
+    _check_options("fullsweep!", solver, kwargs)
+
     outputlevel::Int = get(kwargs, :outputlevel, 1)
     noise = get(kwargs, :noise, 0.0)
     
-    if !isortho(sysenv.psi) || orthocenter(sysenv.psi) != 1
-        orthogonalize!(sysenv.psi, 1)
-    end
+    !_has_center(sysenv, 1) && move_center!(sysenv, 1)
     
     @assert isortho(sysenv.psi) && orthocenter(sysenv.psi) == 1
     
@@ -260,6 +260,8 @@ function dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData;
                             extendat::Union{Nothing, Int} = nothing,
                             kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
 
+    _check_options("dynamic_fullsweep!", solver, kwargs)
+
     maxdim::Int = get(kwargs, :maxdim, typemax(Int))    
     outputlevel::Int = get(kwargs, :outputlevel, 1)
     noise = get(kwargs, :noise, 0.0)
@@ -282,9 +284,7 @@ function dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData;
         end
     end
 
-    if !isortho(sysenv.psi) || orthocenter(sysenv.psi) != 1
-        orthogonalize!(sysenv.psi, 1)
-    end
+    !_has_center(sysenv, 1) && move_center!(sysenv, 1)
     
     @assert isortho(sysenv.psi) && orthocenter(sysenv.psi) == 1
     
@@ -399,6 +399,8 @@ Performs Global Subspace Expansion.
 """
 function krylov_extend!(psi::MPS, H::MPO; kwargs...)
 
+    _check_options("krylov_extend!", exp_solver, kwargs)
+
     extension_krylovdim::Int = get(kwargs, :extension_krylovdim, 3)
     extension_applyH_cutoff::Float64 = get(kwargs, :extension_applyH_cutoff,
                                            Float64_threshold())
@@ -437,6 +439,8 @@ Performs Global Subspace Expansion. The `StateEnvs` must be created by a single 
 """
 function krylov_extend!(sysenv::StateEnvs{ProjMPO}; kwargs...)::Nothing
     
+    _check_options("krylov_extend!", exp_solver, kwargs)
+
     extension_krylovdim::Int = get(kwargs, :extension_krylovdim, 3)
     extension_applyH_cutoff::Float64 = get(kwargs, :extension_applyH_cutoff,
                                            Float64_threshold())

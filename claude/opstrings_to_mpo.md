@@ -84,11 +84,25 @@ fermion logic is needed in the new code (unlike OpSum's version).
   multi-site terms, terms with gaps, `N = 1`, and sites no term touches.
 - Keep the existing errors for empty input and out-of-range sites. The site check must stay
   before `bosonize`, which indexes into `sites`.
-- Tag links `"Link,l=n"` as ITensorMPS does. The current `"OpLink,l=n"` looks wrong for an
-  MPO: `updateH!(...; recalcEnv = false)` searches for `"Link"`, and the `CouplingModel`
-  constructors convert `"Link"` to `"OpLink"` themselves.
+- Tag links `"Link,l=n"` as ITensorMPS does (decided by the author), instead of the current
+  `"OpLink,l=n"`. This includes MPOs with a single term, which now get a plain `"OpLink"`
+  from `_add_oplinks!`. The `CouplingModel` constructors convert `"Link"` to `"OpLink"`
+  themselves.
 - Must work in `StateEnvs`, `CouplingModel(mpos...)` and `CouplingModel(os, mpo)`.
 - Consider ITensorMPS's `splitblocks` option for QN block sparsity.
+
+## Before changing the tag: `updateH!(...; recalcEnv = false)`
+
+The author decided to phase out this option: it keeps the old environments when $H$ changes,
+but saves only about 1% of a TDVP sweep. In the new MPS design it prints a warning and
+everything is recalculated. So the link basis of the new MPO does **not** have to be stable
+when couplings change.
+
+**Check that this is done in `src/mps/state_envs.jl` before switching to `"Link"` tags.** If
+`recalcEnv = false` still keeps old environments, an MPO from `OpStrings` now crashes, but
+with `"Link"` tags it runs and gives wrong dynamics without any error (infidelity
+$2.5\times10^{-2}$ instead of $3\times10^{-12}$ in a 6-site test), because its link basis
+changes with the couplings.
 
 ## Related code: `CouplingModel`
 
@@ -96,6 +110,29 @@ fermion logic is needed in the new code (unlike OpSum's version).
 applied to terms with identical support. Write the new builder so it could also work on a
 short list of positions and replace that routine later. Do this as a separate step, and
 ask first: the TTN code depends on it.
+
+### Second use of the compression: stack terms in the matrix-vector product
+
+`_contract` in `src/mps/projcouplingmodel.jl` contracts every group of terms (tensors with
+the same id) with the state separately, so long-range models are slow. A prototype stacked
+all groups of two tensors that sit at the same two places (left environment, first site,
+second site, right environment) by a direct sum over `"OpLink"`, and compressed that link
+with one SVD per pair of places. Time for one $H\psi$ at the middle bond (dense S=1/2,
+N = 20, $\chi = 60$, 4 BLAS threads):
+
+| Model | `CouplingModel` now | stacked | MPO |
+|---|---|---|---|
+| $1/r^2$, all pairs | 73 ms (120 groups) | 8.5 ms (8 groups) | 10 ms |
+| Nearest neighbour | 1.9 ms (5 groups) | 2.0 ms (5 groups) | 1.5 ms |
+
+- The result is the same to $10^{-15}$. The cost of the stacking itself was not measured; it
+  must be done once per position, not in every product.
+- Tested only for dense tensors and groups of two tensors. QN tensors and groups of three or
+  four tensors (multi-site terms) are still to be done.
+- The same could be done when the environments are built, and in the TTN code, which only
+  accepts `CouplingModel`. The gain there was not measured.
+- It needs the same "compress the shared link of a list of operator pairs" step as the MPO
+  construction, so write that step as one reusable helper.
 
 ## Ask the author before coding
 
@@ -117,6 +154,8 @@ sizes and separate scripts.
 - χ equals OpSum's for nearest-neighbour models; with stage 2 on, also for long range.
 - Time comparable to OpSum for the table above.
 - DMRG energy equals that from an OpSum MPO.
+- TDVP with a time-dependent field, using `updateH!` at every step, must agree with exact
+  evolution.
 
 Benchmark model:
 

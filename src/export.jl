@@ -103,8 +103,16 @@ export
     product,
     position!,
 
+    # mps/projenv.jl
+    AbstractProjEnv,
+    invalidate_env!,
+
+    # mps/projpenalty.jl
+    ProjPenalty,
+
     # mps/state_envs.jl
     StateEnvs,
+    move_center!,
     getpsi,
     getenv,
     nsite,

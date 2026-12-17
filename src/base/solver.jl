@@ -85,3 +85,25 @@ function exp_solver(env, phi0::ITensor,
 end  
 
 #################################################################################
+
+# All the options of the MPS functions that are passed down through `kwargs...`
+const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
+                          :noise, :reverse_step, :outputlevel, :weight,
+                          :energyErrGoal, :entropyErrGoal,
+                          :eigthreshold, :extendat,
+                          :extension_krylovdim, :extension_applyH_cutoff,
+                          :extension_applyH_maxdim, :extension_cutoff,
+                          :ishermitian, :solver_tol, :solver_krylovdim, :solver_maxiter,
+                          :solver_outputlevel, :solver_eager, :solver_check_convergence,
+                          :solver_which_eigenvalue])
+
+# User-defined solvers may have their own options, so check only for the inbuilt ones
+function _check_options(fname::String, solver, kwargs)::Nothing
+    (solver == eig_solver || solver == exp_solver) || return nothing
+    for key in keys(kwargs)
+        !(key in _mps_options) && error("`$fname()`: Unknown option `$key` !!")
+    end
+    return nothing
+end
+
+#################################################################################

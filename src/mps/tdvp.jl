@@ -2,24 +2,14 @@
 #################################################################################
 
 """
-    mutable struct TDVPEngine{T <: Union{ProjMPO,
-                                         ProjMPOSum2,
-                                         ProjMPO_MPS2,
-                                         ProjMPOSum_MPS,
-                                         ProjCouplingModel,
-                                         ProjCouplingModel_MPS}}
+    mutable struct TDVPEngine{T <: ProjEnv}
 
 Holds the `MPS` state, `SweepData`, and absolute elpased time for TDVP simulations.
  - `sysenv::StateEnvs`: Holds the state psi and environments PH.
  - `swdata::SweepData`: Holds the historical data after each (full)sweep.
  - `abstime::Float64`: Absolute elapsed time.
 """
-mutable struct TDVPEngine{T <: Union{ProjMPO,
-                                     ProjMPOSum2,
-                                     ProjMPO_MPS2,
-                                     ProjMPOSum_MPS,
-                                     ProjCouplingModel,
-                                     ProjCouplingModel_MPS}}
+mutable struct TDVPEngine{T <: ProjEnv}
     sysenv::StateEnvs{T}
     swdata::SweepData
     abstime::Float64
@@ -47,6 +37,15 @@ function TDVPEngine(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingM
     swdata = SweepData()
     return TDVPEngine(sysenv, swdata, 0.0)
 end
+
+#################################################################################
+
+"""
+    function TDVPEngine(sysenv::StateEnvs)
+
+Constructor of the `TDVPEngine` from existing `StateEnvs`, e.g., with a user-defined environment.
+"""
+TDVPEngine(sysenv::StateEnvs) = TDVPEngine(sysenv, SweepData(), 0.0)
 
 #################################################################################
 
@@ -170,9 +169,8 @@ abstime(engine::TDVPEngine) = engine.abstime
     function updateH!(engine::TDVPEngine, H::T;
                       recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
-Update Hamiltonian `H` in `engine::TDVPEngine`. If `recalcEnv = false`,
-it reuses previous environments. `recalcEnv = false` is only defined when the
-`TDVPEngine` is created from a single `MPO`.
+Update Hamiltonian `H` in `engine::TDVPEngine`. All the environments are recalculated.
+The old option `recalcEnv = false` is deprecated and has no effect.
 """
 updateH!(engine::TDVPEngine, H::T;
          recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
@@ -185,7 +183,7 @@ updateH!(engine::TDVPEngine, H::T;
                       weight::Float64,
                       recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
-Update Hamiltonian `H` in `engine::TDVPEngine`. `recalcEnv = false` is not supported.
+Update Hamiltonian `H` in `engine::TDVPEngine`. All the environments are recalculated.
 """
 updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS};
          weight::Float64,
@@ -253,6 +251,8 @@ function tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64};
         error("`tdvpsweep!()`: `solver` must be `exp_solver` !!")
     end
     
+    _check_options("tdvpsweep!", solver, kwargs)
+
     if nsite == "dynamic"
         dynamic_fullsweep!(engine.sysenv, solver, engine.swdata;
                            time_step = 0.5 * time_step,

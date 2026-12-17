@@ -20,6 +20,9 @@ Following function modifies `StateEnvs` in-place. Skip this function if you want
 dmrg!(sysenv::StateEnvs, params::DMRGParams, nsite::Int; kwargs...)
 ```
 
+**Note:** With the inbuilt solvers (`eig_solver` and `exp_solver`), an unknown option, e.g., a
+misspelt one, gives an error.
+
 ## Higher level DMRG functions
 
 Standard two- and single-site DMRG functions. Single-site DMRG can increase the bond-dimension

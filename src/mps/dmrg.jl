@@ -148,6 +148,8 @@ See the documentation of KrylovKit.jl.
 function dmrg!(sysenv::StateEnvs, params::DMRGParams, nsite::Int;
                kwargs...)::SweepData
     
+    _check_options("dmrg!", eig_solver, kwargs)
+
     outputlevel = get(kwargs, :outputlevel, 1)
     enerrgoal = get(kwargs, :energyErrGoal, nothing)
     enterrgoal = get(kwargs, :entropyErrGoal, nothing)

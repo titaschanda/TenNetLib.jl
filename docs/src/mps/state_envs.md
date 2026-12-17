@@ -9,22 +9,34 @@ Skip this part if you want to avoid lower-level abstraction.
 StateEnvs
 getpsi(sysenv::StateEnvs)
 getenv(sysenv::StateEnvs)
-StateEnvs(psi::MPS, H::MPO)
-StateEnvs(psi::MPS, Hs::Vector{MPO})
-StateEnvs(psi::MPS, H::MPO, Ms::Vector{MPS}; weight::Float64)
-StateEnvs(psi::MPS, Hs::Vector{MPO}, Ms::Vector{MPS}; weight::Float64)
-StateEnvs(psi::MPS, H::CouplingModel)
-StateEnvs(psi::MPS, H::CouplingModel, Ms::Vector{MPS}; weight::Float64)
-updateH!(sysenv::StateEnvs{ProjMPO}, H::MPO; recalcEnv::Bool = true)
-updateH!(sysenv::StateEnvs{ProjMPOSum2}, Hs::Vector{MPO}; recalcEnv::Bool = true)
-updateH!(sysenv::StateEnvs{ProjCouplingModel}, H::CouplingModel; recalcEnv::Bool = true)
-updateH!(sysenv::StateEnvs{ProjMPO_MPS2}, H::MPO, Ms::Vector{MPS};  weight::Float64, recalcEnv::Bool = true)
-updateH!(sysenv::StateEnvs{ProjMPOSum_MPS}, Hs::Vector{MPO}, Ms::Vector{MPS}; weight::Float64, recalcEnv::Bool = true)
-updateH!(sysenv::StateEnvs{ProjCouplingModel_MPS}, H::CouplingModel, Ms::Vector{MPS}; weight::Float64, recalcEnv::Bool = true)
+StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+updateH!(sysenv::StateEnvs, H; recalcEnv::Bool = true)
+move_center!(sysenv::StateEnvs, pos::Int; recalcEnv::Bool = false)
 nsite(sysenv::StateEnvs)
 set_nsite!(sysenv::StateEnvs, nsite::Int)
 position!(sysenv::StateEnvs, pos::Int)
 TenNetLib.product(sysenv::StateEnvs, v::ITensor)
 Base.copy(sysenv::StateEnvs)
 Base.length(sysenv::StateEnvs)
+```
+
+## Excited states
+
+For excited states, the environments of the Hamiltonian are combined with projectors onto
+the given penalty states.
+
+```@docs
+ProjPenalty
+ProjPenalty(H, mpsv::Vector{MPS}; weight=1.0)
+```
+
+## User-defined environments
+
+Any environment that is a subtype of `AbstractProjEnv` and defines the functions listed
+below can be used in DMRG and TDVP, e.g., `sysenv = StateEnvs(psi, P)` followed by
+`dmrg!(sysenv, params, 2)` or `engine = TDVPEngine(sysenv)`.
+
+```@docs
+AbstractProjEnv
+invalidate_env!
 ```

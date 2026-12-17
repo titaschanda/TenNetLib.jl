@@ -2,26 +2,14 @@
 #################################################################################
 
 """
-    mutable struct StateEnvs{T <: Union{ProjMPO,
-                                  ProjMPO_MPS2,
-                                  ProjMPOSum2,
-                                  ProjMPOSum_MPS,
-                                  ProjCouplingModel,
-                                  ProjCouplingModel_MPS}
-                            }
+    mutable struct StateEnvs{T <: ProjEnv}
         psi::MPS
         PH::T
     end
 
 Holds the MPS state `psi` and its environments `PH`.
 """
-mutable struct StateEnvs{T <: Union{ProjMPO,
-                                    ProjMPO_MPS2,
-                                    ProjMPOSum2,
-                                    ProjMPOSum_MPS,
-                                    ProjCouplingModel,
-                                    ProjCouplingModel_MPS}
-                         }
+mutable struct StateEnvs{T <: ProjEnv}
     psi::MPS
     PH::T
 end
@@ -46,303 +34,101 @@ getenv(sysenv::StateEnvs) = Base.copy(sysenv.PH)
 
 #################################################################################
 
-"""
-    function StateEnvs(psi::MPS, H::MPO)
-
-Constructor of the `StateEnvs` from a single `MPO`.
-"""
-function StateEnvs(psi::MPS, H::MPO)
+function _build_env(psi::MPS, H::MPO)::ProjMPO
     ITensorMPS.check_hascommoninds(siteinds, H, psi)
     ITensorMPS.check_hascommoninds(siteinds, H, psi')
-    H = permute(H, (linkind, siteinds, linkind))
-    PH = ProjMPO(H)
-    return StateEnvs(copy(psi), PH)
+    return ProjMPO(permute(H, (linkind, siteinds, linkind)))
 end
 
-#################################################################################
+_build_env(psi::MPS, Hs::Vector{MPO})::ProjMPOSum2 =
+    ProjMPOSum2(ProjMPO[_build_env(psi, H) for H in Hs])
 
-"""
-    function StateEnvs(psi::MPS, Hs::Vector{MPO})
-
-Constructor of the  `StateEnvs` from a vector of `MPO`.
-Environments are contracted in parallel.
-"""
-function StateEnvs(psi::MPS, Hs::Vector{MPO})
-    for H in Hs
-        ITensorMPS.check_hascommoninds(siteinds, H, psi)
-        ITensorMPS.check_hascommoninds(siteinds, H, psi')
-    end
-    Hs = permute.(Hs, Ref((linkind, siteinds, linkind)))
-    PHS = ProjMPOSum2(Hs)
-    return StateEnvs(copy(psi), PHS)
+function _build_env(psi::MPS, H::CouplingModel)::ProjCouplingModel
+    @assert siteinds(psi) == siteinds(H)
+    return ProjCouplingModel(H)
 end
 
-#################################################################################
+_build_env(psi::MPS, P::ProjEnv) = P
 
-"""
-    function StateEnvs(psi::MPS, H::MPO, Ms::Vector{MPS}; weight::Float64)
-
-Constructor of the `StateEnvs` from a single `MPO` and a vector of `MPS` used
-for excited state DMRG.
-"""
-function StateEnvs(psi::MPS, H::MPO, Ms::Vector{MPS}; weight::Float64)
-    
-    ITensorMPS.check_hascommoninds(siteinds, H, psi)
-    ITensorMPS.check_hascommoninds(siteinds, H, psi')
+function _build_env(psi::MPS, H, Ms::Vector{MPS}, weight::Float64)::ProjPenalty
     for M in Ms
         ITensorMPS.check_hascommoninds(siteinds, M, psi)
     end
-    H = permute(H, (linkind, siteinds, linkind))
-    Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
     if weight <= 0.0
         error(string("`weight` parameter should be > 0.0",
                      " (value passed was `weight=$weight`)")
               )
     end
-    PMM = ProjMPO_MPS2(H, Ms; weight=weight)
-    return StateEnvs(copy(psi), PMM)
-end
-
-#################################################################################
-
-"""
-    function StateEnvs(psi::MPS, Hs::Vector{MPO}, Ms::Vector{MPS}; weight::Float64)
-
-Constructor of the `StateEnvs` from a vector of `MPO` and a vector of `MPS` used
-for excited state DMRG. Environments for `MPO`s are contracted in parallel.
-"""
-function StateEnvs(psi::MPS, Hs::Vector{MPO}, Ms::Vector{MPS}; weight::Float64)
-
-    for H in Hs
-        ITensorMPS.check_hascommoninds(siteinds, H, psi)
-        ITensorMPS.check_hascommoninds(siteinds, H, psi')
-    end
-    Hs = permute.(Hs, Ref((linkind, siteinds, linkind)))
-
-    for M in Ms
-        ITensorMPS.check_hascommoninds(siteinds, M, psi)
-    end
     Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
-    if weight <= 0.0
-        error(string("`weight` parameter should be > 0.0",
-                     " (value passed was `weight=$weight`)")
-              )
-    end
-    PMM = ProjMPOSum_MPS(Hs, Ms; weight=weight)
-    return StateEnvs(copy(psi), PMM)
+    return ProjPenalty(_build_env(psi, H), Ms; weight=weight)
 end
 
 #################################################################################
 
 """
-    function StateEnvs(psi::MPS, H::CouplingModel)
+    function StateEnvs(psi::MPS, H)
+    function StateEnvs(psi::MPS, H, Ms::Vector{MPS}; weight::Float64)
 
-Constructor of the `StateEnvs` from a `CouplingModel`. Each terms in the `CouplingModel`
-are contracted in parallel.
+Constructor of the `StateEnvs`. `H` can be `MPO`, `Vector{MPO}`, `CouplingModel`, or any
+environment. `Ms` are the penalty states used for excited states.
 """
-function StateEnvs(psi::MPS, H::CouplingModel)
+StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
+    StateEnvs(copy(psi), _build_env(psi, H))
 
-    @assert siteinds(psi) == siteinds(H)
-    PH = ProjCouplingModel(H)
-    return StateEnvs(copy(psi), PH)
-end
+StateEnvs(psi::MPS, H::T, Ms::Vector{MPS};
+          weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel, ProjEnv} =
+              StateEnvs(copy(psi), _build_env(psi, H, Ms, weight))
 
 #################################################################################
 
 """
-    function StateEnvs(psi::MPS, H::CouplingModel, Ms::Vector{MPS}; weight::Float64)
+    function move_center!(sysenv::StateEnvs, pos::Int; recalcEnv::Bool = false)
 
-Constructor of StateEnvs from a `CouplingModel` and a vector of MPS used
-for excited state DMRG. Each terms in the `CouplingModel` are contracted in parallel.
+Move the orthogonality center of the state to `pos`, and discard the environments that are
+not valid anymore. If the state was modified in any other way, use `recalcEnv = true` to
+discard all the environments.
 """
-function StateEnvs(psi::MPS, H::CouplingModel, Ms::Vector{MPS}; weight::Float64)
-    
-    @assert siteinds(psi) == siteinds(H)
-
-    Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
-    if weight <= 0.0
-        error(string("`weight` parameter should be > 0.0",
-                     " (value passed was `weight=$weight`)")
-              )
+function move_center!(sysenv::StateEnvs, pos::Int; recalcEnv::Bool = false)
+    N = length(sysenv)
+    if pos < 1 || pos > N
+        error("`move_center!()`: Position $pos is outside of the system of size $N !!")
     end
-    PMM = ProjCouplingModel_MPS(H, Ms; weight=weight)
-    return StateEnvs(copy(psi), PMM)
+    first = recalcEnv ? 1 : min(ITensorMPS.leftlim(sysenv.psi) + 1, pos)
+    last = recalcEnv ? N : max(ITensorMPS.rightlim(sysenv.psi) - 1, pos)
+    orthogonalize!(sysenv.psi, pos)
+    invalidate_env!(sysenv.PH, first, last)
+    return sysenv
 end
+
+_has_center(sysenv::StateEnvs, pos::Int)::Bool =
+    ITensorMPS.leftlim(sysenv.psi) == pos - 1 && ITensorMPS.rightlim(sysenv.psi) == pos + 1
 
 #################################################################################
 
 """
-    function updateH!(sysenv::StateEnvs{ProjMPO}, H::MPO; recalcEnv::Bool = true)
+    function updateH!(sysenv::StateEnvs, H)
+    function updateH!(sysenv::StateEnvs, H, Ms::Vector{MPS}; weight::Float64)
 
-Update Hamiltonian `H` in `sysenv::StateEnvs`. If `recalcEnv = false`,
-it reuses previous environments.
+Update Hamiltonian `H` in `sysenv::StateEnvs`. All the environments are recalculated.
+
+**Note:** The old option `recalcEnv = false` is deprecated. It is accepted, but it prints a
+warning and has no effect.
 """
-function updateH!(sysenv::StateEnvs{ProjMPO}, H::MPO; recalcEnv::Bool = true)
-    
-    if recalcEnv
-        ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi)
-        ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi')
-        H = permute(H, (linkind, siteinds, linkind))
-        PH = ProjMPO(H)
-        sysenv.PH = PH
-    else
-        @assert sysenv.PH.lpos == 0
-        @assert typeof(sysenv.PH) == ProjMPO
+updateH!(sysenv::StateEnvs, H; recalcEnv::Bool = true) =
+    _replace_env!(sysenv, _build_env(sysenv.psi, H), recalcEnv)
 
-        if !isortho(sysenv.psi) || orthocenter(sysenv.psi) != 1
-            orthogonalize!(sysenv.psi, 1)
-        end
-        ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi)
-        ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi')
-        H = permute(H, (linkind, siteinds, linkind))
-        
-        for ii = 1:length(H)    
-            linkindNew = filter(x -> hastags(x, "Link"), inds(sysenv.PH.H[ii]))
-            linkindOld = filter(x -> hastags(x, "Link"), inds(H[ii]))
-            replaceinds!(H[ii], linkindOld, linkindNew)
-        end            
-        
-        sysenv.PH.H = H
+updateH!(sysenv::StateEnvs, H, Ms::Vector{MPS}; weight::Float64, recalcEnv::Bool = true) =
+    _replace_env!(sysenv, _build_env(sysenv.psi, H, Ms, weight), recalcEnv)
+
+function _replace_env!(sysenv::StateEnvs, PH::ProjEnv, recalcEnv::Bool)
+    if !recalcEnv
+        @warn "`updateH!()`: `recalcEnv=false` is deprecated, all the environments are recalculated !!" maxlog=1
     end
-end
-
-#################################################################################
-
-"""
-    function updateH!(sysenv::StateEnvs{ProjMPOSum2}, Hs::Vector{MPO}; recalcEnv::Bool = true)
-
-Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
-"""
-function updateH!(sysenv::StateEnvs{ProjMPOSum2}, Hs::Vector{MPO}; recalcEnv::Bool = true)
-    
-    if recalcEnv
-        for H in Hs
-            ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi)
-            ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi')
-        end
-        Hs = permute.(Hs, Ref((linkind, siteinds, linkind)))
-        PHS = ProjMPOSum2(Hs)
-        sysenv.PH = PHS
-    else
-        error("`updateH!()` :: Not implemented for `recalcEnv=$recalcEnv` with `ProjMPOSum2` !!")
+    if typeof(PH) != typeof(sysenv.PH)
+        error("`updateH!()` :: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
     end
-end
-
-#################################################################################
-
-"""
-    function updateH!(sysenv::StateEnvs{ProjCouplingModel}, H::CouplingModel; recalcEnv::Bool = true)
-
-Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
-"""
-function updateH!(sysenv::StateEnvs{ProjCouplingModel}, H::CouplingModel; recalcEnv::Bool = true)
-    
-    if recalcEnv
-        @assert siteinds(sysenv.psi) == siteinds(H)
-        sysenv.PH = ProjCouplingModel(H)
-    else
-        error(string("`updateH!()` :: Not implemented for `recalcEnv=$recalcEnv` ",
-                     "with `ProjCouplingModel` !!"))
-    end
-end
-
-#################################################################################
-
-"""
-    function updateH!(sysenv::StateEnvs{ProjMPO_MPS2}, H::MPO, Ms::Vector{MPS};
-                      weight::Float64, recalcEnv::Bool = true)
-
-Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
- - `weight::Float64`: Weight of the penalty terms. Must be greater than `0`.
-"""
-function updateH!(sysenv::StateEnvs{ProjMPO_MPS2}, H::MPO, Ms::Vector{MPS};
-                  weight::Float64, recalcEnv::Bool = true)
-    
-    if recalcEnv
-        ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi)
-        ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi')
-        for M in Ms
-            ITensorMPS.check_hascommoninds(siteinds, M, sysenv.psi)
-        end
-        H = permute(H, (linkind, siteinds, linkind))
-        Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
-        if weight <= 0.0
-            error(string("`weight` parameter should be > 0.0",
-                         " (value passed was `weight=$weight`)")
-                  )
-        end
-        PMM = ProjMPO_MPS2(H, Ms; weight=weight)
-        sysenv.PH = PMM
-    else
-        error(string("`updateH!()` :: Not implemented for `recalcEnv=$recalcEnv` ",
-                     "with `ProjMPO_MPS2` !!"))
-    end
-end
-
-#################################################################################
-
-"""
-    function updateH!(sysenv::StateEnvs{ProjMPOSum_MPS}, Hs::Vector{MPO}, Ms::Vector{MPS};
-                      weight::Float64, recalcEnv::Bool = true)
-
-Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
- - `weight::Float64`: Weight of the penalty terms. Must be greater than `0`.
-"""
-function updateH!(sysenv::StateEnvs{ProjMPOSum_MPS}, Hs::Vector{MPO}, Ms::Vector{MPS};
-                  weight::Float64, recalcEnv::Bool = true)
-    
-    if recalcEnv
-
-        for H in Hs
-            ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi)
-            ITensorMPS.check_hascommoninds(siteinds, H, sysenv.psi')
-        end
-        Hs = permute.(Hs, Ref((linkind, siteinds, linkind)))
-                
-        for M in Ms
-            ITensorMPS.check_hascommoninds(siteinds, M, sysenv.psi)
-        end
-        Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
-        if weight <= 0.0
-            error(string("`weight` parameter should be > 0.0",
-                         " (value passed was `weight=$weight`)")
-                  )
-        end
-        PMM = ProjMPOSum_MPS(Hs, Ms; weight=weight)
-        sysenv.PH = PMM
-    else
-        error(string("`updateH!()` :: Not implemented for `recalcEnv=$recalcEnv` ",
-                     "with `ProjMPOSum_MPS` !!"))
-    end
-end
-
-#################################################################################
-
-"""
-    function updateH!(sysenv::StateEnvs{ProjCouplingModel_MPS}, H::CouplingModel, Ms::Vector{MPS};
-                      weight::Float64, recalcEnv::Bool = true)
-
-Update Hamiltonian `H` in `sysenv::StateEnvs`. `recalcEnv = false` is not supported.
- - `weight::Float64`: Weight of the penalty terms. Must be greater than `0`.
-"""
-function updateH!(sysenv::StateEnvs{ProjCouplingModel_MPS}, H::CouplingModel, Ms::Vector{MPS};
-                  weight::Float64, recalcEnv::Bool = true)
-    
-    if recalcEnv
-        @assert siteinds(sysenv.psi) == siteinds(H)
-
-        Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
-        if weight <= 0.0
-            error(string("`weight` parameter should be > 0.0",
-                         " (value passed was `weight=$weight`)")
-                  )
-        end
-        PMM = ProjCouplingModel_MPS(H, Ms; weight=weight)
-        sysenv.PH = PMM
-    else
-        error(string("`updateH!()` :: Not implemented for `recalcEnv=$recalcEnv` ",
-                     "with `ProjCouplingModel_MPS` !!"))
-    end
+    sysenv.PH = PH
+    return sysenv
 end
 
 #################################################################################

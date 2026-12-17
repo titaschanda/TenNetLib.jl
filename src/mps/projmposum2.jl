@@ -8,7 +8,7 @@
 
 Holds Environments from a sum of MPOs. 
 """
-mutable struct ProjMPOSum2
+mutable struct ProjMPOSum2 <: AbstractProjEnv
     PHs::Vector{ProjMPO}
 end
 
@@ -100,12 +100,13 @@ function product(P::ProjMPOSum2, v::ITensor)::ITensor
     return Pv
 end
 
-"""
-    (P::ProjMPOSum2)(v::ITensor)
+function invalidate_env!(P::ProjMPOSum2, first::Int, last::Int)
+    for p in P.PHs
+        invalidate_env!(p, first, last)
+    end
+    return P
+end
 
-Compute the `Matrix-Vector` product between ProjMPOSum2 and input ITensor `v`.
-"""
-(P::ProjMPOSum2)(v::ITensor) = product(P, v)
 
 #################################################################################
 

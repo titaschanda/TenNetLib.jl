@@ -157,7 +157,7 @@ function _update_one_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
 
         else            
             uinds = uniqueinds(phi, sysenv.psi[posnext])
-            origtag = tags(commonind(sysenv.psi[pos], sysenv.psi[posnext]; tags = "Link"))    
+            origtag = tags(commonind(sysenv.psi[pos], sysenv.psi[posnext]))    
 
             U, S, V, spec = svd(
                 phi, uinds; 
@@ -232,6 +232,8 @@ function update_position!(sysenv::StateEnvs, solver,
                           pos::Int, nsite::Int, ortho::String; 
                           kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64, Vector{Float64}}
 
+    _check_options("update_position!", solver, kwargs)
+    
     time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)
     normalize::Bool = get(kwargs, :normalize, true)
     
@@ -247,6 +249,12 @@ function update_position!(sysenv::StateEnvs, solver,
     if noise > 0 && reverse_step
         error(string("`updatePosition()` :: `noise=$noise` cannot be greater than zero",
                      " for `reverse_step=$reverse_step` !!"))
+    end
+    
+    # Make sure that the orthogonality center is where the update needs it
+    if (nsite == 1 || nsite == 2) && 1 <= pos <= length(sysenv) - nsite + 1
+        center = (nsite == 2 && ortho == "right") ? pos + 1 : pos
+        !_has_center(sysenv, center) && move_center!(sysenv, center)
     end
     
     if nsite == 2

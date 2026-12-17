@@ -12,7 +12,7 @@
 
 Holds Environments from CouplingModel.
 """
-mutable struct ProjCouplingModel
+mutable struct ProjCouplingModel <: AbstractProjEnv
     lpos::Int
     rpos::Int
     nsite::Int
@@ -154,8 +154,8 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
 
                 # Workaround for 0-site environment
                 if isnothing(ind2)
-                    ind2 = ll == 0 ? uniqueind(phi, uncommon_tensor; tags = "Link") :
-                        uniqueind(phi, psi[ll]; tags = "Link")
+                    ind2 = ll == 0 ? uniqueind(phi, uncommon_tensor, siteinds(P.M)) :
+                        uniqueind(phi, psi[ll], siteinds(P.M))
                 end
                 
                 phidag = dag(prime(phi, [ind1, ind2]))
@@ -244,8 +244,8 @@ function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
 
                 # Workaround for 0-site environment
                 if isnothing(ind2)
-                    ind2 = rl == N+1 ? uniqueind(phi, uncommon_tensor; tags = "Link") :
-                        uniqueind(phi, psi[rl]; tags = "Link")
+                    ind2 = rl == N+1 ? uniqueind(phi, uncommon_tensor, siteinds(P.M)) :
+                        uniqueind(phi, psi[rl], siteinds(P.M))
                 end
                 
                 phidag = dag(prime(phi, [ind1, ind2]))     
@@ -384,7 +384,38 @@ end
 
 #################################################################################
 
-(P::ProjCouplingModel)(v::ITensor) = product(P, v)
+function invalidate_env!(P::ProjCouplingModel, first::Int, last::Int)
+    P.lpos = min(P.lpos, first - 1)
+    P.rpos = max(P.rpos, last + 1)
+    return P
+end
+
+#################################################################################
+
+# Link index of `phi` at its left or right end, found from the environments
+function _outer_link(P::ProjCouplingModel, phi::ITensor, side::String)::Union{Index, Nothing}
+    
+    range = site_range(P)
+    has_left = first(range) > 1
+    has_right = last(range) < length(P)
+    side == "left" && !has_left && return nothing
+    side == "right" && !has_right && return nothing
+
+    links = uniqueinds(phi, siteinds(P.M))
+    length(links) == 1 && return links[1]
+    
+    for (env, envside) in ((lproj(P), "left"), (rproj(P), "right"))
+        length(env) == 0 && continue
+        link = commonind(phi, first(values(env)))
+        return envside == side ? link : only(filter(x -> x != link, links))
+    end
+    
+    # No environment on both sides: the link tag is the only information left
+    number = side == "left" ? first(range) - 1 : last(range)
+    link = filter(x -> hastags(x, "l=$number"), links)
+    length(link) != 1 && error("`noiseterm()`: Could not find the $side link of the state !!")
+    return only(link)
+end
 
 #################################################################################
 
@@ -392,100 +423,54 @@ function ITensorMPS.noiseterm(P::ProjCouplingModel, phi::ITensor, ortho::String)
     if nsite(P) != 2
         error("noise term only defined for 2-site ProjMPO")
     end
-    
-    site_range_P = site_range(P)
-    if ortho == "left"        
-        idtensor_map = IDTensors[lproj(P)]
-        push!(idtensor_map, P.M[first(site_range_P)])
-        if isnothing(first(idtensor_map))
-            reverse!(idtensor_map)
-        end
-        
-        idtens = Dict{IDType, Vector{ITensor}}()
-        for it in idtensor_map
-            for term in it
-                if !haskey(idtens, term.first)
-                    idtens[term.first] = ITensor[term.second]
-                else
-                    push!(idtens[term.first], term.second)
-                end
-            end
-        end
-        
-        nt = ITensor()        
-        idkeys = collect(keys(idtens))
-
-        using_threaded_loop() && (mutex = Threads.SpinLock())
-        @threaded_loop for id in idkeys
-            
-            phitemp = ITensors.contract(phi, idtens[id]...;
-                                        sequence = ITensors.default_sequence())
-
-            oplinkinds = inds(phitemp; tags = "OpLink")
-            (length(oplinkinds) != 0) && setprime!(phitemp, 0, oplinkinds)
-            linds = inds(phitemp; tags = "Link,l=$(first(site_range_P)-1)")
-            (length(linds) != 0) && setprime!(phitemp, 1, linds)
-            sinds = inds(phitemp; id = ITensors.id(siteinds(P.M)[first(site_range_P)]))
-            (length(sinds) != 0) && setprime!(phitemp, 1, sinds)
-            
-            phitemp *= dag(noprime(phitemp))          
-
-            if using_threaded_loop()
-                lock(mutex) do
-                    nt +=  phitemp
-                end
-            else
-                nt +=  phitemp
-            end
-            
-        end
-        
-    elseif ortho == "right"
-        idtensor_map = IDTensors[rproj(P)]
-        push!(idtensor_map, P.M[last(site_range_P)])
-        if isnothing(first(idtensor_map))
-            reverse!(idtensor_map)
-        end
-        
-        idtens = Dict{IDType, Vector{ITensor}}()
-        for it in idtensor_map
-            for term in it
-                if !haskey(idtens, term.first)
-                    idtens[term.first] = ITensor[term.second]
-                else
-                    push!(idtens[term.first], term.second)
-                end
-            end
-        end
-        
-        nt = ITensor()
-        idkeys = collect(keys(idtens))
-
-        using_threaded_loop() && (mutex = Threads.SpinLock())
-        @threaded_loop for id in idkeys
-
-            phitemp = ITensors.contract(phi, idtens[id]...;
-                                        sequence = ITensors.default_sequence())
-
-            oplinkinds = inds(phitemp; tags = "OpLink")
-            (length(oplinkinds) != 0) && setprime!(phitemp, 0, oplinkinds)
-            rinds = inds(phitemp; tags = "Link,l=$(last(site_range_P))")
-            (length(rinds) != 0) && setprime!(phitemp, 1, rinds)
-            sinds = inds(phitemp; id = ITensors.id(siteinds(P.M)[last(site_range_P)]))
-            (length(sinds) != 0) && setprime!(phitemp, 1, sinds)
-            
-            phitemp *= dag(noprime(phitemp))
-
-            if using_threaded_loop()
-                lock(mutex) do
-                    nt +=  phitemp
-                end
-            else
-                nt +=  phitemp
-            end
-        end
-    else
+    if ortho != "left" && ortho != "right"
         error("In noiseterm, got ortho = $ortho, only supports `left` and `right`")
+    end
+    
+    site = ortho == "left" ? first(site_range(P)) : last(site_range(P))
+    idtensor_map = IDTensors[ortho == "left" ? lproj(P) : rproj(P), P.M[site]]
+    
+    # These indices must be primed, also for the terms that do not act on them
+    toprime = Index[siteinds(P.M)[site]]
+    link = _outer_link(P, phi, ortho)
+    !isnothing(link) && push!(toprime, link)
+    primeids = ITensors.id.(toprime)
+    phiids = ITensors.id.(inds(phi))
+    
+    idtens = Dict{IDType, Vector{ITensor}}()
+    for it in idtensor_map
+        for term in it
+            if !haskey(idtens, term.first)
+                idtens[term.first] = ITensor[term.second]
+            else
+                push!(idtens[term.first], term.second)
+            end
+        end
+    end
+        
+    nt = ITensor()        
+    idkeys = collect(keys(idtens))
+
+    using_threaded_loop() && (mutex = Threads.SpinLock())
+    @threaded_loop for id in idkeys
+            
+        phitemp = ITensors.contract(phi, idtens[id]...;
+                                    sequence = ITensors.default_sequence())
+
+        oplinkinds = filter(x -> !(ITensors.id(x) in phiids), inds(phitemp))
+        (length(oplinkinds) != 0) && setprime!(phitemp, 0, oplinkinds)
+        pinds = filter(x -> ITensors.id(x) in primeids, inds(phitemp))
+        (length(pinds) != 0) && setprime!(phitemp, 1, pinds)
+            
+        phitemp *= dag(noprime(phitemp))          
+
+        if using_threaded_loop()
+            lock(mutex) do
+                nt +=  phitemp
+            end
+        else
+            nt +=  phitemp
+        end
     end
 
     return nt

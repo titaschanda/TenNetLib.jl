@@ -141,6 +141,5 @@ end
 **Note 1**: The above example for time-dependent Hamiltonian is very crude. In real situations,
 the update in the Hamiltonian should be done with proper care.
 
-**Note 2**: When  the `TDVPEngine` is created from a single `MPO` and `dt` is small,
-one can use `recalcEnv = false` in [`updateH!`](@ref updateH!(engine::TDVPEngine, H::T; recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}), so that environments from the
-last step is reused.
+**Note 2**: `updateH!` always recalculates all the environments. The old option `recalcEnv = false`
+is deprecated and has no effect.

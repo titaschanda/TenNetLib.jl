@@ -98,7 +98,7 @@ function _makeL!(P::ProjMPS2, psi::MPS, k::Int)::Union{ITensor, Nothing}
     ll = max(ll, 0)
     L = lproj(P)
     while ll < k
-        L = L * psi[ll + 1] * dag(prime(P.M[ll + 1], "Link"))
+        L = L * psi[ll + 1] * dag(_prime_links(P.M, ll + 1))
         P.LR[ll + 1] = L
         ll += 1
     end
@@ -130,7 +130,7 @@ function _makeR!(P::ProjMPS2, psi::MPS, k::Int)::Union{ITensor, Nothing}
     rl = min(rl, N + 1)
     R = rproj(P)
     while rl > k
-        R = R * psi[rl - 1] * dag(prime(P.M[rl - 1], "Link"))
+        R = R * psi[rl - 1] * dag(_prime_links(P.M, rl - 1))
         P.LR[rl - 1] = R
         rl -= 1
     end
@@ -173,7 +173,7 @@ Note: This is different from `product`.
 """
 function contract(P::ProjMPS2, v::ITensor)::ITensor
     itensor_map = Union{ITensor,OneITensor}[lproj(P)]
-    append!(itensor_map, [dag(prime(t, "Link")) for t in P.M[site_range(P)]])
+    append!(itensor_map, [dag(_prime_links(P.M, n)) for n in site_range(P)])
     push!(itensor_map, rproj(P))
 
     if dim(first(itensor_map)) == 1
@@ -196,7 +196,7 @@ Compute the projector of `ProjMPS2`.
 """
 function proj_mps(P::ProjMPS2)::ITensor
     itensor_map = Union{ITensor,OneITensor}[lproj(P)]
-    append!(itensor_map, [dag(prime(t, "Link")) for t in P.M[site_range(P)]])
+    append!(itensor_map, [dag(_prime_links(P.M, n)) for n in site_range(P)])
     push!(itensor_map, rproj(P))
 
     if dim(first(itensor_map)) == 1

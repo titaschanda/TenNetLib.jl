@@ -271,7 +271,7 @@ function measure(::Type{T}, psi::MPS,
     #************************************************************
 
     orthogonalize!(psi, minpos)
-    ir = commonind(psi[minpos], psi[minpos+1]; tags = "Link")
+    ir = commonind(psi[minpos], psi[minpos+1])
     C = conditional_removeqns(psi[minpos])
     C *= conditional_removeqns(opdict[minpos])
     C *= conditional_removeqns(dag(prime(prime(psi[minpos], "Site"), ir)))
@@ -281,10 +281,10 @@ function measure(::Type{T}, psi::MPS,
             C *= conditional_removeqns(opdict[pos])
             C *= conditional_removeqns(dag(prime(psi[pos])))
         else
-            C *= conditional_removeqns(dag(prime(psi[pos]; tags = "Link")))
+            C *= conditional_removeqns(dag(_prime_links(psi, pos)))
         end
     end
-    jl = commonind(psi[maxpos], psi[maxpos-1]; tags="Link")
+    jl = commonind(psi[maxpos], psi[maxpos-1])
     C *= conditional_removeqns(psi[maxpos])
     C *= conditional_removeqns(opdict[maxpos])
     C *= conditional_removeqns(dag(prime(prime(psi[maxpos], jl), "Site")))
