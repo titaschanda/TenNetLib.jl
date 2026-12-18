@@ -7,11 +7,13 @@
         PH::T
     end
 
-Holds the MPS state `psi` and its environments `PH`.
+Holds the MPS state `psi` and its environments `PH`. The constructors store a (shallow) copy
+of `psi`, so the sweeps do not modify the state given by the user.
 """
 mutable struct StateEnvs{T <: ProjEnv}
     psi::MPS
     PH::T
+    StateEnvs(psi::MPS, PH::T) where T <: ProjEnv = new{T}(copy(psi), PH)
 end
 
 #################################################################################
@@ -73,11 +75,11 @@ Constructor of the `StateEnvs`. `H` can be `MPO`, `Vector{MPO}`, `CouplingModel`
 environment. `Ms` are the penalty states used for excited states.
 """
 StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
-    StateEnvs(copy(psi), _build_env(psi, H))
+    StateEnvs(psi, _build_env(psi, H))
 
 StateEnvs(psi::MPS, H::T, Ms::Vector{MPS};
           weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel, ProjEnv} =
-              StateEnvs(copy(psi), _build_env(psi, H, Ms, weight))
+              StateEnvs(psi, _build_env(psi, H, Ms, weight))
 
 #################################################################################
 
@@ -186,7 +188,7 @@ product(sysenv::StateEnvs, v::ITensor)::ITensor = sysenv.PH(v)
 
 Shallow copy of `StateEnvs`.
 """
-Base.copy(sysenv::StateEnvs) = StateEnvs(Base.copy(sysenv.psi), Base.copy(sysenv.PH))
+Base.copy(sysenv::StateEnvs) = StateEnvs(sysenv.psi, Base.copy(sysenv.PH))
 
 #################################################################################
 
