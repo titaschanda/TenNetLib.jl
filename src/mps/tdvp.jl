@@ -10,7 +10,7 @@ Holds the `MPS` state, `SweepData`, and absolute elpased time for TDVP simulatio
  - `abstime::Float64`: Absolute elapsed time.
 """
 mutable struct TDVPEngine{T <: ProjEnv}
-    sysenv::StateEnvs{T}
+    sysenv::StateEnvs{T, MPS}
     swdata::SweepData
     abstime::Float64
 end
@@ -41,11 +41,11 @@ end
 #################################################################################
 
 """
-    function TDVPEngine(sysenv::StateEnvs)
+    function TDVPEngine(sysenv::StateEnvs{<:ProjEnv})
 
 Constructor of the `TDVPEngine` from existing `StateEnvs`, e.g., with a user-defined environment.
 """
-TDVPEngine(sysenv::StateEnvs) = TDVPEngine(sysenv, SweepData(), 0.0)
+TDVPEngine(sysenv::StateEnvs{<:ProjEnv}) = TDVPEngine(sysenv, SweepData(), 0.0)
 
 #################################################################################
 

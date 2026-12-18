@@ -1,0 +1,400 @@
+#################################################################################
+
+"""
+    mutable struct LFTN{T} <: AbstractLFTN{T}
+        sites::Vector{Index{T}}
+        graph::Graph{LFTNNode}
+        tensors::Dict{LFTNNode, ITensor}
+        orthocenter::LFTNNode
+        nodesites::Dict{LFTNNode, Vector{Int}}
+    end
+
+    function LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+                  tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
+
+Loop-free tensor network (LFTN) on any graph without loops. Each tensor is indexed by a node
+`(ll, nn)::LFTNNode`.
+
+ - `sites::Vector{Index}`: Physical site `Index`s.
+ - `graph::Graph{LFTNNode}`: Underlying structure of the network.
+ - `tensors::Dict{LFTNNode, ITensor}`: Tensors in the network.
+ - `orthocenter::LFTNNode`: Orthogonality center. `LFTNNode()` if there is none.
+ - `nodesites::Dict{LFTNNode, Vector{Int}}`: The sites at each node. The constructor without
+   it finds them from the tensors.
+"""
+mutable struct LFTN{T} <: AbstractLFTN{T}
+    sites::Vector{Index{T}}
+    graph::Graph{LFTNNode}
+    tensors::Dict{LFTNNode, ITensor}
+    orthocenter::LFTNNode
+    nodesites::Dict{LFTNNode, Vector{Int}}
+end
+
+LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+     tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T =
+         LFTN(sites, graph, tensors, orthocenter, _nodesites(sites, graph, tensors))
+
+#################################################################################
+
+"""
+    Base.copy(psi::LFTN)
+
+Shallow copy of `LFTN`.
+"""
+Base.copy(psi::LFTN) = LFTN(Base.copy(psi.sites),
+                            Base.copy(psi.graph),
+                            Base.copy(psi.tensors),
+                            psi.orthocenter,
+                            Base.copy(psi.nodesites))
+
+#################################################################################
+
+function _nodesites(sites::Vector{<:Index}, graph::Graph{LFTNNode},
+                    tensors::Dict{LFTNNode, ITensor})::Dict{LFTNNode, Vector{Int}}
+    nodesites = Dict{LFTNNode, Vector{Int}}(node => Int[] for node in graph.nodes)
+    for n = 1 : length(sites)
+        node = findfirst(hascommoninds(sites[n]), tensors)
+        !isnothing(node) && push!(nodesites[node], n)
+    end
+    return nodesites
+end
+
+#################################################################################
+
+"""
+    function ITensors.siteinds(psi::AbstractLFTN)
+
+Returns the site `Index`s of the network.
+"""
+ITensorMPS.siteinds(psi::AbstractLFTN) = psi.sites
+
+#################################################################################
+
+"""
+    function ITensors.siteind(psi::AbstractLFTN, n::Int)
+
+Returns the `n`th site `Index` of the network.
+"""
+ITensorMPS.siteind(psi::AbstractLFTN, n::Int) = psi.sites[n]
+
+#################################################################################
+
+"""
+    function numsites(psi::AbstractLFTN)
+    function Base.length(psi::AbstractLFTN)
+
+Returns the number of physical sites in the network.
+"""
+numsites(psi::AbstractLFTN) = length(psi.sites)
+
+Base.length(psi::AbstractLFTN) = numsites(psi)
+
+#################################################################################
+
+"""
+    function getgraph(psi::AbstractLFTN)
+
+Returns (shallow copy of) the underlying graph of the network.
+"""
+getgraph(psi::AbstractLFTN) = copy(psi.graph)
+
+#################################################################################
+
+"""
+    function Base.getindex(psi::AbstractLFTN, node::LFTNNode)
+    function Base.getindex(psi::AbstractLFTN, ll::Int, nn::Int)
+
+Returns the tensor at the `node::LFTNNode` = `(ll, nn)`.
+"""
+Base.getindex(psi::AbstractLFTN, node::LFTNNode) = Base.getindex(psi.tensors, node)
+Base.getindex(psi::AbstractLFTN, ll::Int, nn::Int) = Base.getindex(psi, (ll, nn))
+
+#################################################################################
+
+"""
+    function Base.setindex!(psi::AbstractLFTN, tensor::ITensor, node::LFTNNode)
+    function Base.setindex!(psi::AbstractLFTN, tensor::ITensor, ll::Int, nn::Int)
+
+Sets the tensor at the `node::LFTNNode` = `(ll, nn)`. If the `node` is not the orthogonality
+center, the orthogonality center is set to `LFTNNode()`.
+"""
+function Base.setindex!(psi::AbstractLFTN, tensor::ITensor, node::LFTNNode)
+    Base.setindex!(psi.tensors, tensor, node)
+    if orthocenter(psi) != node
+        psi.orthocenter = LFTNNode()
+    end
+end
+
+Base.setindex!(psi::AbstractLFTN, tensor::ITensor, ll::Int, nn::Int) =
+    Base.setindex!(psi, tensor, (ll, nn))
+
+#################################################################################
+
+"""
+    function orthocenter(psi::AbstractLFTN)
+
+Returns the orthogonality center of the network.
+"""
+orthocenter(psi::AbstractLFTN) = psi.orthocenter
+
+#################################################################################
+
+"""
+    function hasnode(psi::AbstractLFTN, node::LFTNNode)
+
+Checks whether `node` is a node of the network.
+"""
+hasnode(psi::AbstractLFTN, node::LFTNNode)::Bool = hasnode(psi.graph, node)
+
+#################################################################################
+
+"""
+    function isneighbor(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)
+
+Checks whether `node1` and `node2` are neighboring nodes in the network.
+"""
+isneighbor(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)::Bool =
+    isneighbor(psi.graph, node1, node2)
+
+#################################################################################
+
+"""
+    function ITensors.findsite(psi::AbstractLFTN, is)
+
+Returns the first site of the network that has at least one `Index` in
+common with the `Index` or `ITensor` or their collection `is`.
+"""
+ITensorMPS.findsite(psi::AbstractLFTN, is) = findfirst(hascommoninds(is), psi.sites)
+
+"""
+    function ITensors.findsites(psi::AbstractLFTN, is)
+
+Returns the sites of the network that have `Index`s in
+common with the `Index` or `ITensor` or their collection `is`.
+"""
+ITensorMPS.findsites(psi::AbstractLFTN, is) = findall(hascommoninds(is), psi.sites)
+
+#################################################################################
+
+"""
+    function findnode(psi::AbstractLFTN, is)
+
+Returns the first node of the network that has at least one `Index` in
+common with the `Index` or `ITensor` or their collection `is`.
+"""
+findnode(psi::AbstractLFTN, is) = findfirst(hascommoninds(is), psi.tensors)
+
+"""
+    function findnodes(psi::AbstractLFTN, is)
+
+Returns the nodes of the network that have `Index`s in
+common with the `Index` or `ITensor` or their collection `is`.
+"""
+findnodes(psi::AbstractLFTN, is) = findall(hascommoninds(is), psi.tensors)
+
+#################################################################################
+
+"""
+    function sitenode(psi::AbstractLFTN, n::Int)
+
+Returns the node that holds the site `n`.
+"""
+sitenode(psi::AbstractLFTN, n::Int) = findfirst(x -> n in x, psi.nodesites)
+
+"""
+    function sitenodes(psi::AbstractLFTN, ns)
+
+Returns the nodes that hold the sites `ns` (a collection of `Int`s).
+"""
+sitenodes(psi::AbstractLFTN, ns) = map(x -> sitenode(psi, x), ns)
+
+#################################################################################
+
+"""
+    function nodesites(psi::AbstractLFTN, node::LFTNNode)
+
+Returns the sites held by `node`.
+"""
+nodesites(psi::AbstractLFTN, node::LFTNNode)::Vector{Int} = copy(psi.nodesites[node])
+
+#################################################################################
+
+"""
+    function ITensors.linkind(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)
+
+Returns the link `Index` between the neighboring nodes `node1` and `node2`.
+"""
+function ITensorMPS.linkind(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)
+    if !isneighbor(psi, node1, node2)
+        error("`linkind()`: Nodes $node1 and $node2 are not neighbors !!")
+    end
+    return commonind(psi[node1], psi[node2])
+end
+
+#################################################################################
+
+"""
+    function ITensors.maxlinkdim(psi::AbstractLFTN)
+
+Returns the maximum bond/link dimension of the network.
+"""
+function ITensorMPS.maxlinkdim(psi::AbstractLFTN)
+    md = 1
+    for node in psi.graph.nodes
+        l = filter(hastags("Link"), inds(psi[node]))
+        linkdim = length(l) == 0 ? 1 : maximum(Int[dim(x) for x in l])
+        md = max(md, linkdim)
+    end
+    return md
+end
+
+#################################################################################
+
+"""
+    function LinearAlgebra.normalize!(psi::AbstractLFTN)
+
+Normalizes the network. The network must have an orthogonality center.
+"""
+function LinearAlgebra.normalize!(psi::AbstractLFTN)
+    if !hasnode(psi, orthocenter(psi))
+        error("`normalize!()`: The network does not have an orthogonality center !!")
+    end
+    normalize!(psi[orthocenter(psi)])
+    return psi
+end
+
+#################################################################################
+
+"""
+    function ITensors.hasqns(psi::AbstractLFTN)
+
+Checks whether the network has QNs.
+"""
+ITensors.hasqns(psi::AbstractLFTN) = hasqns(psi.sites)
+
+#################################################################################
+
+"""
+    function qnnode(psi::AbstractLFTN)
+
+Returns the node that holds the dummy `Index` (tagged `"QN"`) which fixes the QN sector.
+Returns `nothing` if the network does not have QNs.
+"""
+qnnode(psi::AbstractLFTN{QNBlocks}) = findfirst(hastags("QN"), psi.tensors)
+
+qnnode(psi::AbstractLFTN{Int}) = nothing
+
+#################################################################################
+
+"""
+    function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode;
+                                   kwargs...)
+
+Internal function that moves the orthogonality center from `node1` to the neighboring
+`node2`. `node1` must be the orthogonality center unless `ignore_orthocenter = true`.
+Does not normalize.
+
+#### Named arguments and their default values:
+ - `ignore_orthocenter::Bool = false`: If `true`, `node1` need not be the orthogonality
+   center.
+ - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
+ - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
+ - `svd_alg::String = "divide_and_conquer"`.
+
+A QR decomposition is used if `cutoff <= 0` and the bond is not larger than `maxdim`.
+"""
+function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode;
+                               kwargs...)::Nothing
+
+    ignoreOC::Bool = get(kwargs, :ignore_orthocenter, false)
+
+    if !hasnode(psi, node1) || !hasnode(psi, node2)
+        error("`_move_center_to_next!()`: Input position is ill-defined !!")
+    end
+    if orthocenter(psi) != node1 && !ignoreOC
+        error(string("`_move_center_to_next!()`: `orthocenter` does not match with the ",
+                     "input `node1 = $node1` !!"))
+    end
+    if !isneighbor(psi, node1, node2)
+        error("`_move_center_to_next!()`: Input nodes are not neighbors !!")
+    end
+
+    maxdim::Int = get(kwargs, :maxdim, typemax(Int))
+    mindim::Int = get(kwargs, :mindim, 1)
+    cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
+    svd_alg::String = get(kwargs, :svd_alg, "divide_and_conquer")
+
+    A = psi[node1]
+    B = psi[node2]
+    comind = commonind(A, B)
+    uinds = uniqueinds(A, B)
+    tag = tags(comind)
+
+    if cutoff > 0.0 || dim(comind) > maxdim
+        U, S, V = svd(A, uinds;
+                      maxdim = maxdim,
+                      mindim = mindim,
+                      cutoff = cutoff,
+                      alg = svd_alg,
+                      lefttags = tag)
+        psi[node1] = U
+        psi[node2] *= S*V
+    else
+        U, V = qr(A, uinds,
+                  tags = tag)
+        psi[node1] = U
+        psi[node2] *= V
+    end
+
+    psi.orthocenter = node2
+    return nothing
+end
+
+#################################################################################
+
+"""
+    function ITensors.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
+
+Moves the orthogonality center of the network to `node`. If the network does not have an
+orthogonality center, or if `full = true`, every tensor is orthogonalized from scratch.
+
+#### Named arguments and their default values:
+ - `full::Bool = false`: Whether to orthogonalize every tensor from scratch.
+ - `normalize::Bool = false`: Whether to normalize afterwards.
+ - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
+ - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
+ - `svd_alg::String = "divide_and_conquer"`.
+
+A QR decomposition is used at a bond if `cutoff <= 0` and the bond is not larger than
+`maxdim`.
+"""
+function ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
+    if !hasnode(psi, node)
+        error("`orthogonalize!()`: Node $node is not in the network !!")
+    end
+
+    full::Bool = get(kwargs, :full, false)
+    normalize::Bool = get(kwargs, :normalize, false)
+
+    if full || !hasnode(psi, orthocenter(psi))
+        bfs_path = nodes_from_bfs(psi.graph, node; reverse=true)
+        for ii = 1 : length(bfs_path)-1
+            nextnode = nextnode_in_path(psi.graph, bfs_path[ii], node)
+            _move_center_to_next!(psi, bfs_path[ii], nextnode;
+                                  ignore_orthocenter = true, kwargs...)
+        end
+        psi.orthocenter = node
+    elseif node != orthocenter(psi)
+        direc = shortest_path(psi.graph, orthocenter(psi), node)
+        for ii = 1 : length(direc) - 1
+            _move_center_to_next!(psi, direc[ii], direc[ii+1]; kwargs...)
+        end
+    end
+
+    normalize && normalize!(psi)
+    return psi
+end
+
+#################################################################################

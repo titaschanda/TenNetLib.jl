@@ -36,27 +36,27 @@ _setdir_keep_flux(ind::Index{Int}, d::ITensors.Arrow)::Index{Int} = ind
 
 #################################################################################
 
-function _get_links(psi::TTN, node::Int2,
-                    nextnode::Int2)::Tuple{LinkTypeTTN,
-                                           Vector{LinkTypeTTN}}
-    next_link = LinkTypeTTN(node, nextnode)
+function _get_links(psi::AbstractLFTN, node::LFTNNode,
+                    nextnode::LFTNNode)::Tuple{LFTNLink,
+                                           Vector{LFTNLink}}
+    next_link = LFTNLink(node, nextnode)
     prev_nodes = collect(filter(x -> x != nextnode, psi.graph[node]))
     site_poses = psi.nodesites[node]
     if length(site_poses) > 0
-        append!(prev_nodes, Int2[(0, x) for x in site_poses])
+        append!(prev_nodes, LFTNNode[(0, x) for x in site_poses])
     end
-    prev_links = LinkTypeTTN[LinkTypeTTN(node, x) for x in prev_nodes]
+    prev_links = LFTNLink[LFTNLink(node, x) for x in prev_nodes]
     return next_link, prev_links
 end
 
-function _get_links(psi::TTN, node::Int2)::Vector{LinkTypeTTN}    
+function _get_links(psi::AbstractLFTN, node::LFTNNode)::Vector{LFTNLink}    
 
     nodes = collect(psi.graph[node])
     site_poses = psi.nodesites[node]
     if length(site_poses) > 0
-        append!(nodes, Int2[(0, x) for x in site_poses])
+        append!(nodes, LFTNNode[(0, x) for x in site_poses])
     end
-    links = LinkTypeTTN[LinkTypeTTN(node, x) for x in nodes]
+    links = LFTNLink[LFTNLink(node, x) for x in nodes]
     return links
 end
 

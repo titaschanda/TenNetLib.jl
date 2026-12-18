@@ -8,7 +8,7 @@ TenNetLib.jl defines a struct, called `TDVPEngine`, to store essential data duri
 TDVPEngine
 TDVPEngine(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 TDVPEngine(psi::MPS, H::T, Ms::Vector{MPS}; weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
-TDVPEngine(sysenv::StateEnvs)
+TDVPEngine(sysenv::StateEnvs{<:ProjEnv})
 getpsi(engine::TDVPEngine)
 sweepcount(engine::TDVPEngine)
 getenergy(engine::TDVPEngine)

@@ -5,7 +5,7 @@ At the lowest-level of abstraction, TenNetLib.jl allows for updating the `StateE
 Skip this part if you want to avoid lower-level abstraction.
 
 ```@docs
-update_position!(sysenv::StateEnvs, solver, pos::Int, nsite::Int, ortho::String; kwargs...)
+update_position!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, nsite::Int, ortho::String; kwargs...)
 ```
 
 If the orthogonality center of the state is somewhere else, it is moved automatically. So the

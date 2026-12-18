@@ -2,7 +2,7 @@
 #################################################################################
 
 """
-    function update_position!(sysenv::StateEnvsTTN, solver, node::Int2;
+    function update_position!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, node::LFTNNode;
                               time_step::Union{Float64, ComplexF64, Nothing} = nothing,
                               normalize::Bool = true,
                               maxdim::Int = typemax(Int),
@@ -11,12 +11,12 @@
                               svd_alg::String = "divide_and_conquer",
                               kwargs...)
 
-Moves the orthogonality center to `node` and updates StateEnvsTTN at `node` by `solver`.
+Moves the orthogonality center to `node` and updates the tensor at `node` by `solver`.
 
 #### Arguments:
- - `sysenv::StateEnvsTTN`
+ - `sysenv::StateEnvs` holding an `AbstractLFTN`.
  - `solver`: Solver for update. Currently only `eig_solver` is supported.
- - `node::Int2`: The node to be updated.
+ - `node::LFTNNode`: The node to be updated.
 
 #### Named arguments and their default values:
  - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for future functionality.
@@ -39,7 +39,7 @@ See the documentation of KrylovKit.jl.
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
 """
-function update_position!(sysenv::StateEnvsTTN, solver, node::Int2;
+function update_position!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, node::LFTNNode;
                           time_step::Union{Float64, ComplexF64, Nothing} = nothing,
                           normalize::Bool = true,
                           maxdim::Int = typemax(Int),
@@ -48,7 +48,7 @@ function update_position!(sysenv::StateEnvsTTN, solver, node::Int2;
                           svd_alg::String = "divide_and_conquer",
                           kwargs...)::Union{Float64, ComplexF64}
 
-    _check_options("update_position!", solver, kwargs, _ttn_options)
+    _check_options("update_position!", solver, kwargs, _lftn_options)
     
     position!(sysenv, node;
               normalize=normalize,
@@ -67,14 +67,14 @@ end
 #################################################################################
 
 """
-    function subspace_expand!(psi::TTN, node::Int2, nextnode::Int2,
+    function subspace_expand!(psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
                               max_expand_dim::Int, noise::Float64)
 
 Enlarges the bond dimension between `node` and `nextnode` by `max_expand_dim` using the
 subspace expansion.
 The parameter `noise` controls strength of the perturbation.
 """
-function subspace_expand!(psi::TTN, node::Int2, nextnode::Int2,
+function subspace_expand!(psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
                           max_expand_dim::Int, noise::Float64)::Nothing
 
     A = psi.tensors[node]

@@ -1,7 +1,7 @@
 # The `Graph` object
 
-TenNetLib.jl defines its own undirected graph object, the `Graph`. Currently only used for the Tree
-Tensor Network (TTN) codes.
+TenNetLib.jl defines its own undirected graph object, the `Graph`. Currently only used for the
+loop-free tensor network (LFTN and BTTN) codes.
 
 ```@docs
 Graph

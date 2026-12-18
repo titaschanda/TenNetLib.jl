@@ -358,7 +358,7 @@ end
     function CouplingModel(mpos::MPO...)
 
 Constructs `CouplingModel` from a collection of `MPO`s. Different MPO terms can be contracted
-in parallel during different MPS/TTN algorithms. Useful for TTN codes.
+in parallel during different MPS/LFTN algorithms. Useful for LFTN codes.
 """
 function CouplingModel(mpos::MPO...)::CouplingModel
 

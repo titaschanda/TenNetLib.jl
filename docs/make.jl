@@ -30,16 +30,16 @@ settings = Dict(
                 "Example: TDVP" => "mps/example_tdvp.md",
                 "Measuring the MPS" => "mps/measure.md"
             ]
-            "TTN based methods" => [
-                "Tree Tensor Networks" => "ttn/ttn.md",
-                "The TTN object" => "ttn/ttn_struct.md",
-                "Generating TTN" => "ttn/ttn_gen.md",
-                "StateEnvsTTN" => "ttn/state_envs_ttn.md",
-                "Perform local updates" => "ttn/update_site_ttn.md",
-                "Sweeping through the TTN" => "ttn/sweep_ttn.md",
-                "Optimizing TTN" => "ttn/optimize_ttn.md",
-                "Example: Optimizing TTN" => "ttn/example_optimize.md",
-                "Measuring the TTN" => "ttn/measure_ttn.md"
+            "Loop-free tensor networks" => [
+                "LFTN and BTTN" => "lftn/lftn.md",
+                "The LFTN and BTTN objects" => "lftn/lftn_struct.md",
+                "Generating LFTN and BTTN" => "lftn/generators.md",
+                "StateEnvs" => "lftn/state_envs.md",
+                "Perform local updates" => "lftn/update_site.md",
+                "Sweeping through the network" => "lftn/sweep.md",
+                "Performing DMRG" => "lftn/dmrg.md",
+                "Example: DMRG" => "lftn/example_dmrg.md",
+                "Measuring the network" => "lftn/measure.md"
             ]
         ],
     :format => Documenter.HTML(

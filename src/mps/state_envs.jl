@@ -2,18 +2,20 @@
 #################################################################################
 
 """
-    mutable struct StateEnvs{T <: ProjEnv}
-        psi::MPS
+    mutable struct StateEnvs{T, S}
+        psi::S
         PH::T
     end
 
-Holds the MPS state `psi` and its environments `PH`. The constructors store a (shallow) copy
-of `psi`, so the sweeps do not modify the state given by the user.
+Holds the state `psi` and its environments `PH`. The state is an `MPS`, with an environment
+of type `ProjEnv`, or an `AbstractLFTN`, with an environment of type `LFTNProjEnv`. The
+constructors store a (shallow) copy of `psi`, so the sweeps do not modify the state given by
+the user.
 """
-mutable struct StateEnvs{T <: ProjEnv}
-    psi::MPS
+mutable struct StateEnvs{T, S}
+    psi::S
     PH::T
-    StateEnvs(psi::MPS, PH::T) where T <: ProjEnv = new{T}(copy(psi), PH)
+    StateEnvs(psi::S, PH::T) where {T, S} = new{T, S}(copy(psi), PH)
 end
 
 #################################################################################
@@ -84,13 +86,13 @@ StateEnvs(psi::MPS, H::T, Ms::Vector{MPS};
 #################################################################################
 
 """
-    function move_center!(sysenv::StateEnvs, pos::Int; recalcEnv::Bool = false)
+    function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)
 
 Move the orthogonality center of the state to `pos`, and discard the environments that are
 not valid anymore. If the state was modified in any other way, use `recalcEnv = true` to
 discard all the environments.
 """
-function move_center!(sysenv::StateEnvs, pos::Int; recalcEnv::Bool = false)
+function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)
     N = length(sysenv)
     if pos < 1 || pos > N
         error("`move_center!()`: Position $pos is outside of the system of size $N !!")
@@ -102,27 +104,27 @@ function move_center!(sysenv::StateEnvs, pos::Int; recalcEnv::Bool = false)
     return sysenv
 end
 
-_has_center(sysenv::StateEnvs, pos::Int)::Bool =
+_has_center(sysenv::StateEnvs{<:ProjEnv}, pos::Int)::Bool =
     ITensorMPS.leftlim(sysenv.psi) == pos - 1 && ITensorMPS.rightlim(sysenv.psi) == pos + 1
 
 #################################################################################
 
 """
-    function updateH!(sysenv::StateEnvs, H)
-    function updateH!(sysenv::StateEnvs, H, Ms::Vector{MPS}; weight::Float64)
+    function updateH!(sysenv::StateEnvs{<:ProjEnv}, H)
+    function updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Float64)
 
 Update Hamiltonian `H` in `sysenv::StateEnvs`. All the environments are recalculated.
 
 **Note:** The old option `recalcEnv = false` is deprecated. It is accepted, but it prints a
 warning and has no effect.
 """
-updateH!(sysenv::StateEnvs, H; recalcEnv::Bool = true) =
+updateH!(sysenv::StateEnvs{<:ProjEnv}, H; recalcEnv::Bool = true) =
     _replace_env!(sysenv, _build_env(sysenv.psi, H), recalcEnv)
 
-updateH!(sysenv::StateEnvs, H, Ms::Vector{MPS}; weight::Float64, recalcEnv::Bool = true) =
+updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Float64, recalcEnv::Bool = true) =
     _replace_env!(sysenv, _build_env(sysenv.psi, H, Ms, weight), recalcEnv)
 
-function _replace_env!(sysenv::StateEnvs, PH::ProjEnv, recalcEnv::Bool)
+function _replace_env!(sysenv::StateEnvs{<:ProjEnv}, PH::ProjEnv, recalcEnv::Bool)
     if !recalcEnv
         @warn "`updateH!()`: `recalcEnv=false` is deprecated, all the environments are recalculated !!" maxlog=1
     end
@@ -136,24 +138,24 @@ end
 #################################################################################
 
 """
-    function nsite(sysenv::StateEnvs)
+    function nsite(sysenv::StateEnvs{<:ProjEnv})
 
 Returns the `nsite` of the environment. `nsite = 1` for single-site environment,
 `nsite = 2` for two-site environmrnt, and so on.
  Currently, only uses `nsite = 0`, `1`, or `2`.
 """
-nsite(sysenv::StateEnvs) = nsite(sysenv.PH)
+nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
 
 #################################################################################
 
 """
-    function set_nsite!(sysenv::StateEnvs, nsite::Int)
+    function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
 
 Set `nsite` of the environment. `nsite = 1` for single-site environment,
 `nsite = 2` for two-site environmrnt, and so on.
  Currently, only uses `nsite = 0`, `1`, or `2`.
 """ 
-function set_nsite!(sysenv::StateEnvs, nsite::Int)
+function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
     set_nsite!(sysenv.PH, nsite)
     return sysenv
 end
@@ -161,11 +163,11 @@ end
 #################################################################################
 
 """
-    function position!(sysenv::StateEnvs, pos::Int)
+    function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
 
 Compute the left and right environments at position `pos`.
 """
-function position!(sysenv::StateEnvs, pos::Int)
+function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
     position!(sysenv.PH, sysenv.psi, pos)
     return sysenv
 end
@@ -173,11 +175,11 @@ end
 #################################################################################
 
 """
-    function product(sysenv::StateEnvs, v::ITensor)
+    function product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)
 
 Returns the `Matrix-Vector` product between the environment and input ITensor `v`.
 """
-product(sysenv::StateEnvs, v::ITensor)::ITensor = sysenv.PH(v)
+product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)::ITensor = sysenv.PH(v)
 
 (sysenv::StateEnvs)(v::ITensor) = product(sysenv, v)
 

@@ -2,36 +2,36 @@
 #################################################################################
 
 """
-    const LinkTensorsTTN = Dict{LinkTypeTTN, IDTensors}
+    const _LinkTensors = Dict{LFTNLink, IDTensors}
 
-Holds the environment tensors at different links of the TTN.
+Holds the environment tensors at different links of the network.
 """
-const LinkTensorsTTN = Dict{LinkTypeTTN, IDTensors}
+const _LinkTensors = Dict{LFTNLink, IDTensors}
 
 #################################################################################
 
 """
-    Base.getindex(env::LinkTensorsTTN, node1::Int2, node2::Int2)
+    Base.getindex(env::_LinkTensors, node1::LFTNNode, node2::LFTNNode)
 
 Returns the environment tensors at a link.
 """
-Base.getindex(env::LinkTensorsTTN, node1::Int2, node2::Int2) =
-    Base.getindex(env, LinkTypeTTN(node1, node2))
+Base.getindex(env::_LinkTensors, node1::LFTNNode, node2::LFTNNode) =
+    Base.getindex(env, LFTNLink(node1, node2))
 
 #################################################################################
 
 """
-    Base.setindex!(env::LinkTensorsTTN, tensors::IDTensors, node1::Int2, node2::Int2)
+    Base.setindex!(env::_LinkTensors, tensors::IDTensors, node1::LFTNNode, node2::LFTNNode)
 
 Sets the environment tensors at a link.
 """
-Base.setindex!(env::LinkTensorsTTN, tensors::IDTensors, node1::Int2, node2::Int2) =
-    Base.setindex!(env, tensors, LinkTypeTTN(node1, node2))
+Base.setindex!(env::_LinkTensors, tensors::IDTensors, node1::LFTNNode, node2::LFTNNode) =
+    Base.setindex!(env, tensors, LFTNLink(node1, node2))
 
 #################################################################################
 
-function _collect_link_tensors(env::LinkTensorsTTN,
-                               links::Vector{LinkTypeTTN},
+function _collect_link_tensors(env::_LinkTensors,
+                               links::Vector{LFTNLink},
                                hasqn::Bool
                                )::Tuple{Dict{IDType, Vector{ITensor}}, Bool}    
     removeqn = false
@@ -55,19 +55,19 @@ end
 #################################################################################
 
 """
-    function move_linktensors_to_next!(env::LinkTensorsTTN, psi::TTN,
-                                       node::Int2, nextnode::Int2)::Nothing
+    function _move_linktensors_to_next!(env::_LinkTensors, psi::AbstractLFTN,
+                                       node::LFTNNode, nextnode::LFTNNode)::Nothing
 
 Moves the environment tensors to a neighboring node.
 """
-function move_linktensors_to_next!(env::LinkTensorsTTN, psi::TTN,
-                                   node::Int2, nextnode::Int2)::Nothing
+function _move_linktensors_to_next!(env::_LinkTensors, psi::AbstractLFTN,
+                                   node::LFTNNode, nextnode::LFTNNode)::Nothing
     
-    if !isvalidnode(psi, node) || !isvalidnode(psi, nextnode)
-        error("`move_linktensors_to_next!()`: Input position is ill-defined !!")
+    if !hasnode(psi, node) || !hasnode(psi, nextnode)
+        error("`_move_linktensors_to_next!()`: Input position is ill-defined !!")
     end
     if !isneighbor(psi, node, nextnode)
-        error("`move_linktensors_to_next!()`: Input nodes are not neighbors !!")
+        error("`_move_linktensors_to_next!()`: Input nodes are not neighbors !!")
     end
 
     next_link, prev_links  = _get_links(psi, node, nextnode)
@@ -120,27 +120,27 @@ end
 #################################################################################
 
 """
-    function move_linktensors!(env::LinkTensorsTTN, psi::TTN,
-                               source_node::Int2,
-                               destination_node::Int2;
+    function _move_linktensors!(env::_LinkTensors, psi::AbstractLFTN,
+                               source_node::LFTNNode,
+                               destination_node::LFTNNode;
                                kwargs...)::Nothing
 
 Moves the environment tensors from `source_node` to `destination_node`.
 """
-function move_linktensors!(env::LinkTensorsTTN, psi::TTN,
-                           source_node::Int2,
-                           destination_node::Int2;
+function _move_linktensors!(env::_LinkTensors, psi::AbstractLFTN,
+                           source_node::LFTNNode,
+                           destination_node::LFTNNode;
                            kwargs...)::Nothing
 
-    if !isvalidnode(psi, source_node) || !isvalidnode(psi, destination_node)
-        error("`move_linktensors!()`: Input position is ill-defined !!")
+    if !hasnode(psi, source_node) || !hasnode(psi, destination_node)
+        error("`_move_linktensors!()`: Input position is ill-defined !!")
     end
 
     if source_node == destination_node
         return nothing
     end
 
-    to_omit::Union{Int2, Nothing} = get(kwargs, :node_to_skip, nothing)    
+    to_omit::Union{LFTNNode, Nothing} = get(kwargs, :node_to_skip, nothing)    
     path = shortest_path(psi.graph, source_node, destination_node)    
     for dummy = 1 : length(path) - 1
         node1 = path[dummy]
@@ -148,7 +148,7 @@ function move_linktensors!(env::LinkTensorsTTN, psi::TTN,
         if node1 == to_omit
             continue
         end
-        move_linktensors_to_next!(env, psi, node1, node2)
+        _move_linktensors_to_next!(env, psi, node1, node2)
     end
     return nothing
 end
@@ -156,11 +156,11 @@ end
 #################################################################################
 
 """
-    function Base.eltype(env::LinkTensorsTTN, psi::TTN)
+    function Base.eltype(env::_LinkTensors, psi::AbstractLFTN)
 
 Element type (i.e., `Float64` or `ComplexF64`).
 """
-function Base.eltype(env::LinkTensorsTTN, psi::TTN)
+function Base.eltype(env::_LinkTensors, psi::AbstractLFTN)
     oc = orthocenter(psi)
     links = _get_links(psi, oc)
     elt = Bool
@@ -175,12 +175,12 @@ end
 #################################################################################
 
 """
-    function product(env::LinkTensorsTTN, psi::TTN, v::ITensor)::ITensor
+    function product(env::_LinkTensors, psi::AbstractLFTN, v::ITensor)::ITensor
 
 Returns the product of the environment tensors with input `v`. The contraction is performed at
 the orthogonality center of `psi`.
 """
-function product(env::LinkTensorsTTN, psi::TTN, v::ITensor)::ITensor   
+function product(env::_LinkTensors, psi::AbstractLFTN, v::ITensor)::ITensor   
     
     oc = orthocenter(psi)
     links = _get_links(psi, oc)
@@ -210,7 +210,7 @@ function product(env::LinkTensorsTTN, psi::TTN, v::ITensor)::ITensor
     if order(sum_tensor) != order(v)
         error(
             string(
-                "The order of the LinkTensorsTTN-ITensor product P*v ", 
+                "The order of the _LinkTensors-ITensor product P*v ", 
                 "is not equal to the order of the ITensor v, ",
                 "this is probably due to an index mismatch."
             ),
@@ -223,28 +223,28 @@ end
 #################################################################################
 
 """
-    function LinkTensorsTTN(psi::TTN, M::CouplingModel)::LinkTensorsTTN
-    function LinkTensorsTTN(psi::TTN, optens::Vector{ITensor})::LinkTensorsTTN
-    function LinkTensorsTTN(psi::TTN, oppairs::Vector{Pair{String, Int}};
-                            isfermions::Bool = true)::LinkTensorsTTN
+    function _LinkTensors(psi::AbstractLFTN, M::CouplingModel)::_LinkTensors
+    function _LinkTensors(psi::AbstractLFTN, optens::Vector{ITensor})::_LinkTensors
+    function _LinkTensors(psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
+                            isfermions::Bool = true)::_LinkTensors
 
-Constructors for the `LinkTensorsTTN`.
+Constructors for the `_LinkTensors`.
 """
-function LinkTensorsTTN(psi::TTN, M::CouplingModel)::LinkTensorsTTN
+function _LinkTensors(psi::AbstractLFTN, M::CouplingModel)::_LinkTensors
 
     if siteinds(psi) != siteinds(M)
-        error("`LinkTensorsTTN()`: TTN and `CouplingModel` have different site indices !!")
+        error("`_LinkTensors()`: The network and `CouplingModel` have different site indices !!")
     end
     
-    if !isvalidnode(psi, orthocenter(psi))
-        error("`LinkTensorsTTN()`: TTN does not have a proper orthogonality center !!")
+    if !hasnode(psi, orthocenter(psi))
+        error("`_LinkTensors()`: The network does not have an orthogonality center !!")
     end
 
-    env = LinkTensorsTTN()
+    env = _LinkTensors()
     
-    nodelist = Set{Int2}()
+    nodelist = Set{LFTNNode}()
     for n in 1 : numsites(psi)
-        node = find_sitenode(psi, n)
+        node = sitenode(psi, n)
 
         if length(M[n]) > 0
             env[(0, n), node] = M[n]
@@ -257,7 +257,7 @@ function LinkTensorsTTN(psi::TTN, M::CouplingModel)::LinkTensorsTTN
     for dummy = 1 : length(path) - 1
         node1 = path[dummy]
         node2 = nextnode_in_path(psi.graph, node1, oc)
-        move_linktensors_to_next!(env, psi, node1, node2)
+        _move_linktensors_to_next!(env, psi, node1, node2)
     end
 
     return env
@@ -265,10 +265,10 @@ end
 
 #################################################################################
 
-function LinkTensorsTTN(psi::TTN, optens::Vector{ITensor})::LinkTensorsTTN
+function _LinkTensors(psi::AbstractLFTN, optens::Vector{ITensor})::_LinkTensors
 
-    if !isvalidnode(psi, orthocenter(psi))
-        error("`LinkTensorsTTN()`: TTN does not have a proper orthogonality center !!")
+    if !hasnode(psi, orthocenter(psi))
+        error("`_LinkTensors()`: The network does not have an orthogonality center !!")
     end
 
     #************************************************************
@@ -280,7 +280,7 @@ function LinkTensorsTTN(psi::TTN, optens::Vector{ITensor})::LinkTensorsTTN
         pass = !isnothing(pos) && hasind(o, siteind(psi, pos)) &&
             hasind(o, siteind(psi, pos)') && ndims(o) == 2
         if !pass
-            error("`LinkTensorsTTN()`: Error in operator tensors !!")
+            error("`_LinkTensors()`: Error in operator tensors !!")
         end
         !hasqns(o) && hasqns(psi) && (removeqn = true)
         push!(oppairs, o => pos)
@@ -312,11 +312,11 @@ function LinkTensorsTTN(psi::TTN, optens::Vector{ITensor})::LinkTensorsTTN
     
     #************************************************************
     
-    env = LinkTensorsTTN()
+    env = _LinkTensors()
     id  = gen_rand_id()
     
     for n in keys(opdict)
-        node = find_sitenode(psi, n)        
+        node = sitenode(psi, n)        
         env[(0, n), node] = IDTensors(id => opdict[n])
     end
 
@@ -324,13 +324,13 @@ function LinkTensorsTTN(psi::TTN, optens::Vector{ITensor})::LinkTensorsTTN
 
     oc = orthocenter(psi)
     path = nodes_from_bfs(psi.graph, oc,
-                          find_sitenodes(psi,
+                          sitenodes(psi,
                                          collect(keys(opdict)));
                           reverse=true)
     for dummy = 1 : length(path) - 1
         node1 = path[dummy]
         node2 = nextnode_in_path(psi.graph, node1, oc)
-        move_linktensors_to_next!(env, psi, node1, node2)
+        _move_linktensors_to_next!(env, psi, node1, node2)
     end
 
     return env
@@ -338,15 +338,15 @@ end
 
 #################################################################################
 
-function LinkTensorsTTN(psi::TTN, oppairs::Vector{Pair{String, Int}};
-                        isfermions::Bool = true)::LinkTensorsTTN
+function _LinkTensors(psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
+                        isfermions::Bool = true)::_LinkTensors
 
     if isfermions
         perm, oppairs = bosonize(oppairs, siteinds(psi))
     end
     optens = ITensor[op(x.first, siteind(psi, x.second)) for x in oppairs]
     isfermions && (optens[begin] *= perm)
-    return LinkTensorsTTN(psi, optens)
+    return _LinkTensors(psi, optens)
 end
 
 #################################################################################

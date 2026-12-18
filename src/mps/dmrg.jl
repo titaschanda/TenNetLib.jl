@@ -11,8 +11,8 @@
         disable_noise_after::Vector{Int}
     end
 
-Holds parameters to control DMRG sweeps.
- - `maxdim::Vector{Int}`: Maximum allowed MPS bond/link dimensions at each stages of DMRG.
+Holds parameters to control DMRG sweeps of an MPS or a loop-free tensor network.
+ - `maxdim::Vector{Int}`: Maximum allowed bond/link dimensions at each stages of DMRG.
  - `nsweeps::Vector{Int}`: Number of sweeps to be performed at each statges of DMRG.
  - `cutoff::Vector{Float64}`: Cutoff for SVD truncation at each stages of DMRG.
  - `noise::Vector{Float64}`: Noise level at each stages of DMRG.
@@ -50,39 +50,39 @@ Base.copy(params::DMRGParams) = DMRGParams(Base.copy(params.maxdim),
 
 """
     function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int}, 
-                        cutoff::Union{Vector{Float64}, Float64, Int} = Float64_threshold(),
-                        noise::Union{Vector{Float64}, Float64, Int} = 0.0,
-                        noisedecay::Union{Vector{Float64}, Float64, Int} = 1.0,
+                        cutoff::Union{Vector{<:Real}, Real} = Float64_threshold(),
+                        noise::Union{Vector{<:Real}, Real} = 0.0,
+                        noisedecay::Union{Vector{<:Real}, Real} = 1.0,
                         disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
 
 Constructor for `DMRGParams`. Takes only named arguments.
  - `maxdim::Vector{Int}`: Maximum allowed MPS bond/link dimensions at each stages of DMRG.
  - `nsweeps::Vector{Int}`: Number of sweeps to be performed at each statges of DMRG.
- - `cutoff::Union{Int, Float64, Vector{Float64}} = Float64_threshold()`: Cutoff for SVD truncation
-   at each stages of DMRG. If `Float64`, `cutoff` remains same throughout the DMRG simulation. 
- - `noise::Union{Float64, Int, Vector{Float64}} = 0.0`: Noise level at each stages of DMRG.
-   If `Float64` or `Int`, initial `noise` remains same throughout the DMRG simulation.
- - `noisedecay::Union{Float64, Int, Vector{Float64}} = 1.0`: Decay of noise level at each states
-   of DMRG. Noise is divided by `noisedecay` after each sweep. If `Float64` or `Int`, `noisedecay`
+ - `cutoff::Union{Real, Vector{<:Real}} = Float64_threshold()`: Cutoff for SVD truncation
+   at each stages of DMRG. If a number, `cutoff` remains same throughout the DMRG simulation.
+ - `noise::Union{Real, Vector{<:Real}} = 0.0`: Noise level at each stages of DMRG.
+   If a number, initial `noise` remains same throughout the DMRG simulation.
+ - `noisedecay::Union{Real, Vector{<:Real}} = 1.0`: Decay of noise level at each states
+   of DMRG. Noise is divided by `noisedecay` after each sweep. If a number, `noisedecay`
    remains same throughout the DMRG simulation.
  - `disable_noise_after::Union{Int, Vector{Int}} = typemax(Int)`: Switch of noise after this
    many sweeps at each states of DMRG. If `Int`, `disable_noise_after` remains same throughout the
    DMRG simulation.
 """
 function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int}, 
-                    cutoff::Union{Vector{Float64}, Float64, Int} = Float64_threshold(),
-                    noise::Union{Vector{Float64}, Float64, Int} = 0.0,
-                    noisedecay::Union{Vector{Float64}, Float64, Int} = 1.0,
+                    cutoff::Union{Vector{<:Real}, Real} = Float64_threshold(),
+                    noise::Union{Vector{<:Real}, Real} = 0.0,
+                    noisedecay::Union{Vector{<:Real}, Real} = 1.0,
                     disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
     
-    cutoffVec = typeof(cutoff) != Vector{Float64} ?
-        fill(Float64(cutoff), length(nsweeps)) : cutoff
-    
-    noiseVec = typeof(noise) != Vector{Float64} ?
-        fill(Float64(noise), length(nsweeps)) : noise
-    
-    noisedecayVec = typeof(noisedecay) != Vector{Float64} ?
-        fill(Float64(noisedecay), length(nsweeps)) : noisedecay
+    cutoffVec = typeof(cutoff) <: Real ?
+        fill(Float64(cutoff), length(nsweeps)) : Float64.(cutoff)
+
+    noiseVec = typeof(noise) <: Real ?
+        fill(Float64(noise), length(nsweeps)) : Float64.(noise)
+
+    noisedecayVec = typeof(noisedecay) <: Real ?
+        fill(Float64(noisedecay), length(nsweeps)) : Float64.(noisedecay)
     
     disable_noise_afterVec = typeof(disable_noise_after) == Int ?
         fill(disable_noise_after, length(nsweeps)) : disable_noise_after
@@ -104,7 +104,7 @@ end
 #################################################################################
 
 """
-    function dmrg!(sysenv::StateEnvs, params::DMRGParams, nsite::Int; kwargs...)
+    function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int; kwargs...)
 
 Performs DMRG.
 
@@ -148,7 +148,7 @@ See the documentation of KrylovKit.jl.
 #### Return values:
  - `SweepData`
 """
-function dmrg!(sysenv::StateEnvs, params::DMRGParams, nsite::Int;
+function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                kwargs...)::SweepData
     
     _check_options("dmrg!", eig_solver, kwargs)

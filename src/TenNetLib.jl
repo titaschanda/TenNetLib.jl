@@ -26,6 +26,8 @@ import KrylovKit:
 import ITensorMPS:
     AbstractProjMPO,
     orthocenter,
+    orthogonalize!,
+    linkind,
     set_nsite!,
     position!,
     setleftlim!,
@@ -68,18 +70,19 @@ include("mps/dmrg.jl")
 include("mps/tdvp.jl")
 include("mps/measure.jl")
 
-include("ttn/typedef.jl")
-include("ttn/ttn.jl")
-include("ttn/helper_internal_funcs.jl")
-include("ttn/ttn_generators.jl")
-include("ttn/linktensors.jl")
-include("ttn/linkproj.jl")
-include("ttn/measure_ttn.jl")
-include("ttn/environment.jl")
-include("ttn/state_envs_ttn.jl")
-include("ttn/update_site_ttn.jl")
-include("ttn/sweep_ttn.jl")
-include("ttn/optimize_ttn.jl")
+include("lftn/typedef.jl")
+include("lftn/lftn.jl")
+include("lftn/helper_internal_funcs.jl")
+include("lftn/generators.jl")
+include("lftn/bttn.jl")
+include("lftn/linktensors.jl")
+include("lftn/linkproj.jl")
+include("lftn/measure.jl")
+include("lftn/environment.jl")
+include("lftn/state_envs.jl")
+include("lftn/update_site.jl")
+include("lftn/sweep.jl")
+include("lftn/dmrg.jl")
 
 
 ##**************************************************

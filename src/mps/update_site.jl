@@ -24,7 +24,7 @@ end
 
 #################################################################################
 
-function _update_two_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
+function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho::String,
                            time_step::Union{Float64, ComplexF64, Nothing},
                            normalize::Bool,                
                            maxdim::Int,
@@ -86,7 +86,7 @@ end
 # Backward evolution of the orthogonality centre at site `pos1`, done after a two-site
 # update in TDVP. Returns the energy (`NaN` if `calc_energy = false` and the solver does
 # not give it).
-function _backward_site!(sysenv::StateEnvs, solver, pos1::Int,
+function _backward_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos1::Int,
                          time_step::Union{Float64, ComplexF64, Nothing},
                          normalize::Bool;
                          calc_energy::Bool = true,
@@ -105,7 +105,7 @@ end
 #################################################################################
 
 # Energy of the local tensor `phi` with the current environment
-_energy(sysenv::StateEnvs, phi::ITensor, ishermitian::Bool)::Union{Float64, ComplexF64} =
+_energy(sysenv::StateEnvs{<:ProjEnv}, phi::ITensor, ishermitian::Bool)::Union{Float64, ComplexF64} =
     ishermitian ? real(scalar(dag(phi) * sysenv.PH(phi))) :
     ComplexF64(scalar(dag(phi) * sysenv.PH(phi)))
 
@@ -115,7 +115,7 @@ _energy(sysenv::StateEnvs, phi::ITensor, ishermitian::Bool)::Union{Float64, Comp
 # one-site update does not:
 # ϵ = ‖(1 - P_L) H θ (1 - P_R)‖², with θ = ψ[pos] ψ[pos+1], P_L the projector onto the
 # left basis of the bond, and P_R the projector onto its right basis.
-function _projection_error(sysenv::StateEnvs, pos::Int, ortho::String)::Float64
+function _projection_error(sysenv::StateEnvs{<:ProjEnv}, pos::Int, ortho::String)::Float64
     center = ortho == "left" ? pos : pos + 1
     !_has_center(sysenv, center) && move_center!(sysenv, center)
 
@@ -140,7 +140,7 @@ end
 
 #################################################################################
 
-function _update_one_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
+function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho::String,
                            time_step::Union{Float64, ComplexF64, Nothing},
                            normalize::Bool,                
                            maxdim::Int,
@@ -243,7 +243,7 @@ end
 #################################################################################
 
 """
-    update_position!(sysenv::StateEnvs, solver, pos::Int, nsite::Int, ortho::String; kwargs...)
+    update_position!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, nsite::Int, ortho::String; kwargs...)
 
 Updates StateEnvs at position `pos` by `solver`.
 
@@ -279,7 +279,7 @@ See the documentation of KrylovKit.jl.
  - `::Float64`: Truncation Error.
  - `::Vector{Float64}`: SVD spectrum.
 """
-update_position!(sysenv::StateEnvs, solver,
+update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
                  pos::Int, nsite::Int, ortho::String; 
                  kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64, Vector{Float64}} =
                      _update_position!(sysenv, solver, pos, nsite, ortho; kwargs...)
@@ -290,7 +290,7 @@ update_position!(sysenv::StateEnvs, solver,
 # `dynamic_fullsweep!` when the update would undo the reverse step just before it).
 # `calc_energy = false` skips the computation of the energy when the solver does not give
 # it (e.g., `exp_solver`); the returned energy is then `NaN`.
-function _update_position!(sysenv::StateEnvs, solver,
+function _update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
                            pos::Int, nsite::Int, ortho::String;
                            evolve::Bool = true,
                            calc_energy::Bool = true,
@@ -413,7 +413,7 @@ subspace_expand!(sysenv::StateEnvs, phi::ITensor, ortho::String, noise::Float64)
 
 Returns subspace expanded `phi`. Also pads next site with zeros.
 """
-function subspace_expand!(sysenv::StateEnvs, 
+function subspace_expand!(sysenv::StateEnvs{<:ProjEnv}, 
 phi::ITensor,
 ortho::String, 
 noise::Float64)::ITensor
@@ -445,7 +445,7 @@ end
 
 #################################################################################
 
-function _updateOneSite456!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
+function _updateOneSite456!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho::String,
 time_step::Union{Float64, ComplexF64, Nothing},
 normalize::Bool,                
 maxdim::Int,

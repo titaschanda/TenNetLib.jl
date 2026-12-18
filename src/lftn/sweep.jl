@@ -1,68 +1,27 @@
-
 #################################################################################
 
 """
-    mutable struct SweepDataTTN
-        sweepcount::Int
-        maxchi::Vector{Int}
-        energy::Vector{Union{Float64, ComplexF64}}
-    end
+    function default_sweeppath(psi::AbstractLFTN)
+    function default_sweeppath(psi::BTTN)
 
-Holds historical data after each (full)sweep of the TTN. Requires for convergence check etc.
- - `sweepcount::Int`: Number of fullsweeps performed.
- - `maxchi::Vector{Int}`: Maximum MPS bond/link dimensions after every sweep.
- - `energy::Vector{Union{Float64, ComplexF64}}`: Energies after every sweep.
-
-#### Default constructor:
- - `SweepDataTTN()`: Initialize an empty `SweepData` object.
-"""
-mutable struct SweepDataTTN
-    sweepcount::Int
-    maxchi::Vector{Int}
-    energy::Vector{Union{Float64, ComplexF64}}
-end
-
-SweepDataTTN() = SweepDataTTN(0, Int[], Float64[])
-
-#################################################################################
-
-"""
-    Base.copy(swdata::SweepDataTTN)
-
-Shallow copy of `SweepDataTTN`.
-"""
-Base.copy(swdata::SweepDataTTN) = SweepDataTTN(swdata.sweepcount,
-                                               Base.copy(swdata.maxchi),
-                                               Base.copy(swdata.energy)
-                                               )
-#################################################################################
-
-"""
-    function default_sweeppath(psi::TTN)
-
-For a given a TTN having the default hierarchical binary tree structure, returns the default
-path for sweeping through the TTN. The path visits the nodes depth-first from the top node, so
-that each subtree is finished before the next one and the orthogonality center moves over
-few bonds between updates.
+Returns the default path for sweeping through the network. The path visits the nodes
+depth-first, so that each subtree is finished before the next one and the orthogonality center
+moves over few bonds between updates. It starts from the central node of the graph, or from
+the top node `(numlayers, 1)` of a `BTTN`.
 
 #### Return values:
- - `Vector{Int2}`: The list of nodes as the path to be followed during a (half)sweep.
+ - `Vector{LFTNNode}`: The list of nodes as the path to be followed during a (half)sweep.
 """
-function default_sweeppath(psi::TTN)
-    
-    sweeppath = Vector{Int2}()    
-    # At least 4, as in `default_graph_sitenodes()`, so that 2 sites give the nodes (1, 1) and (1, 2)
-    nsites = max(4, _minimum_power2_greater_than(numsites(psi)))
-    nlayers = trailing_zeros(nsites)
-
-    _depth_first_path!(sweeppath, psi.graph, (nlayers-1, 1), Int2())
+function default_sweeppath(psi::AbstractLFTN)::Vector{LFTNNode}
+    sweeppath = Vector{LFTNNode}()
+    _depth_first_path!(sweeppath, psi.graph, find_eccentric_central_node(psi.graph), LFTNNode())
     return sweeppath
 end
 
 #################################################################################
 
-function _depth_first_path!(path::Vector{Int2}, graph::Graph{Int2},
-                            node::Int2, parent::Int2)::Nothing
+function _depth_first_path!(path::Vector{LFTNNode}, graph::Graph{LFTNNode},
+                            node::LFTNNode, parent::LFTNNode)::Nothing
     push!(path, node)
     for nextnode in sort(collect(graph[node]))
         nextnode != parent && _depth_first_path!(path, graph, nextnode, node)
@@ -73,19 +32,20 @@ end
 #################################################################################
 
 """
-    function fullsweep!(sysenv::StateEnvsTTN, sweeppath::Vector{Int2}, solver,
-                        swdata::SweepDataTTN; kwargs...)
+    function fullsweep!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, swdata::SweepData;
+                        kwargs...)
 
-Perform a fullsweep of the TTN by `solver`.
+Perform a fullsweep of the loop-free tensor network by `solver`.
 
 #### Arguments:
- - `sysenv::StateEnvsTTN`.
- - `sweeppath::Vector{Int2}`: The list of nodes as the path to be followed during a (half)sweep.
-   Must have each node atleast once. For the next halfsweep the reverse path is followed.
+ - `sysenv::StateEnvs` holding an `AbstractLFTN`.
  - `solver`: Solver for update. Currently only `eig_solver` is supported.
- - `swdata::SweepDataTTN`.
+ - `swdata::SweepData`. Only `sweepcount`, `maxchi` and `energy` are filled.
 
 #### Named arguments and their default values:
+ - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The list of nodes as the path to
+   be followed during a (half)sweep. Must contain every node of the network. For the next
+   halfsweep the reverse path is followed.
  - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for future
    functionality.
  - `normalize::Bool = true`: Whether to normalize after update.
@@ -101,7 +61,7 @@ Perform a fullsweep of the TTN by `solver`.
    expansion.
  - `expand_numiter::Int = 4`. Number of iteration for subspace expansion. Should be greater
    than 1.
- - `linkwise_maxdim::Union{Nothing, Dict{LinkTypeTTN, Int}} = nothing`. Specifies maximum bond
+ - `linkwise_maxdim::Union{Nothing, Dict{LFTNLink, Int}} = nothing`. Specifies maximum bond
    dimension of a particular link. Used only when `noise > 0`.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
    every fullsweep, if `2` prints at every update step.
@@ -119,14 +79,15 @@ See the documentation of KrylovKit.jl.
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Change in Energy ΔE. It is complex if `ishermitian == false`.
 
-`swdata::SweepDataTTN` gets updated.
+`swdata::SweepData` gets updated.
 """
-function fullsweep!(sysenv::StateEnvsTTN, sweeppath::Vector{Int2}, solver,
-                    swdata::SweepDataTTN; kwargs...)::Union{Float64, ComplexF64}
+function fullsweep!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, swdata::SweepData;
+                    kwargs...)::Union{Float64, ComplexF64}
 
-    _check_options("fullsweep!", solver, kwargs, _ttn_options)
+    _check_options("fullsweep!", solver, kwargs, _lftn_options)
+    sweeppath::Vector{LFTNNode} = get(kwargs, :sweeppath, default_sweeppath(sysenv.psi))
     if !issetequal(sysenv.psi.graph.nodes, Set(sweeppath))
-        error("`fullsweep!()`: `sweeppath` must contain every node of the TTN and no other node !!")
+        error("`fullsweep!()`: `sweeppath` must contain every node of the network and no other node !!")
     end
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
@@ -148,7 +109,7 @@ function fullsweep!(sysenv::StateEnvsTTN, sweeppath::Vector{Int2}, solver,
     max_expand_dim::Int = get(kwargs, :max_expand_dim, 2 * expand_dim)
     expand_numiter::Int = get(kwargs, :expand_numiter, 4)
 
-    linkwise_maxdim::Union{Nothing, Dict{LinkTypeTTN, Int}} =
+    linkwise_maxdim::Union{Nothing, Dict{LFTNLink, Int}} =
         get(kwargs, :linkwise_maxdim, nothing)
 
 
@@ -227,7 +188,7 @@ function fullsweep!(sysenv::StateEnvsTTN, sweeppath::Vector{Int2}, solver,
                     subspace_expand!(sysenv.psi, node, nextnode, max_expand_dim, noise)
                     sysenv.psi.orthocenter = nextnode
                     
-                    link = LinkTypeTTN(node, nextnode)
+                    link = LFTNLink(node, nextnode)
                     linkmaxdim = !isnothing(linkwise_maxdim) &&
                         haskey(linkwise_maxdim, link) ? linkwise_maxdim[link] : maxdim
                     

@@ -7,6 +7,11 @@ using Test
 end
 
 
-@testset "TTN" begin
-    @time include("test_TTN.jl")
+@testset "LFTN" begin
+    @time include("test_LFTN.jl")
+    for file in ("test_types.jl", "test_ground_spins.jl", "test_ground_fermions.jl",
+                 "test_ground_bosons.jl", "test_graphs.jl", "test_excited.jl",
+                 "test_measure.jl", "test_checks.jl")
+        @time include(joinpath("lftn", file))
+    end
 end

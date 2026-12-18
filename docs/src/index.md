@@ -18,7 +18,7 @@ TenNetLib.jl features widely-used Tensor Network (TN) codes, designed with a **m
 to cater to diverse user needs. The library provides users with varying levels of control over their computations.
 Currently, TenNetLib.jl presents an array of functionalities for:
 * *(a)* **Finite-size Matrix-Product States (MPS)**: Different variants of Density Matrix Renormalization Group (DMRG) and Time Dependent Variational Principle (TDVP) (including subspace expansion) methods.
-* *(b)* **Tree Tensor Network (TTN)**: Variational search for the ground state and first few excited states.
+* *(b)* **Loop-free Tensor Networks (LFTN)**, on any graph without loops, and their special case **Binary Tree Tensor Networks (BTTN)**: Variational search (single-site DMRG) for the ground state and first few excited states.
 
 
 ## Installation
@@ -138,9 +138,9 @@ let
 end
 ```
 
-## Example: A simple TTN ground-state optimzation code
+## Example: A simple BTTN ground-state optimzation code
 
-The following code is for a simple TTN ground-state optimzation run at **the highest level of abstraction without any additional control**.
+The following code is for a simple ground-state optimzation of a binary tree tensor network (BTTN) run at **the highest level of abstraction without any additional control**.
 Here we use `OpStrings` and `CouplingModel` instead of `OpSum` and `MPO`.
 
 ```
@@ -160,14 +160,12 @@ let
     end
     
     H = CouplingModel(os,sites)
-    psi0 = default_randomTTN(sites, 64, QN("Sz", 0))
-
-    sweeppath = default_sweeppath(psi0)
+    psi0 = random_bttn(sites; linkdims = 64, qn = QN("Sz", 0))
     
-    params = OptimizeParamsTTN(; maxdim = [64, 128], nsweeps = [5, 10], 
-                               cutoff = 1e-14, noise = 1e-2, noisedecay = 5, 
-                               disable_noise_after = 5)
+    params = DMRGParams(; maxdim = [64, 128], nsweeps = [5, 10], 
+                        cutoff = 1e-14, noise = 1e-2, noisedecay = 5, 
+                        disable_noise_after = 5)
 			       
-    en, psi = optimize(psi0, H, params, sweeppath)
+    en, psi = dmrg1(psi0, H, params)
 end
 ```    

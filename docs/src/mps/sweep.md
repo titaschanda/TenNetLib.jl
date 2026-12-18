@@ -17,7 +17,7 @@ Base.copy(swdata::SweepData)
 ## Perform a fullsweep
 
 ```@docs
-fullsweep!(sysenv::StateEnvs, solver, nsite::Int, swdata::SweepData; kwargs...)
+fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::SweepData; kwargs...)
 ```
 
 ## Perform a dynamical fullsweep
@@ -31,7 +31,7 @@ Global Subspace Expansion is performed at the first sweep and at every `extendat
 followed by a one-site sweep without cutoff.
 
 ```@docs
-dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData; kwargs...)
+dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData; kwargs...)
 ```
 
 ## Global Subspace Expansion
@@ -47,7 +47,7 @@ user-defined environment). Increase it, up to about
 
 ```@docs
 krylov_extend!(psi::MPS, H; kwargs...)
-krylov_extend!(sysenv::StateEnvs; kwargs...)
+krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)
 applyH(H::CouplingModel, phi::MPS; kwargs...)
 applyH(P::ProjMPO, phi::MPS; kwargs...)
 ```

@@ -8,7 +8,7 @@ TenNetLib.jl defines a struct, called  `DMRGParams`, to control DMRG simulations
 
 ```@docs
 DMRGParams
-DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int}, cutoff::Union{Vector{Float64}, Float64} = Float64_threshold(), noise::Union{Vector{Float64}, Float64, Int} = 0.0, noisedecay::Union{Vector{Float64}, Float64, Int} = 1.0, disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
+DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int}, cutoff::Union{Vector{<:Real}, Real} = Float64_threshold(), noise::Union{Vector{<:Real}, Real} = 0.0, noisedecay::Union{Vector{<:Real}, Real} = 1.0, disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
 Base.copy(params::DMRGParams)
 ```
 
@@ -17,7 +17,7 @@ Base.copy(params::DMRGParams)
 Following function modifies `StateEnvs` in-place. Skip this function if you want to avoid lower-level abstraction.
 
 ```@docs
-dmrg!(sysenv::StateEnvs, params::DMRGParams, nsite::Int; kwargs...)
+dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int; kwargs...)
 ```
 
 **Note:** With the inbuilt solvers (`eig_solver` and `exp_solver`), an unknown option, e.g., a

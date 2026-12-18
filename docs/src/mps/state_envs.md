@@ -10,12 +10,12 @@ StateEnvs
 getpsi(sysenv::StateEnvs)
 getenv(sysenv::StateEnvs)
 StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
-updateH!(sysenv::StateEnvs, H; recalcEnv::Bool = true)
-move_center!(sysenv::StateEnvs, pos::Int; recalcEnv::Bool = false)
-nsite(sysenv::StateEnvs)
-set_nsite!(sysenv::StateEnvs, nsite::Int)
-position!(sysenv::StateEnvs, pos::Int)
-TenNetLib.product(sysenv::StateEnvs, v::ITensor)
+updateH!(sysenv::StateEnvs{<:ProjEnv}, H; recalcEnv::Bool = true)
+move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)
+nsite(sysenv::StateEnvs{<:ProjEnv})
+set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
+position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
+TenNetLib.product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)
 Base.copy(sysenv::StateEnvs)
 Base.length(sysenv::StateEnvs)
 ```

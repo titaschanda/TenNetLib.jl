@@ -51,7 +51,7 @@ Base.copy(swdata::SweepData) = SweepData(swdata.sweepcount,
 #################################################################################
 
 """
-    function fullsweep!(sysenv::StateEnvs, solver, nsite::Int, swdata::SweepData;
+    function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::SweepData;
                         kwargs...)
 
 Perform a fullsweep (left-to-right and right-to-left) by `solver`.
@@ -91,7 +91,7 @@ See the documentation of KrylovKit.jl.
 
 `swdata::SweepData` gets updated.
 """
-function fullsweep!(sysenv::StateEnvs, solver, nsite::Int, swdata::SweepData;
+function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::SweepData;
                     kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
     
     _check_options("fullsweep!", solver, kwargs)
@@ -203,7 +203,7 @@ end
 #################################################################################
 
 """
-    function dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData;
+    function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData;
                                 kwargs...)
 
 Perform a dynamic fullsweep (left-to-right and right-to-left) by `solver`.
@@ -278,7 +278,7 @@ See the documentation of KrylovKit.jl.
 
 `swdata::SweepData` gets updated.
 """
-function dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData;
+function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData;
                             eigthreshold::Float64 = 1E-12,
                             extendat::Union{Nothing, Int} = nothing,
                             kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
@@ -379,7 +379,7 @@ end
 
 # One halfsweep of `dynamic_fullsweep!`, left-to-right for `ortho = "left"`. Sets
 # `swdata.lasteigs` and returns the last energy and the largest truncation error.
-function _dynamic_halfsweep!(sysenv::StateEnvs, solver, swdata::SweepData, ortho::String,
+function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData, ortho::String,
                              grown::Vector{Int},
                              eigthreshold::Float64,
                              dynamic_threshold::Float64;
@@ -462,7 +462,7 @@ end
 
 # Chooses between one-site (`1`) and two-site (`2`) update at `bond` in
 # `dynamic_fullsweep!`.
-function _dynamic_nsite(sysenv::StateEnvs, swdata::SweepData, bond::Int, ortho::String,
+function _dynamic_nsite(sysenv::StateEnvs{<:ProjEnv}, swdata::SweepData, bond::Int, ortho::String,
                         grown::Vector{Int},
                         eigthreshold::Float64,
                         dynamic_threshold::Float64;
@@ -544,7 +544,7 @@ end
 #################################################################################
 
 """
-    function krylov_extend!(sysenv::StateEnvs; kwargs...)
+    function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)
 
 Performs Global Subspace Expansion. The environment must define `applyH`.
 
@@ -559,7 +559,7 @@ Performs Global Subspace Expansion. The environment must define `applyH`.
    Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
-function krylov_extend!(sysenv::StateEnvs; kwargs...)::Nothing
+function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)::Nothing
 
     _check_options("krylov_extend!", exp_solver, kwargs)
     _has_applyH(sysenv.PH) ||
