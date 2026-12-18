@@ -54,6 +54,12 @@ KrylovKit).
 accepts only `CouplingModel`. Excited states add a penalty `weight` times projectors
 onto given states.
 
+**MPS environments.** `ProjEnv` is the union of ITensorMPS's `AbstractProjMPO` and
+`AbstractProjEnv` (`src/mps/projenv.jl`, whose docstring lists the functions a new
+environment must define). `StateEnvs` and `TDVPEngine` accept any `ProjEnv`, including
+user-defined ones. `ProjPenalty{T}` adds the penalty states to any environment; the old
+names `ProjMPO_MPS2`, `ProjMPOSum_MPS` and `ProjCouplingModel_MPS` are aliases.
+
 **`CouplingModel`.** `terms[n]` is a `Dict{id => ITensor}` for site `n`. Tensors with
 the same id on different sites form one term, joined by `"OpLink"` indices.
 Environments use the same id scheme; completed terms are summed into one tensor with
@@ -70,9 +76,17 @@ symmetry sector is fixed by a dummy index tagged `"QN"` on one node.
 - `tdvpsweep!(engine, time_step)` applies $e^{\mathrm{time\_step}\, H}$, so real time
   needs `-im * dt`. Each half sweep uses half the step.
 - Noise cannot be combined with `reverse_step` (TDVP).
-- GSE works only when `StateEnvs` is built from a single `MPO`.
+- GSE (`krylov_extend!`) works for every environment that defines `applyH` (all the inbuilt
+  ones do). The dynamic TDVP schedule (`nsite = "dynamic"`) still uses GSE only for a single `MPO`.
 - `measure`, `entropy` and `bond_spectrum` move the orthogonality centre of the state
   they are given. Use `getpsi(sysenv)`, not `sysenv.psi`, if sweeps will continue.
+- To move the orthogonality centre inside a `StateEnvs`, use `move_center!(sysenv, pos)`,
+  not `orthogonalize!`: it also discards the outdated environments. After any other change
+  to `sysenv.psi`, call `move_center!(sysenv, pos; recalcEnv = true)`.
+- `updateH!` always recalculates all environments. `recalcEnv = false` is deprecated there
+  and has no effect.
+- MPS code finds link indices by their connections (`commonind`, `_mps_links`), not by the
+  `"Link"` tag. Keep it that way.
 - Index tags carry meaning: `"Site"`, `"Link"`, `"OpLink"`, `"QN"`.
 - Threading over terms is off by default (`using_threaded_loop(true)`). Use
   `@threaded_loop`, which disables BLAS, Strided and block-sparse threading inside the
@@ -108,6 +122,8 @@ are not otherwise changing.
 - Follow the coding style below.
 - New public function: add it to `src/export.jl` and to a page in `docs/src/`. The
   `@docs` blocks list full signatures, so update them when a signature changes.
+- New option passed through `kwargs...` in MPS code: add it to `_mps_options` in
+  `src/base/solver.jl`, otherwise the inbuilt solvers reject it as unknown.
 - Keep `README.md` and `docs/src/index.md` identical.
 - Cover both QN-conserving and dense tensors, and both real and complex ones.
 - The code relies on names that may be internal to ITensors/ITensorMPS (`QNBlocks`,
