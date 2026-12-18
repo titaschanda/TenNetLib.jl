@@ -116,7 +116,9 @@ function fullsweep!(sysenv::StateEnvs, solver, nsite::Int, swdata::SweepData;
     
     sw_time = @elapsed begin
         for bond = 1 : N-1
-            energy, err, _ = update_position!(sysenv, solver, bond, nsite, "left"; kwargs...)
+            # Only the energy of the last update is needed, unless it is printed
+            energy, err, _ = _update_position!(sysenv, solver, bond, nsite, "left";
+                                               calc_energy = outputlevel > 1, kwargs...)
             # DO NOT NEED HERE... 
             # add left eigs
             # lasteigs[bond] = eigs
@@ -128,7 +130,8 @@ function fullsweep!(sysenv::StateEnvs, solver, nsite::Int, swdata::SweepData;
                 flush(stdout)
             end
             if nsite == 1 && bond == N-1
-                energy, _, _ = update_position!(sysenv, solver, bond+1, nsite, "left"; kwargs...)
+                energy, _, _ = _update_position!(sysenv, solver, bond+1, nsite, "left";
+                                                 calc_energy = outputlevel > 1, kwargs...)
             end 
         end
         # DO NOT NEED HERE... 
@@ -136,7 +139,9 @@ function fullsweep!(sysenv::StateEnvs, solver, nsite::Int, swdata::SweepData;
 
         for bond = (N-1) : -1 : 1
             site = nsite == 1 ? bond+1 : bond            
-            energy, err, eigs = update_position!(sysenv, solver, site, nsite, "right"; kwargs...)
+            calc_energy = outputlevel > 1 || (nsite == 2 && bond == 1)
+            energy, err, eigs = _update_position!(sysenv, solver, site, nsite, "right";
+                                                  calc_energy, kwargs...)
             # add right eigs
             lasteigs[bond] = eigs
             #
@@ -404,28 +409,33 @@ function _dynamic_halfsweep!(sysenv::StateEnvs, solver, swdata::SweepData, ortho
         if pending
             shared = ortho == "left" ? bond : bond + 1
             if nsite == 2
-                _backward_site!(sysenv, solver, shared, time_step, normalize; kwargs...)
+                _backward_site!(sysenv, solver, shared, time_step, normalize;
+                                calc_energy = false, kwargs...)
             else
                 evolve = false
             end
             pending = false
         end
         
+        # Only the energy of the last update is needed, unless it is printed
+        calc_energy = (outputlevel > 1 ||
+                       (ortho == "right" && nsite == 2 && bond == bonds[end]))
         if nsite == 2
             olddim = dim(commonind(sysenv.psi[bond], sysenv.psi[bond+1]))
             if reverse_step && bond != bonds[end]
-                energy, err, eigs = update_position!(sysenv, solver, bond, nsite, ortho;
-                                                     kwargs..., reverse_step = false)
+                energy, err, eigs = _update_position!(sysenv, solver, bond, nsite, ortho;
+                                                      calc_energy, kwargs...,
+                                                      reverse_step = false)
                 pending = true
             else
-                energy, err, eigs = update_position!(sysenv, solver, bond, nsite, ortho;
-                                                     kwargs...)
+                energy, err, eigs = _update_position!(sysenv, solver, bond, nsite, ortho;
+                                                      calc_energy, kwargs...)
             end
             ortho == "left" && (grown[bond] = _has_grown(eigs, olddim, dynamic_threshold) ? 1 : -1)
         else
             site = ortho == "left" ? bond : bond + 1
-            energy, err, eigs = _update_position!(sysenv, solver, site, nsite, ortho, evolve;
-                                                  kwargs...)
+            energy, err, eigs = _update_position!(sysenv, solver, site, nsite, ortho;
+                                                  evolve, calc_energy, kwargs...)
         end
         
         lasteigs[bond] = eigs
@@ -438,7 +448,9 @@ function _dynamic_halfsweep!(sysenv::StateEnvs, solver, swdata::SweepData, ortho
         
         if nsite == 1 && bond == bonds[end]
             site = ortho == "left" ? N : 1
-            energy, _, _ = update_position!(sysenv, solver, site, nsite, ortho; kwargs...)
+            energy, _, _ = _update_position!(sysenv, solver, site, nsite, ortho;
+                                             calc_energy = outputlevel > 1 || ortho == "right",
+                                             kwargs...)
         end
     end
     swdata.lasteigs = lasteigs

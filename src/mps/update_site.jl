@@ -32,7 +32,8 @@ function _update_two_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
                            cutoff::Float64,
                            svd_alg::String,
                            noise::Float64,
-                           reverse_step::Bool;                           
+                           reverse_step::Bool;
+                           calc_energy::Bool = true,
                            kwargs...)::Tuple{Union{Float64, ComplexF64},
                                              Float64, Vector{Float64}}
     # Sanity check
@@ -48,13 +49,9 @@ function _update_two_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
     energy, phi = solver(sysenv, phi, time_step; kwargs...)
     normalize && normalize!(phi)
 
-    if isnan(energy)
-        if ishermitian
-            energy = real(scalar(dag(phi) * sysenv.PH(phi)))
-        else
-            energy = ComplexF64(scalar(dag(phi) * sysenv.PH(phi)))
-        end
-    end
+    # The energy is computed only if it is asked for, and not by the reverse step
+    backward = reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
+    isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
     
     drho = nothing
     if abs(noise) > Float64_threshold()
@@ -75,9 +72,10 @@ function _update_two_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
         svd_alg=svd_alg
     )
     
-    if reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
+    if backward
         pos1 = ortho == "left" ? pos+1 : pos
-        energy = _backward_site!(sysenv, solver, pos1, time_step, normalize; kwargs...)
+        energy = _backward_site!(sysenv, solver, pos1, time_step, normalize;
+                                 calc_energy, kwargs...)
     end
 
     return energy, spec.truncerr, spec.eigs
@@ -86,20 +84,30 @@ end
 #################################################################################
 
 # Backward evolution of the orthogonality centre at site `pos1`, done after a two-site
-# update in TDVP. Returns the energy.
+# update in TDVP. Returns the energy (`NaN` if `calc_energy = false` and the solver does
+# not give it).
 function _backward_site!(sysenv::StateEnvs, solver, pos1::Int,
                          time_step::Union{Float64, ComplexF64, Nothing},
                          normalize::Bool;
+                         calc_energy::Bool = true,
                          kwargs...)::Union{Float64, ComplexF64}
+    ishermitian = get(kwargs, :ishermitian, true)
     phi0 = sysenv.psi[pos1]
     set_nsite!(sysenv, 1)
     position!(sysenv, pos1)
     energy, phi0 = solver(sysenv, phi0, -time_step; kwargs...)
     normalize && normalize!(phi0)
-    isnan(energy) && (energy = real(scalar(dag(phi0) * sysenv.PH(phi0))))
+    isnan(energy) && calc_energy && (energy = _energy(sysenv, phi0, ishermitian))
     sysenv.psi[pos1] = phi0
     return energy
 end
+
+#################################################################################
+
+# Energy of the local tensor `phi` with the current environment
+_energy(sysenv::StateEnvs, phi::ITensor, ishermitian::Bool)::Union{Float64, ComplexF64} =
+    ishermitian ? real(scalar(dag(phi) * sysenv.PH(phi))) :
+    ComplexF64(scalar(dag(phi) * sysenv.PH(phi)))
 
 #################################################################################
 
@@ -142,6 +150,7 @@ function _update_one_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
                            noise::Float64,
                            reverse_step::Bool;
                            evolve::Bool = true,
+                           calc_energy::Bool = true,
                            kwargs...)::Tuple{Union{Float64, ComplexF64},
                                              Float64, Vector{Float64}}
 
@@ -160,13 +169,10 @@ function _update_one_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
     evolve && ((energy, phi) = solver(sysenv, phi, time_step; kwargs...))
     normalize && normalize!(phi)
 
-    if isnan(energy)
-        if ishermitian
-            energy = real(scalar(dag(phi) * sysenv.PH(phi)))
-        else
-            energy = ComplexF64(scalar(dag(phi) * sysenv.PH(phi)))
-        end
-    end
+    # The energy is computed only if it is asked for, and not by the reverse step
+    backward = (reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
+               && abs(noise) <= Float64_threshold())
+    isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
 
     truncerr = 0.0
     eigs::Vector{Float64} = Float64[]         
@@ -220,13 +226,13 @@ function _update_one_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
             truncerr = spec.truncerr
             eigs = spec.eigs
             
-            if reverse_step
+            if backward
                 pos1 = ortho == "left" ? pos + 1 : pos
                 set_nsite!(sysenv, nsite - 1)
                 position!(sysenv, pos1)
                 energy, phi0 = solver(sysenv, phi0, -time_step; kwargs...)
                 normalize && normalize!(phi0)
-                isnan(energy) && (energy = real(scalar(dag(phi0) * sysenv.PH(phi0))))
+                isnan(energy) && calc_energy && (energy = _energy(sysenv, phi0, ishermitian))
             end
             sysenv.psi[posnext] = phi0 * sysenv.psi[posnext]
         end
@@ -276,14 +282,18 @@ See the documentation of KrylovKit.jl.
 update_position!(sysenv::StateEnvs, solver,
                  pos::Int, nsite::Int, ortho::String; 
                  kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64, Vector{Float64}} =
-                     _update_position!(sysenv, solver, pos, nsite, ortho, true; kwargs...)
+                     _update_position!(sysenv, solver, pos, nsite, ortho; kwargs...)
 
 #################################################################################
 
 # `evolve = false` skips the update of the site tensor in a one-site update (used by
 # `dynamic_fullsweep!` when the update would undo the reverse step just before it).
+# `calc_energy = false` skips the computation of the energy when the solver does not give
+# it (e.g., `exp_solver`); the returned energy is then `NaN`.
 function _update_position!(sysenv::StateEnvs, solver,
-                           pos::Int, nsite::Int, ortho::String, evolve::Bool; 
+                           pos::Int, nsite::Int, ortho::String;
+                           evolve::Bool = true,
+                           calc_energy::Bool = true,
                            kwargs...)::Tuple{Union{Float64, ComplexF64},
                                              Float64, Vector{Float64}}
 
@@ -322,6 +332,7 @@ function _update_position!(sysenv::StateEnvs, solver,
                                  svd_alg,
                                  noise,
                                  reverse_step;
+                                 calc_energy,
                                  kwargs...)
     elseif nsite == 1
         return _update_one_site!(sysenv, solver, pos, ortho,
@@ -334,6 +345,7 @@ function _update_position!(sysenv::StateEnvs, solver,
                                  noise,
                                  reverse_step;
                                  evolve,
+                                 calc_energy,
                                  kwargs...)
     else
         error("`update_position()` with `nsite=$nsite` not implemented !!")
