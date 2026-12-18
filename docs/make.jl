@@ -21,6 +21,7 @@ settings = Dict(
                 "Miscellaneous typedefs and functions" => "base/misc.md"
                 ]
             "MPS based methods" => [
+                "MPO from OpStrings" => "mps/mpo.md",
                 "StateEnvs" => "mps/state_envs.md",
                 "Perform local updates" => "mps/update_site.md",
                 "Sweeping through the MPS" => "mps/sweep.md",

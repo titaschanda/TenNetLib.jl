@@ -74,7 +74,7 @@ end
         @test getgraph(H) == getgraph(psi)
         @test all(nodesites(H, x) == nodesites(psi, x) for x in getgraph(psi).nodes)
         @test BTTNO(os, psi)[(1, 1)] isa ITensor
-        @test hastags(linkind(H, (1, 1), (2, 1)), "OpLink")
+        @test hastags(linkind(H, (1, 1), (2, 1)), "Link")
         @test_throws ErrorException linkind(H, (1, 1), (1, 2))
         @test StateEnvs(psi, H).PH isa ProjBTTNO
         @test StateEnvs(psi, H, [psi]; weight = 1.0).PH isa LFTNProjPenalty{ProjBTTNO}

@@ -53,10 +53,11 @@ include("base/fermions.jl")
 include("base/solver.jl")
 include("base/graph.jl")
 include("base/opstrings.jl")
-include("base/opstringsmpo.jl")
+include("base/lftnoperator.jl")
 include("base/couplingmodel.jl")
 
 
+include("mps/opstringsmpo.jl")
 include("mps/projenv.jl")
 include("mps/projmps2.jl")
 include("mps/projmposum2.jl")

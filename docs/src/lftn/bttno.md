@@ -16,9 +16,11 @@ The channels of a link are:
 
 The coefficient of a term is applied at the node where all its parts meet, so terms that
 share a part share its channel. On each link, the coefficient matrix between the parts on
-the two sides is decomposed by SVD, separately for each QN sector, and only the singular
-values above `cutoff` are kept, as in `MPO(::OpSum, sites)` of ITensorMPS. The energy error
-from the compression is of the order of `sqrt(cutoff)` times the norm of the coefficients.
+the two sides is decomposed by SVD, one block per QN sector, as in `MPO(::OpSum, sites)` of
+ITensorMPS and [`MPO` from `OpStrings`](../mps/mpo.md). The singular values of all the blocks
+of a link are truncated together: the discarded ones satisfy
+`sum(σ.^2) <= cutoff * sum(all σ.^2)`. The energy error from the compression is of the order
+of `sqrt(cutoff)` times the norm of the coefficients.
 With `cutoff = 0.0`, only the numerically zero singular values are dropped.
 
 ```@docs

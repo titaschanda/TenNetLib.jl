@@ -62,30 +62,6 @@ end
 
 #################################################################################
 
-#################################################################################
-
-# Returns the parent of every node except `root`, and the nodes ordered such that every
-# node comes before its parent
-function _rooted_tree(graph::Graph{LFTNNode},
-                      root::LFTNNode)::Tuple{Dict{LFTNNode, LFTNNode}, Vector{LFTNNode}}
-    parent = Dict{LFTNNode, LFTNNode}()
-    order = LFTNNode[root]
-    ii = 1
-    while ii <= length(order)
-        node = order[ii]
-        for x in graph[node]
-            if x != root && !haskey(parent, x)
-                parent[x] = node
-                push!(order, x)
-            end
-        end
-        ii += 1
-    end
-    return parent, reverse(order)
-end
-
-#################################################################################
-
 # Returns the cheapest order to contract a few tensors, as a nested sequence for
 # `ITensors.contract(tensors; sequence)`. The cost of a pairwise contraction is the product
 # of the dimensions of all the indices involved. Exhaustive search over subsets.
