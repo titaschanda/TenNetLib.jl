@@ -33,3 +33,7 @@ Manifest.toml
 test_local
 docs/build/
 build
+
+# Claude instructions and notes (kept local)
+CLAUDE.md
+claude/
