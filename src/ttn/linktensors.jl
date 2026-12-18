@@ -275,8 +275,8 @@ function LinkTensorsTTN(psi::TTN, optens::Vector{ITensor})::LinkTensorsTTN
     removeqn = false
     for o in optens
         pos = findsite(psi, o)
-        pass = hasind(o, siteind(psi, pos)) && hasind(o, siteind(psi, pos)') &&
-            ndims(o) == 2
+        pass = !isnothing(pos) && hasind(o, siteind(psi, pos)) &&
+            hasind(o, siteind(psi, pos)') && ndims(o) == 2
         if !pass
             error("`LinkTensorsTTN()`: Error in operator tensors !!")
         end

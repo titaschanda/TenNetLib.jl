@@ -12,7 +12,8 @@ For `ElT = Float64`, if the expectation value is complex, raises a warning!
 function measure(::Type{T}, psi::TTN,
                  opten::ITensor)::T where T <: Union{ComplexF64, Float64}
     pos = findsite(psi, opten)
-    pass = hasind(opten, siteind(psi, pos)) &&
+    pass = !isnothing(pos) &&
+        hasind(opten, siteind(psi, pos)) &&
         hasind(opten, siteind(psi, pos)') &&
         ndims(opten) == 2
     if !pass
@@ -98,7 +99,9 @@ function measure(::Type{T}, psi::TTN,
 
     sitenodes = Set{Int2}()
     for o in optens
-        push!(sitenodes, findnode(psi, o))
+        node = findnode(psi, o)
+        isnothing(node) && error("`measure()`: Error in operator tensors !!")
+        push!(sitenodes, node)
     end
 
     oc = find_eccentric_central_node(psi.graph, sitenodes)
