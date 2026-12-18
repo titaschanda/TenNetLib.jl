@@ -9,7 +9,7 @@ the input number.
 """
 function _minimum_power2_greater_than(n::Int)
     if n <= 0
-        Error("`_minimum_power2_greater_than()`: Input must be a positive integer")
+        error("`_minimum_power2_greater_than()`: Input must be a positive integer !!")
     end    
     n -= 1
     n |= (n >>> 1)    

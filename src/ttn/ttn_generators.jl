@@ -68,14 +68,29 @@ sitenodes[32] == (1,16) # true
 """
 function default_graph_sitenodes(numsites::Int)::Tuple{Graph{Int2}, Dict{Int, Int2}}
 
+    if numsites < 2
+        error("`default_graph_sitenodes()`: Number of sites must be at least 2 !!")
+    end
+
     site_positions = _distribute_site_positions(numsites)
     pow2numsites = length(site_positions)
     numlayers = trailing_zeros(pow2numsites)
 
     sitenodes = Dict{Int, Int2}()
     graph = Graph{Int2}()
-    
+
     sitecount = 1
+
+    # Up to 4 sites: two nodes (1, 1) and (1, 2) that hold all the sites
+    if numlayers == 2
+        for nn = 1 : 2, jj = 1 : site_positions[2*nn-1] + site_positions[2*nn]
+            sitenodes[sitecount] = (1, nn)
+            sitecount += 1
+        end
+        addedge!(graph, (1, 1), (1, 2))
+        return graph, sitenodes
+    end
+
     for ll = 1 : numlayers-2, nn = 1 : pow2numsites >> ll        
         if ll == 1 && (site_positions[2*nn-1] == 0 || site_positions[2*nn] == 0) 
             sitenodes[sitecount] = (ll+1, (nn+1)÷2)

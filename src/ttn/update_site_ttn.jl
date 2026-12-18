@@ -3,20 +3,20 @@
 
 """
     function update_position!(sysenv::StateEnvsTTN, solver, node::Int2;
-                              time_step::Union{Float64, ComplexF64, Nothing},
-                              normalize::Bool,
-                              maxdim::Int,
-                              mindim::Int,
-                              cutoff::Float64,
-                              svd_alg::String,
+                              time_step::Union{Float64, ComplexF64, Nothing} = nothing,
+                              normalize::Bool = true,
+                              maxdim::Int = typemax(Int),
+                              mindim::Int = 1,
+                              cutoff::Float64 = Float64_threshold(),
+                              svd_alg::String = "divide_and_conquer",
                               kwargs...)
 
-Moves the orthogonality center to `pos` and update StateEnvsTTN at position `pos` by `solver`.
+Moves the orthogonality center to `node` and updates StateEnvsTTN at `node` by `solver`.
 
 #### Arguments:
  - `sysenv::StateEnvsTTN`
  - `solver`: Solver for update. Currently only `eig_solver` is supported.
- - `pos::Int`: Position of the node to be updated.
+ - `node::Int2`: The node to be updated.
 
 #### Named arguments and their default values:
  - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for future functionality.
@@ -40,13 +40,15 @@ See the documentation of KrylovKit.jl.
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
 """
 function update_position!(sysenv::StateEnvsTTN, solver, node::Int2;
-                          time_step::Union{Float64, ComplexF64, Nothing},
-                          normalize::Bool,
-                          maxdim::Int,
-                          mindim::Int,
-                          cutoff::Float64,
-                          svd_alg::String,
+                          time_step::Union{Float64, ComplexF64, Nothing} = nothing,
+                          normalize::Bool = true,
+                          maxdim::Int = typemax(Int),
+                          mindim::Int = 1,
+                          cutoff::Float64 = Float64_threshold(),
+                          svd_alg::String = "divide_and_conquer",
                           kwargs...)::Union{Float64, ComplexF64}
+
+    _check_options("update_position!", solver, kwargs, _ttn_options)
     
     position!(sysenv, node;
               normalize=normalize,

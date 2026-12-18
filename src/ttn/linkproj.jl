@@ -16,7 +16,16 @@ mutable struct LinkProjTTN{T}
     tensors::Dict{LinkTypeTTN, ITensor}    
     M::TTN{T}
 end
-    
+
+#################################################################################
+
+"""
+    Base.copy(env::LinkProjTTN)
+
+Shallow copy of `LinkProjTTN`. The projected TTN `M` is shared.
+"""
+Base.copy(env::LinkProjTTN) = LinkProjTTN(Base.copy(env.tensors), env.M)
+
 #################################################################################
 
 """

@@ -95,7 +95,7 @@ getpsi(sysenv::StateEnvsTTN) = Base.copy(sysenv.psi)
 
 Returns (shallow copy of) the environment `env`.
 """
-getenv(sysenv::StateEnvsTTN) = base.copy(sysenv.env)
+getenv(sysenv::StateEnvsTTN) = Base.copy(sysenv.env)
 
 #################################################################################
 

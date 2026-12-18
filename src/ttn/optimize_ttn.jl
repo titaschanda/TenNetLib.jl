@@ -149,6 +149,8 @@ function optimize!(sysenv::StateEnvsTTN,
                    params::OptimizeParamsTTN,
                    sweeppath::Vector{Int2};
                    kwargs...)::SweepDataTTN
+
+    _check_options("optimize!", eig_solver, kwargs, _ttn_options)
     
     outputlevel = get(kwargs, :outputlevel, 1)
     enerrgoal = get(kwargs, :energyErrGoal, nothing)

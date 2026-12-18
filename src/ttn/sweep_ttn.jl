@@ -49,7 +49,8 @@ path for sweeping through the TTN.
 function default_sweeppath(psi::TTN)
     
     sweeppath = Vector{Int2}()    
-    nsites = _minimum_power2_greater_than(numsites(psi))
+    # At least 4, as in `default_graph_sitenodes()`, so that 2 sites give the nodes (1, 1) and (1, 2)
+    nsites = max(4, _minimum_power2_greater_than(numsites(psi)))
     nlayers = trailing_zeros(nsites)
 
     for ll = nlayers-1 : -1 : 1, nn = 1 : nsites >> ll
@@ -116,7 +117,8 @@ See the documentation of KrylovKit.jl.
 """
 function fullsweep!(sysenv::StateEnvsTTN, sweeppath::Vector{Int2}, solver,
                     swdata::SweepDataTTN; kwargs...)::Union{Float64, ComplexF64}
-    
+
+    _check_options("fullsweep!", solver, kwargs, _ttn_options)
     @assert issetequal(sysenv.psi.graph.nodes, Set(sweeppath))
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)

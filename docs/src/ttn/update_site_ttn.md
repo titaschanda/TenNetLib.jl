@@ -5,7 +5,7 @@ At the lowest-level of abstraction, TenNetLib.jl allows for updating the `StateE
 Skip this part if you want to avoid lower-level abstraction.
 
 ```@docs
-update_position!(sysenv::StateEnvsTTN, solver, node::Int2; time_step::Union{Float64, ComplexF64, Nothing}, normalize::Bool, maxdim::Int, mindim::Int, cutoff::Float64, svd_alg::String, kwargs...)
+update_position!(sysenv::StateEnvsTTN, solver, node::Int2; time_step::Union{Float64, ComplexF64, Nothing} = nothing, normalize::Bool = true, maxdim::Int = typemax(Int), mindim::Int = 1, cutoff::Float64 = Float64_threshold(), svd_alg::String = "divide_and_conquer", kwargs...)
 ```
 
 TenNetLib.jl implements the subspace expansion method described in

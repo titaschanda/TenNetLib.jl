@@ -19,6 +19,15 @@ EnvCouplingModelTTN(psi::TTN, M::CouplingModel) =
 
 #################################################################################
 
+"""
+    Base.copy(env::EnvCouplingModelTTN)
+
+Shallow copy of `EnvCouplingModelTTN`.
+"""
+Base.copy(env::EnvCouplingModelTTN) = EnvCouplingModelTTN(Base.copy(env.env_tensors))
+
+#################################################################################
+
 move_environment!(env::EnvCouplingModelTTN, psi::TTN,
                   source_node::Int2,
                   destination_node::Int2;
@@ -68,6 +77,18 @@ EnvCouplingModelProjTTN(psi::TTN{T}, M::CouplingModel,
 
 EnvCouplingModelProjTTN(psi::TTN, M::CouplingModel, psis::TTN...; weight = 1.0) =
     EnvCouplingModelProjTTN(psi, M, TTN[psis...]; weight = weight)
+
+#################################################################################
+
+"""
+    Base.copy(env::EnvCouplingModelProjTTN)
+
+Shallow copy of `EnvCouplingModelProjTTN`.
+"""
+Base.copy(env::EnvCouplingModelProjTTN) =
+    EnvCouplingModelProjTTN(Base.copy(env.env_tensors),
+                            LinkProjTTN[Base.copy(x) for x in env.proj_tensors],
+                            env.weight)
 
 #################################################################################
 

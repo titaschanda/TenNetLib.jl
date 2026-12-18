@@ -362,7 +362,7 @@ function isometrize!(ttn::TTN, node::Int2; kwargs...)
     end
     
     if !isvalidnode(ttn, orthocenter(ttn))
-        isometrize_full(ttn, node; kwargs...)
+        isometrize_full!(ttn, node; kwargs...)
     end
   
     normalize::Bool = get(kwargs, :normalize, true)

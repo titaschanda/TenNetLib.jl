@@ -57,7 +57,7 @@ measure(::Type{T}, psi::TTN, opstr::String,
             measure(T, psi, op(opstr, siteind(psi, pos)))
 
 measure(psi::TTN, opstr::String, pos::Int) =
-    measure(ComplexF64, psi, opstr, Int)
+    measure(ComplexF64, psi, opstr, pos)
 
 #################################################################################
 
@@ -80,7 +80,7 @@ function measure(::Type{T}, psi::TTN, opstr::String;
 end
 
 measure(psi::TTN, opstr::String; kwargs...) =
-    measure(ComplexF64, psi, opstr; kwargs)
+    measure(ComplexF64, psi, opstr; kwargs...)
 
 #################################################################################
 

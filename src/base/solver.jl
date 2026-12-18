@@ -98,11 +98,20 @@ const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :sv
                           :solver_outputlevel, :solver_eager, :solver_check_convergence,
                           :solver_which_eigenvalue])
 
+# All the options of the TTN functions that are passed down through `kwargs...`
+const _ttn_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
+                          :noise, :expand_dim, :max_expand_dim, :expand_numiter,
+                          :linkwise_maxdim, :outputlevel, :weight, :energyErrGoal,
+                          :ishermitian, :solver_tol, :solver_krylovdim, :solver_maxiter,
+                          :solver_outputlevel, :solver_eager, :solver_check_convergence,
+                          :solver_which_eigenvalue])
+
 # User-defined solvers may have their own options, so check only for the inbuilt ones
-function _check_options(fname::String, solver, kwargs)::Nothing
+function _check_options(fname::String, solver, kwargs,
+                        options::Set{Symbol} = _mps_options)::Nothing
     (solver == eig_solver || solver == exp_solver) || return nothing
     for key in keys(kwargs)
-        !(key in _mps_options) && error("`$fname()`: Unknown option `$key` !!")
+        !(key in options) && error("`$fname()`: Unknown option `$key` !!")
     end
     return nothing
 end

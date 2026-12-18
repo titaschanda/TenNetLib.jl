@@ -21,6 +21,9 @@ avoid lower-level abstraction.
 optimize!(sysenv::StateEnvsTTN, params::OptimizeParamsTTN,sweeppath::Vector{Int2}; kwargs...)
 ```
 
+**Note:** With the inbuilt solver (`eig_solver`), an unknown option, e.g., a misspelt one,
+gives an error.
+
 ## Higher level optimzation functions
 
 ```@docs
