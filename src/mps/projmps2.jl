@@ -8,6 +8,7 @@
         nsite::Int
         M::MPS
         LR::Vector{ITensor}
+        proj::Union{ITensor, Nothing}
     end
 
 
@@ -21,7 +22,8 @@ Inherited from `AbstractProjMPO` from `ITesnors.jl`.
      |  |  |  |  |  |  |  |  |  |  |
      *--*--*-      -*--*--*--*--*--* |psi>
 ```
-Required for calculating projectors for a MPS.
+Required for calculating projectors for a MPS. `proj` stores the projector at the current
+position (see `proj_mps`).
 """
 mutable struct ProjMPS2 <: AbstractProjMPO
     lpos::Int
@@ -29,6 +31,7 @@ mutable struct ProjMPS2 <: AbstractProjMPO
     nsite::Int
     M::MPS
     LR::Vector{ITensor}
+    proj::Union{ITensor, Nothing}
 end
 
 #################################################################################
@@ -39,8 +42,11 @@ end
 Constructor of `ProjMPS2`.
 """
 function ProjMPS2(M::MPS)::ProjMPS2
-    return ProjMPS2(0, length(M) + 1, 2, M, Vector{ITensor}(undef, length(M)))
+    return ProjMPS2(0, length(M) + 1, 2, M, Vector{ITensor}(undef, length(M)), nothing)
 end
+
+ProjMPS2(lpos::Int, rpos::Int, nsite::Int, M::MPS, LR::Vector{ITensor}) =
+    ProjMPS2(lpos, rpos, nsite, M, LR, nothing)
 
 #################################################################################
 
@@ -58,7 +64,8 @@ Base.length(P::ProjMPS2) = Base.length(P.M)
 
 Shallow copy `ProjMPS2`.
 """
-Base.copy(P::ProjMPS2) = ProjMPS2(P.lpos, P.rpos, P.nsite, Base.copy(P.M), Base.copy(P.LR))
+Base.copy(P::ProjMPS2) = ProjMPS2(P.lpos, P.rpos, P.nsite, Base.copy(P.M), Base.copy(P.LR),
+                                  P.proj)
 
 #################################################################################
 
@@ -69,6 +76,7 @@ Set `nsite` of the `ProjMPS2` object.
 """ 
 function set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
     P.nsite = nsite
+    P.proj = nothing
     return P
 end
 
@@ -90,6 +98,7 @@ end
 #################################################################################
 
 function _makeL!(P::ProjMPS2, psi::MPS, k::Int)::Union{ITensor, Nothing}
+    P.proj = nothing
     ll = P.lpos
     if ll ≥ k
         P.lpos = k
@@ -121,6 +130,7 @@ end
 #################################################################################
     
 function _makeR!(P::ProjMPS2, psi::MPS, k::Int)::Union{ITensor, Nothing}
+    P.proj = nothing
     rl = P.rpos
     if rl ≤ k
         P.rpos = k
@@ -171,30 +181,23 @@ end
 Tensor contraction with input ITensor `v` with the ProjMPS2.
 Note: This is different from `product`.
 """
-function contract(P::ProjMPS2, v::ITensor)::ITensor
-    itensor_map = Union{ITensor,OneITensor}[lproj(P)]
-    append!(itensor_map, [dag(_prime_links(P.M, n)) for n in site_range(P)])
-    push!(itensor_map, rproj(P))
-
-    if dim(first(itensor_map)) == 1
-        reverse!(itensor_map)
-    end
-
-    Mv = v
-    for it in itensor_map
-        Mv *= it
-    end
-    return Mv
-end
+contract(P::ProjMPS2, v::ITensor)::ITensor = v * proj_mps(P)
 
 #################################################################################
 
 """
     proj_mps(P::ProjMPS2)::ITensor
 
-Compute the projector of `ProjMPS2`.
+Compute the projector of `ProjMPS2`. It is computed once at each position and stored.
 """
 function proj_mps(P::ProjMPS2)::ITensor
+    isnothing(P.proj) && (P.proj = _proj_mps(P))
+    return P.proj
+end
+
+#################################################################################
+
+function _proj_mps(P::ProjMPS2)::ITensor
     itensor_map = Union{ITensor,OneITensor}[lproj(P)]
     append!(itensor_map, [dag(_prime_links(P.M, n)) for n in site_range(P)])
     push!(itensor_map, rproj(P))
@@ -219,7 +222,8 @@ Compute the `Matrix-Vector` product between ProjMPS2 and input ITensor `v`.
 """
 function product(P::ProjMPS2, v::ITensor)::ITensor
 
-    Pv = contract(P, v) * dag(proj_mps(P))
+    proj = proj_mps(P)
+    Pv = (v * proj) * dag(proj)
     if order(Pv) != order(v)
         error(
             string(

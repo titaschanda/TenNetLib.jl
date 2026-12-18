@@ -8,9 +8,11 @@
         nsite::Int
         M::CouplingModel
         LR::Vector{IDTensors}
+        local_terms::Union{Vector{Vector{ITensor}}, Nothing}
     end
 
-Holds Environments from CouplingModel.
+Holds Environments from CouplingModel. `local_terms` stores the terms at the current position,
+ready to be applied by `product`.
 """
 mutable struct ProjCouplingModel <: AbstractProjEnv
     lpos::Int
@@ -18,6 +20,7 @@ mutable struct ProjCouplingModel <: AbstractProjEnv
     nsite::Int
     M::CouplingModel
     LR::Vector{IDTensors}
+    local_terms::Union{Vector{Vector{ITensor}}, Nothing}
 end
 
 #################################################################################
@@ -28,7 +31,11 @@ end
 Constructor of the `ProjCouplingModel`.
 """
 ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M, 
-                                                        Vector{IDTensors}(undef, length(M)))
+                                                        Vector{IDTensors}(undef, length(M)),
+                                                        nothing)
+
+ProjCouplingModel(lpos::Int, rpos::Int, nsite::Int, M::CouplingModel,
+                  LR::Vector{IDTensors}) = ProjCouplingModel(lpos, rpos, nsite, M, LR, nothing)
 
 #################################################################################
 
@@ -38,7 +45,8 @@ ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M,
 Shallow copy of `ProjCouplingModel`.
 """
 Base.copy(P::ProjCouplingModel) = ProjCouplingModel(P.lpos, P.rpos, P.nsite,
-                                                    Base.copy(P.M), Base.copy(P.LR))
+                                                    Base.copy(P.M), Base.copy(P.LR),
+                                                    P.local_terms)
 
 #################################################################################
 
@@ -49,6 +57,7 @@ Set `nsite` of the `ProjCouplingModel` object.
 """ 
 function set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
     P.nsite = nsite
+    P.local_terms = nothing
     return P
 end
 
@@ -121,6 +130,7 @@ end
 #################################################################################
 
 function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothing}
+    P.local_terms = nothing
     ll = P.lpos
     if ll ≥ k
         P.lpos = k
@@ -210,6 +220,7 @@ end
 #################################################################################
 
 function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothing}
+    P.local_terms = nothing
     rl = P.rpos
     if rl ≤ k
         P.rpos = k
@@ -312,15 +323,12 @@ end
 
 #################################################################################
 
-function _contract(P::ProjCouplingModel, v::ITensor)::ITensor
+# Tensors of each term at the current position, ordered from left to right
+function _term_tensors(P::ProjCouplingModel)::Dict{IDType, Vector{ITensor}}
     
     idtensor_map = IDTensors[lproj(P)]
     append!(idtensor_map, P.M[site_range(P)])
     push!(idtensor_map, rproj(P))
-
-    if isnothing(first(idtensor_map))
-        reverse!(idtensor_map)
-    end
     
     idtens = Dict{IDType, Vector{ITensor}}()
     for it in idtensor_map
@@ -332,14 +340,90 @@ function _contract(P::ProjCouplingModel, v::ITensor)::ITensor
             end
         end
     end
+    return idtens
+end
+
+#################################################################################
+
+# Identity with the same indices as `T`, apart from the "OpLink" ones
+function _identity_like(T::ITensor)::ITensor
+    is = filter(x -> !hastags(x, "OpLink"), inds(T))
+    return denseblocks(hasqns(is) ? delta(Float64, QN(), is) : delta(Float64, is))
+end
+
+#################################################################################
+
+# Sum of the terms of one side, each made of tensors `ts` of the environment (`env`) and of
+# the site (`site`). A missing part is replaced by the identity.
+function _sum_side(terms::Vector{Vector{ITensor}}, env::IDTensors, site::IDTensors)::ITensor
+    
+    envid = length(env) == 0 ? nothing : _identity_like(first(values(env)))
+    siteid = _identity_like(first(values(site)))
+    
+    sum_tensor = ITensor()
+    for ts in terms
+        T = ITensors.contract(ts...; sequence = ITensors.default_sequence())
+        hasind(T, first(inds(siteid))) || (T *= siteid)
+        !isnothing(envid) && !hasind(T, first(inds(envid))) && (T *= envid)
+        sum_tensor += T
+    end
+    return sum_tensor
+end
+
+#################################################################################
+
+# Terms at the current position, as lists of tensors to be applied to the wave-function.
+# Terms that act only on the left side (the left environment and the first site), or only on
+# the right side, are summed into one tensor for each side, when there are enough of them.
+function _local_terms(P::ProjCouplingModel)::Vector{Vector{ITensor}}
+    
+    idtens = _term_tensors(P)
+    range = site_range(P)
+    (length(range) == 0 || length(range) > 2) && return collect(values(idtens))
+    
+    L = lproj(P)
+    R = rproj(P)
+    lsite = P.M[first(range)]
+    rsite = P.M[last(range)]
+    
+    left = Vector{ITensor}[]
+    right = Vector{ITensor}[]
+    local_terms = Vector{ITensor}[]
+    for (id, ts) in idtens
+        if !haskey(R, id) && (length(range) == 1 || !haskey(rsite, id))
+            push!(left, ts)
+        elseif !haskey(L, id) && (length(range) == 1 || !haskey(lsite, id))
+            push!(right, ts)
+        else
+            push!(local_terms, ts)
+        end
+    end
+    
+    sites = siteinds(P.M)
+    for (side, env, site, n) in ((left, L, lsite, first(range)),
+                                 (right, R, rsite, last(range)))
+        if length(side) > dim(sites[n]) && length(site) > 0
+            push!(local_terms, ITensor[_sum_side(side, env, site)])
+        else
+            append!(local_terms, side)
+        end
+    end
+    return local_terms
+end
+
+#################################################################################
+
+function _contract(P::ProjCouplingModel, v::ITensor)::ITensor
+    
+    isnothing(P.local_terms) && (P.local_terms = _local_terms(P))
+    local_terms = P.local_terms
     
     sum_tensor = ITensor()    
-    idkeys = collect(keys(idtens))
 
     using_threaded_loop() && (mutex = Threads.SpinLock())
-    @threaded_loop for id in idkeys
+    @threaded_loop for ts in local_terms
         
-        Hv = ITensors.contract(v, idtens[id]...;
+        Hv = ITensors.contract(v, ts...;
                                sequence = ITensors.default_sequence())
         
         if using_threaded_loop()
