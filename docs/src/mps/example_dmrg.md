@@ -77,13 +77,13 @@ Using such lower-level function, one can also restart the simulation at later ti
 (e.g., by saving the `StateEnvs` using `Serialization.jl`), or one can perform
 [`updateH!`](@ref updateH!(sysenv::StateEnvs, H; recalcEnv::Bool = true)) to slowly change the Hamiltonian during DMRG simulations. 
 
-Global Subspace Expansion can also be used to get rid of nasty local minimas (if needed), if (**and only if**) the `StateEnvs` is built from a single MPO.
+Global Subspace Expansion can also be used to get rid of nasty local minimas (if needed), for any of the inbuilt environments (`MPO`, `Vector{MPO}` or `CouplingModel`, with or without penalty states).
 ```
 krylov_extend!(sysenv; extension_applyH_maxdim = 40)
 ```
 !!! warning
     Global Subspace Expansion may result into huge MPS bond dimension. That is why
-    the named input parameters of [`krylov_extend!`](@ref krylov_extend!(sysenv::StateEnvs{ProjMPO}; kwargs...)) should be chosen carefully.
+    the named input parameters of [`krylov_extend!`](@ref krylov_extend!(sysenv::StateEnvs; kwargs...)) should be chosen carefully.
 
 ## Excited state DMRG
 

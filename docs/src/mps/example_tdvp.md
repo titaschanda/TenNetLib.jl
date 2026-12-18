@@ -52,8 +52,8 @@ end
 Here, we have used `OpSum` and `MPO`. Alternatively, standard `OpStrings` and `CouplingModel` can
 be used.
 
-Optionally, one can use pure single- or two-site updates. If the `TDVPEngine` is created with a
-single `MPO` then Global Subspace Expansion can be performed.
+Optionally, one can use pure single- or two-site updates, together with Global Subspace
+Expansion.
 ```
 for ii = 1:100
 

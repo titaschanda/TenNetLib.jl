@@ -385,9 +385,10 @@ end
 #################################################################################
 
 """
-    function krylov_extend!(psi::MPS, H::MPO; kwargs...)
+    function krylov_extend!(psi::MPS, H; kwargs...)
 
-Performs Global Subspace Expansion.
+Performs Global Subspace Expansion. `H` can be `MPO`, `Vector{MPO}`, `CouplingModel`, or
+any environment that defines `applyH`.
 
 #### Named arguments and their default values:
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
@@ -397,7 +398,7 @@ Performs Global Subspace Expansion.
    dimension of the resulting MPS after the application of the MPO to the MPS.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
-function krylov_extend!(psi::MPS, H::MPO; kwargs...)
+function krylov_extend!(psi::MPS, H; kwargs...)
 
     _check_options("krylov_extend!", exp_solver, kwargs)
 
@@ -409,15 +410,18 @@ function krylov_extend!(psi::MPS, H::MPO; kwargs...)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
                                     1E-7)
     
-    phis = Vector{MPS}(undef, extension_krylovdim)
+    P = _projenv(H)
+    phis = MPS[]
         
     for k in 1 : extension_krylovdim
         prev = k == 1 ? psi : phis[k - 1]
-        phis[k] = apply(H, prev;
-                        maxdim = extension_applyH_maxdim,
-                        cutoff = extension_applyH_cutoff)
-        normalize!(phis[k])
+        phi = applyH(P, prev;
+                     maxdim = extension_applyH_maxdim,
+                     cutoff = extension_applyH_cutoff)
+        norm(phi) == 0.0 && break
+        push!(phis, normalize!(phi))
     end
+    length(phis) == 0 && return nothing
     _krylov_addbasis!(psi, phis, extension_cutoff)
     return nothing
 end
@@ -425,9 +429,9 @@ end
 #################################################################################
 
 """
-    function krylov_extend!(sysenv::StateEnvs{ProjMPO}; kwargs...)
+    function krylov_extend!(sysenv::StateEnvs; kwargs...)
 
-Performs Global Subspace Expansion. The `StateEnvs` must be created by a single MPO.
+Performs Global Subspace Expansion. The environment must define `applyH`.
 
 #### Named arguments and their default values:
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
@@ -437,9 +441,11 @@ Performs Global Subspace Expansion. The `StateEnvs` must be created by a single 
    dimension of the resulting MPS after the application of the MPO to the MPS.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
-function krylov_extend!(sysenv::StateEnvs{ProjMPO}; kwargs...)::Nothing
-    
+function krylov_extend!(sysenv::StateEnvs; kwargs...)::Nothing
+
     _check_options("krylov_extend!", exp_solver, kwargs)
+    _has_applyH(sysenv.PH) ||
+        error("`krylov_extend!()`: The environment does not define `applyH` !!")
 
     extension_krylovdim::Int = get(kwargs, :extension_krylovdim, 3)
     extension_applyH_cutoff::Float64 = get(kwargs, :extension_applyH_cutoff,
@@ -451,12 +457,9 @@ function krylov_extend!(sysenv::StateEnvs{ProjMPO}; kwargs...)::Nothing
     
     kr_time = @elapsed begin
 
-        krylov_extend!(sysenv.psi, sysenv.PH.H; kwargs...)
-        
-        sysenv.PH.lpos = 0
-        sysenv.PH.rpos = length(sysenv.PH.H) + 1
-        sysenv.PH.nsite = 2
-        sysenv.PH.LR = Vector{ITensor}(undef, length(sysenv.PH.H))
+        krylov_extend!(sysenv.psi, sysenv.PH; kwargs...)
+        invalidate_env!(sysenv.PH, 1, length(sysenv))
+        set_nsite!(sysenv, 2)
     end
     
     outputlevel::Int = get(kwargs, :outputlevel, 1)

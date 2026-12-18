@@ -16,7 +16,7 @@ getentropy(engine::TDVPEngine)
 maxchi(engine::TDVPEngine)
 totalerror(engine::TDVPEngine)
 sweeperror(engine::TDVPEngine)
-krylov_extend!(engine::TDVPEngine{ProjMPO}; kwargs...)
+krylov_extend!(engine::TDVPEngine; kwargs...)
 sweepdata(engine::TDVPEngine)
 abstime(engine::TDVPEngine)
 updateH!(engine::TDVPEngine, H::T; recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}

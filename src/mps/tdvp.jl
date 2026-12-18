@@ -130,9 +130,9 @@ sweeperror(engine::TDVPEngine) = engine.swdata.maxtruncerr[end]
 #################################################################################
 
 """
-    function krylov_extend!(engine::TDVPEngine{ProjMPO}; kwargs...)
+    function krylov_extend!(engine::TDVPEngine; kwargs...)
 
-Performs Global Subspace Expansion.
+Performs Global Subspace Expansion. The environment must define `applyH`.
 
 #### Arguments and their default values:
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
@@ -142,7 +142,7 @@ Performs Global Subspace Expansion.
    dimension of the resulting MPS after the application of the MPO to the MPS.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
-krylov_extend!(engine::TDVPEngine{ProjMPO}; kwargs...) =
+krylov_extend!(engine::TDVPEngine; kwargs...) =
     krylov_extend!(engine.sysenv; kwargs...)
 
 #################################################################################

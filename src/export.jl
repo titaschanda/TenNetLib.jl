@@ -110,6 +110,9 @@ export
     # mps/projpenalty.jl
     ProjPenalty,
 
+    # mps/applyH.jl
+    applyH,
+
     # mps/state_envs.jl
     StateEnvs,
     move_center!,

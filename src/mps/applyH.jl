@@ -1,0 +1,156 @@
+
+#################################################################################
+
+# Random MPS (bra) made of orthonormal tensors, whose links cover all the symmetry sectors.
+# At most `sketchdim` states are kept in each sector.
+function _random_bra(sites::Vector{<:Index}, sketchdim::Int)::Vector{ITensor}
+    N = length(sites)
+    bra = Vector{ITensor}(undef, N-1)
+    link = nothing
+    for ii = 1 : N-1
+        C = isnothing(link) ? combiner(sites[ii]) : combiner(link, sites[ii])
+        cind = combinedind(C)
+        small = hasqns(cind) ?
+            Index([q => min(d, sketchdim) for (q, d) in space(cind)], "Link"; dir = dir(cind)) :
+            Index(min(dim(cind), sketchdim), "Link")
+        Q, _ = qr(random_itensor(dag(cind), small), dag(cind))
+        bra[ii] = C * Q
+        link = uniqueind(Q, dag(cind))
+    end
+    return bra
+end
+
+#################################################################################
+
+# Moves the environments `env` of the terms, and the overlap `ov`, through one site.
+# The terms are between two different states: `bra` (already conjugated), and the ket `phi`.
+function _move_env(env::IDTensors, ov::ITensor, terms::IDTensors,
+                   phi::ITensor, bra::ITensor)::Tuple{IDTensors, ITensor}
+    
+    newenv = IDTensors()
+    ovphi = ov * phi
+    braprime = prime(bra, "Site")
+    local_tensor = ITensor()
+    idkeys = collect(union(keys(env), keys(terms)))
+    
+    using_threaded_loop() && (mutex = Threads.SpinLock())
+    @threaded_loop for id in idkeys
+        temp = haskey(env, id) ? env[id] * phi : ovphi
+        temp = haskey(terms, id) ? (temp * terms[id]) * braprime : temp * bra
+        if using_threaded_loop()
+            lock(mutex) do
+                order(temp) > 2 ? (newenv[id] = temp) : (local_tensor += temp)
+            end
+        else
+            order(temp) > 2 ? (newenv[id] = temp) : (local_tensor += temp)
+        end
+    end
+    
+    order(local_tensor) != 0 && (newenv[gen_rand_id()] = local_tensor)
+    return newenv, ovphi * bra
+end
+
+#################################################################################
+
+# Site tensor of `H|phi>` between the left and right environments
+function _site_tensor(lenv::IDTensors, lov::ITensor, terms::IDTensors, phi::ITensor,
+                      renv::IDTensors, rov::ITensor)::ITensor
+    
+    sum_tensor = ITensor()
+    idkeys = collect(union(keys(lenv), keys(terms), keys(renv)))
+    
+    using_threaded_loop() && (mutex = Threads.SpinLock())
+    @threaded_loop for id in idkeys
+        temp = (haskey(lenv, id) ? lenv[id] : lov) * phi
+        haskey(terms, id) && (temp *= terms[id])
+        temp *= haskey(renv, id) ? renv[id] : rov
+        if using_threaded_loop()
+            lock(mutex) do
+                sum_tensor += noprime(temp)
+            end
+        else
+            sum_tensor += noprime(temp)
+        end
+    end
+    return sum_tensor
+end
+
+#################################################################################
+
+"""
+    function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
+
+Returns `H|phi>` as an MPS, directly from the terms of the `CouplingModel`. The basis is found
+from the environments between a random MPS and `phi` (randomize-then-orthogonalize).
+
+#### Named arguments and their default values:
+ - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond/link dimension of the resulting MPS.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
+ - `oversample::Int = 10`: Number of extra random states (in each symmetry sector).
+"""
+function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
+    
+    maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi) + 2)
+    cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
+    oversample::Int = get(kwargs, :oversample, 10)
+
+    N = length(phi)
+    @assert siteinds(phi) == siteinds(H)
+    sketchdim = maxdim + oversample
+    bra = _random_bra(siteinds(H), sketchdim)
+
+    # lenvs[ii], lovs[ii]: everything on the left of site `ii`
+    lenvs = Vector{IDTensors}(undef, N)
+    lovs = Vector{ITensor}(undef, N)
+    lenvs[1], lovs[1] = IDTensors(), ITensor(1.0)
+    for ii = 1 : N-1
+        lenvs[ii+1], lovs[ii+1] = _move_env(lenvs[ii], lovs[ii], H[ii], phi[ii], bra[ii])
+    end
+    
+    Hphi = Vector{ITensor}(undef, N)
+    renv, rov = IDTensors(), ITensor(1.0)
+    for ii = reverse(2 : N)
+        Y = _site_tensor(lenvs[ii], lovs[ii], H[ii], phi[ii], renv, rov)
+        norm(Y) == 0.0 && return 0.0 * phi
+        _, _, Hphi[ii] = svd(Y, uniqueinds(Y, siteinds(H)[ii], ii < N ? Hphi[ii+1] : ITensor(1.0));
+                             maxdim = sketchdim, cutoff = 1E-26, righttags = "Link,l=$(ii-1)")
+        renv, rov = _move_env(renv, rov, H[ii], phi[ii], dag(Hphi[ii]))
+    end
+    Hphi[1] = _site_tensor(IDTensors(), ITensor(1.0), H[1], phi[1], renv, rov)
+
+    res = MPS(Hphi)
+    ITensorMPS.setleftlim!(res, 0)
+    ITensorMPS.setrightlim!(res, 2)
+    truncate!(res; maxdim = maxdim, cutoff = cutoff)
+    return res
+end
+
+#################################################################################
+
+"""
+    function applyH(P, phi::MPS; maxdim::Int, cutoff::Float64)::MPS
+
+Returns `H|phi>` as an MPS, where `P` is an environment. Needed only for Global Subspace
+Expansion, so it is optional for user-defined environments.
+"""
+applyH(P::ProjMPO, phi::MPS; kwargs...)::MPS = apply(P.H, phi; kwargs...)
+
+applyH(P::ProjMPOSum2, phi::MPS; kwargs...)::MPS =
+    applyH(CouplingModel([PH.H for PH in P.PHs]...), phi; kwargs...)
+
+applyH(P::ProjCouplingModel, phi::MPS; kwargs...)::MPS = applyH(P.M, phi; kwargs...)
+
+function applyH(P::ProjPenalty, phi::MPS; kwargs...)::MPS
+    states = MPS[applyH(P.PH, phi; kwargs...)]
+    for p in P.pm
+        overlap = inner(p.M, phi)
+        abs(overlap) > Float64_threshold() && push!(states, P.weight * overlap * p.M)
+    end
+    return length(states) == 1 ? states[1] : +(states...; kwargs...)
+end
+
+_has_applyH(P::ProjEnv)::Bool = hasmethod(applyH, Tuple{typeof(P), MPS})
+
+_has_applyH(P::ProjPenalty)::Bool = _has_applyH(P.PH)
+
+#################################################################################
