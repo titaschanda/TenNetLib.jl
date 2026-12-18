@@ -386,7 +386,7 @@ function find_sum_central_node(graph::Graph{T},
         error("`find_sum_central_node()`: Graph is empty or contains cycles !!")
     end
     
-    center_node::T = T()
+    center_node::T = first(graph.nodes)
     min_sum_distances::Int = typemax(Int)
     
     for node in graph.nodes
@@ -421,7 +421,7 @@ function find_eccentric_central_node(graph::Graph{T},
         error("`find_eccentric_central_node()`: Graph is empty or contains cycles !!")
     end
     
-    center_node::T = T()
+    center_node::T = first(graph.nodes)
     max_distances::Int = typemax(Int)
     
     for node in graph.nodes

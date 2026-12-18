@@ -612,7 +612,7 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
 
     for j in reverse(2:N)
         # SVD psi[j] to compute B
-        linds = (s[j - 1], linkind(psi, j - 1))
+        linds = (linkind(psi, j - 1),)
         _, S, B = svd(psi[j], linds...; righttags="Link,l=$(j-1)")
         rinds = uniqueinds(B, S)
 

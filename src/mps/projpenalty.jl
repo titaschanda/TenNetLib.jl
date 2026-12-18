@@ -44,8 +44,6 @@ _projenv(P::ProjEnv) = P
 
 Base.length(P::ProjPenalty) = Base.length(P.PH)
 
-Base.size(P::ProjPenalty) = Base.size(P.PH)
-
 Base.copy(P::ProjPenalty) = ProjPenalty(Base.copy(P.PH), Base.copy.(P.pm), P.weight)
 
 Base.eltype(P::ProjPenalty) = promote_type(eltype(P.PH), eltype.(P.pm)...)

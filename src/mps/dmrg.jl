@@ -122,6 +122,9 @@ Performs DMRG.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
    every fullsweep, if `2` prints at every update step.
 
+`maxdim`, `cutoff` and `noise` are set by `params`; giving them as named arguments is an
+error.
+
 #### Convergence criteria:
  - `energyErrGoal`: DMRG (at a particluar stage) stops when energy difference between
    two consecutive sweeps falls below this threshold and DMRG moves to the next stage.
@@ -149,6 +152,10 @@ function dmrg!(sysenv::StateEnvs, params::DMRGParams, nsite::Int;
                kwargs...)::SweepData
     
     _check_options("dmrg!", eig_solver, kwargs)
+    for key in (:maxdim, :cutoff, :noise)
+        haskey(kwargs, key) &&
+            error("`dmrg!()`: `$key` must be given in `DMRGParams`, not as an option !!")
+    end
 
     outputlevel = get(kwargs, :outputlevel, 1)
     enerrgoal = get(kwargs, :energyErrGoal, nothing)
@@ -269,6 +276,9 @@ Performs two-site DMRG.
    for the excited state DMRG.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after every
    fullsweep, if `2` prints at every update step.
+
+`maxdim`, `cutoff` and `noise` are set by `params`; giving them as named arguments is an
+error.
 
 #### Convergence criteria:
  - `energyErrGoal`: DMRG (at a particluar stage) stops when energy difference between

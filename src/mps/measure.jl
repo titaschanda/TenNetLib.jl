@@ -160,7 +160,8 @@ function measure(::Type{T}, psi::MPS,
     orthogonalize!(psi, pos)
     ket = conditional_removeqns(psi[pos])
     bra = dag(prime(ket; tags = "Site"))
-    val = complex(scalar(bra * opten * ket))
+    # Divided by the norm, so the state need not be normalized
+    val = complex(scalar(bra * opten * ket)) / norm(psi[pos])^2
     
     if T <: Complex
         return val
@@ -289,7 +290,8 @@ function measure(::Type{T}, psi::MPS,
     C *= conditional_removeqns(opdict[maxpos])
     C *= conditional_removeqns(dag(prime(prime(psi[maxpos], jl), "Site")))
 
-    val = complex(scalar(C))
+    # Divided by the norm, so the state need not be normalized
+    val = complex(scalar(C)) / norm(psi[minpos])^2
     
     if T <: Complex
         return val
