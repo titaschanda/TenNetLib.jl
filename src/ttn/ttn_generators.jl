@@ -172,6 +172,11 @@ end
 
 #################################################################################
 
+_ttn_ind_spaces(inds::Dict{Int2, Vector{Index{QNBlocks}}}) =
+    Dict(node => space.(x) for (node, x) in inds)
+
+#################################################################################
+
 function _ttn_ind_cleanup!(graph::Graph{Int2}, inds::Dict{Int2, Vector{Index{QNBlocks}}},
                            center_node::Int2, firstind::Index{QNBlocks})
 
@@ -256,9 +261,14 @@ function randomTTN(sites::Vector{Index{T}}, graph::Graph{Int2},
     if hasqns(sites)
         qnindex = Index(qn => 1; tags = "QN", dir = ITensors.In)
         push!(inds[center_node], qnindex)
+        # Once a pass changes no `Index`, the clean-up changes nothing either, so it is
+        # skipped until `_ttn_ind_reducedim!` changes some `Index` again
+        stable = false
         for dummy in 1:numclean
-            _ttn_ind_cleanup!(graph, inds, center_node, qnindex)
+            oldspaces = _ttn_ind_spaces(inds)
+            !stable && _ttn_ind_cleanup!(graph, inds, center_node, qnindex)
             _ttn_ind_reducedim!(graph, inds, (numclean*chi)÷dummy)
+            stable = _ttn_ind_spaces(inds) == oldspaces
         end
     end
     
