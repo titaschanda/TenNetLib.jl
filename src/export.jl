@@ -194,10 +194,11 @@ export
     measure,
 
     # lftn/environment.jl
+    AbstractLFTNProjEnv,
     LFTNProjCouplingModel,
     LFTNProjPenalty,
-    LFTNProjEnv,
     position!,
+    invalidate_env!,
     product,
 
     # lftn/state_envs.jl

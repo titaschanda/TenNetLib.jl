@@ -32,7 +32,7 @@ end
 #################################################################################
 
 """
-    function fullsweep!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, swdata::SweepData;
+    function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData;
                         kwargs...)
 
 Perform a fullsweep of the loop-free tensor network by `solver`.
@@ -81,7 +81,7 @@ See the documentation of KrylovKit.jl.
 
 `swdata::SweepData` gets updated.
 """
-function fullsweep!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, swdata::SweepData;
+function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData;
                     kwargs...)::Union{Float64, ComplexF64}
 
     _check_options("fullsweep!", solver, kwargs, _lftn_options)
@@ -182,13 +182,14 @@ function fullsweep!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, swdata::SweepData;
                               maxdim = maxdim,
                               mindim = mindim,
                               cutoff = -1.0,
-                              svd_alg = svd_alg,
-                              node_to_skip = nextnode)
+                              svd_alg = svd_alg)
 
                     subspace_expand!(sysenv.psi, node, nextnode, max_expand_dim, noise)
                     sysenv.psi.orthocenter = nextnode
-                    
+
+                    # The expansion changed the tensors of both nodes
                     link = LFTNLink(node, nextnode)
+                    invalidate_env!(sysenv.PH, link)
                     linkmaxdim = !isnothing(linkwise_maxdim) &&
                         haskey(linkwise_maxdim, link) ? linkwise_maxdim[link] : maxdim
                     

@@ -38,5 +38,5 @@ below can be used in DMRG and TDVP, e.g., `sysenv = StateEnvs(psi, P)` followed 
 
 ```@docs
 AbstractProjEnv
-invalidate_env!
+invalidate_env!(P::ITensorMPS.AbstractProjMPO, first::Int, last::Int)
 ```

@@ -66,7 +66,7 @@ include("common.jl")
 
             # The environment at the center gives the energy, wherever the center is
             sysenv = StateEnvs(psi, H)
-            @test sysenv isa StateEnvs{<:LFTNProjEnv}
+            @test sysenv isa StateEnvs{<:AbstractLFTNProjEnv}
             for node in getgraph(psi).nodes
                 move_center!(sysenv, node)
                 phi = sysenv.psi[node]

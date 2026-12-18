@@ -1,45 +1,28 @@
-
 #################################################################################
 
-"""
-    const _LinkTensors = Dict{LFTNLink, IDTensors}
+# Internal environment of a sum of terms (`CouplingModel` or a product of operators).
+#
+# Each link holds the terms contracted on the side of the link away from `center`, indexed
+# by the id of the term. Completed terms are summed into one tensor with a new id.
+# `centerterms` caches, for the current center, the tensors of each term at the center.
+mutable struct _LinkTensors <: _AbstractLinkEnv
+    tensors::Dict{LFTNLink, IDTensors}
+    center::LFTNNode
+    centerterms::Union{Nothing, Vector{Vector{ITensor}}}
+end
 
-Holds the environment tensors at different links of the network.
-"""
-const _LinkTensors = Dict{LFTNLink, IDTensors}
+Base.copy(env::_LinkTensors) = _LinkTensors(Base.copy(env.tensors), env.center, env.centerterms)
 
-#################################################################################
-
-"""
-    Base.getindex(env::_LinkTensors, node1::LFTNNode, node2::LFTNNode)
-
-Returns the environment tensors at a link.
-"""
-Base.getindex(env::_LinkTensors, node1::LFTNNode, node2::LFTNNode) =
-    Base.getindex(env, LFTNLink(node1, node2))
-
-#################################################################################
-
-"""
-    Base.setindex!(env::_LinkTensors, tensors::IDTensors, node1::LFTNNode, node2::LFTNNode)
-
-Sets the environment tensors at a link.
-"""
-Base.setindex!(env::_LinkTensors, tensors::IDTensors, node1::LFTNNode, node2::LFTNNode) =
-    Base.setindex!(env, tensors, LFTNLink(node1, node2))
+_reset_cache!(env::_LinkTensors) = (env.centerterms = nothing)
 
 #################################################################################
 
 function _collect_link_tensors(env::_LinkTensors,
-                               links::Vector{LFTNLink},
-                               hasqn::Bool
-                               )::Tuple{Dict{IDType, Vector{ITensor}}, Bool}    
-    removeqn = false
+                               links::Vector{LFTNLink})::Dict{IDType, Vector{ITensor}}
     idtens = Dict{IDType, Vector{ITensor}}()
     for link in links
-        if haskey(env, link)
-            for term in env[link]
-                !hasqns(term.second) && hasqn && (removeqn = true)
+        if haskey(env.tensors, link)
+            for term in env.tensors[link]
                 if !haskey(idtens, term.first)
                     idtens[term.first] = ITensor[term.second]
                 else
@@ -48,154 +31,77 @@ function _collect_link_tensors(env::_LinkTensors,
             end
         end
     end
-
-    return idtens, removeqn
+    return idtens
 end
 
 #################################################################################
 
-"""
-    function _move_linktensors_to_next!(env::_LinkTensors, psi::AbstractLFTN,
-                                       node::LFTNNode, nextnode::LFTNNode)::Nothing
+# Computes the link from `node` toward the neighboring `nextnode`
+function _compute_link!(env::_LinkTensors, psi::AbstractLFTN,
+                        node::LFTNNode, nextnode::LFTNNode)::Nothing
 
-Moves the environment tensors to a neighboring node.
-"""
-function _move_linktensors_to_next!(env::_LinkTensors, psi::AbstractLFTN,
-                                   node::LFTNNode, nextnode::LFTNNode)::Nothing
-    
-    if !hasnode(psi, node) || !hasnode(psi, nextnode)
-        error("`_move_linktensors_to_next!()`: Input position is ill-defined !!")
-    end
-    if !isneighbor(psi, node, nextnode)
-        error("`_move_linktensors_to_next!()`: Input nodes are not neighbors !!")
-    end
+    next_link, prev_links = _get_links(psi, node, nextnode)
+    idtens = _collect_link_tensors(env, prev_links)
 
-    next_link, prev_links  = _get_links(psi, node, nextnode)
-    idtens, removeqn = _collect_link_tensors(env, prev_links, hasqns(psi))
-        
-    length(idtens) == 0 && (return nothing)
-    conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
-
-    env[next_link] = IDTensors()    
-    nextind = conditional_removeqns(commonind(psi[node], psi[nextnode]))
+    terms = IDTensors()
+    phi = psi[node]
+    nextind = commonind(phi, psi[nextnode])
     local_tensor = ITensor()
     idkeys = collect(keys(idtens))
 
     using_threaded_loop() && (mutex = Threads.SpinLock())
     @threaded_loop for id in idkeys
-        phi = conditional_removeqns(psi[node])
         inds_to_prime = typeof(nextind)[commonind(phi, x) for x in idtens[id]]
         push!(inds_to_prime, nextind)
-        phidag = conditional_removeqns(dag(prime(phi, inds_to_prime)))
+        phidag = dag(prime(phi, inds_to_prime))
 
         phidag = ITensors.contract(phidag,
-                                   conditional_removeqns.(idtens[id])...;
-                                   sequence = ITensors.default_sequence())        
+                                   idtens[id]...;
+                                   sequence = ITensors.default_sequence())
         phidag *= phi
 
         if using_threaded_loop()
             lock(mutex) do
                 if order(phidag) > 2
-                    env[next_link][id] = phidag                
+                    terms[id] = phidag
                 else
                     local_tensor += phidag
-                end  
+                end
             end
         else
             if order(phidag) > 2
-                env[next_link][id] = phidag                
+                terms[id] = phidag
             else
                 local_tensor += phidag
-            end 
+            end
         end
     end
 
     if order(local_tensor) != 0
-        newid = gen_rand_id()
-        env[next_link][newid] = local_tensor
+        terms[gen_rand_id()] = local_tensor
     end
+    env.tensors[next_link] = terms
     return nothing
 end
 
 #################################################################################
 
-"""
-    function _move_linktensors!(env::_LinkTensors, psi::AbstractLFTN,
-                               source_node::LFTNNode,
-                               destination_node::LFTNNode;
-                               kwargs...)::Nothing
+# Returns the product of the terms with `v` at the orthogonality center of `psi`
+function product(env::_LinkTensors, psi::AbstractLFTN, v::ITensor)::ITensor
 
-Moves the environment tensors from `source_node` to `destination_node`.
-"""
-function _move_linktensors!(env::_LinkTensors, psi::AbstractLFTN,
-                           source_node::LFTNNode,
-                           destination_node::LFTNNode;
-                           kwargs...)::Nothing
-
-    if !hasnode(psi, source_node) || !hasnode(psi, destination_node)
-        error("`_move_linktensors!()`: Input position is ill-defined !!")
+    if isnothing(env.centerterms)
+        _ensure_center!(env, psi)
+        idtens = _collect_link_tensors(env, _get_links(psi, env.center))
+        env.centerterms = collect(values(idtens))
     end
+    centerterms = env.centerterms
 
-    if source_node == destination_node
-        return nothing
-    end
+    sum_tensor = ITensor()
 
-    to_omit::Union{LFTNNode, Nothing} = get(kwargs, :node_to_skip, nothing)    
-    path = shortest_path(psi.graph, source_node, destination_node)    
-    for dummy = 1 : length(path) - 1
-        node1 = path[dummy]
-        node2 = path[dummy+1]        
-        if node1 == to_omit
-            continue
-        end
-        _move_linktensors_to_next!(env, psi, node1, node2)
-    end
-    return nothing
-end
+    using_threaded_loop() && (mutex = Threads.SpinLock())
+    @threaded_loop for tens in centerterms
 
-#################################################################################
-
-"""
-    function Base.eltype(env::_LinkTensors, psi::AbstractLFTN)
-
-Element type (i.e., `Float64` or `ComplexF64`).
-"""
-function Base.eltype(env::_LinkTensors, psi::AbstractLFTN)
-    oc = orthocenter(psi)
-    links = _get_links(psi, oc)
-    elt = Bool
-    for ll in links
-        if haskey(env, ll)
-            elt = promote_type(elt, _scalartype(env[ll]))
-        end
-    end
-    return elt
-end
-    
-#################################################################################
-
-"""
-    function product(env::_LinkTensors, psi::AbstractLFTN, v::ITensor)::ITensor
-
-Returns the product of the environment tensors with input `v`. The contraction is performed at
-the orthogonality center of `psi`.
-"""
-function product(env::_LinkTensors, psi::AbstractLFTN, v::ITensor)::ITensor   
-    
-    oc = orthocenter(psi)
-    links = _get_links(psi, oc)
-
-    idtens, removeqn = _collect_link_tensors(env, links, hasqns(v))    
-    conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
-    
-    sum_tensor = ITensor()    
-    idkeys = collect(keys(idtens))
-
-    using_threaded_loop() && (mutex = Threads.SpinLock())   
-    @threaded_loop for key in idkeys
-        
-        Hv = ITensors.contract(conditional_removeqns(v),
-                               conditional_removeqns.(idtens[key])...;
+        Hv = ITensors.contract(v, tens...;
                                sequence = ITensors.default_sequence())
 
         if using_threaded_loop()
@@ -206,148 +112,105 @@ function product(env::_LinkTensors, psi::AbstractLFTN, v::ITensor)::ITensor
             sum_tensor += noprime(Hv)
         end
     end
-    
+
     if order(sum_tensor) != order(v)
         error(
             string(
-                "The order of the _LinkTensors-ITensor product P*v ", 
+                "`product()`: The order of the product P*v ",
                 "is not equal to the order of the ITensor v, ",
-                "this is probably due to an index mismatch."
+                "this is probably due to an index mismatch !!"
             ),
         )
     end
-            
+
     return sum_tensor
 end
 
 #################################################################################
 
-"""
-    function _LinkTensors(psi::AbstractLFTN, M::CouplingModel)::_LinkTensors
-    function _LinkTensors(psi::AbstractLFTN, optens::Vector{ITensor})::_LinkTensors
-    function _LinkTensors(psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
-                            isfermions::Bool = true)::_LinkTensors
-
-Constructors for the `_LinkTensors`.
-"""
+# Environment of the terms of a `CouplingModel`. A QN-conserving network needs
+# QN-conserving terms; for a dense network, the QNs of the terms are removed here, once.
 function _LinkTensors(psi::AbstractLFTN, M::CouplingModel)::_LinkTensors
 
     if siteinds(psi) != siteinds(M)
-        error("`_LinkTensors()`: The network and `CouplingModel` have different site indices !!")
+        error("`LFTNProjCouplingModel()`: The network and `CouplingModel` have different site indices !!")
     end
-    
     if !hasnode(psi, orthocenter(psi))
-        error("`_LinkTensors()`: The network does not have an orthogonality center !!")
+        error("`LFTNProjCouplingModel()`: The network does not have an orthogonality center !!")
     end
 
-    env = _LinkTensors()
-    
-    nodelist = Set{LFTNNode}()
+    tensors = Dict{LFTNLink, IDTensors}()
     for n in 1 : numsites(psi)
-        node = sitenode(psi, n)
-
-        if length(M[n]) > 0
-            env[(0, n), node] = M[n]
-            push!(nodelist, node)
+        length(M[n]) == 0 && continue
+        terms = M[n]
+        if hasqns(psi) && any(x -> !hasqns(x), values(terms))
+            error(string("`LFTNProjCouplingModel()`: The network conserves QNs, but some terms ",
+                         "of the `CouplingModel` at site $n do not !!"))
         end
+        if !hasqns(psi) && any(hasqns, values(terms))
+            terms = IDTensors(x.first => removeqns(x.second) for x in terms)
+        end
+        tensors[LFTNLink((0, n), sitenode(psi, n))] = terms
     end
 
-    oc = orthocenter(psi)
-    path = nodes_from_bfs(psi.graph, oc, nodelist; reverse=true)
-    for dummy = 1 : length(path) - 1
-        node1 = path[dummy]
-        node2 = nextnode_in_path(psi.graph, node1, oc)
-        _move_linktensors_to_next!(env, psi, node1, node2)
-    end
-
-    return env
+    return _LinkTensors(tensors, orthocenter(psi), nothing)
 end
 
 #################################################################################
 
+# Environment of a product of one-site operators, used by `measure`. The operators and the
+# network must both have QNs or both be dense.
 function _LinkTensors(psi::AbstractLFTN, optens::Vector{ITensor})::_LinkTensors
 
     if !hasnode(psi, orthocenter(psi))
-        error("`_LinkTensors()`: The network does not have an orthogonality center !!")
+        error("`measure()`: The network does not have an orthogonality center !!")
     end
 
     #************************************************************
-    
+
     oppairs = Vector{Pair{ITensor, Int}}()
-    removeqn = false
     for o in optens
         pos = findsite(psi, o)
         pass = !isnothing(pos) && hasind(o, siteind(psi, pos)) &&
             hasind(o, siteind(psi, pos)') && ndims(o) == 2
         if !pass
-            error("`_LinkTensors()`: Error in operator tensors !!")
+            error("`measure()`: Error in operator tensors !!")
         end
-        !hasqns(o) && hasqns(psi) && (removeqn = true)
         push!(oppairs, o => pos)
     end
     sort!(oppairs, by = x -> x.second)
-    conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
-    
+
     #************************************************************
 
     opdict = Dict{Int, ITensor}()
     for o in oppairs
         if !haskey(opdict, o.second)
-            opdict[o.second] = conditional_removeqns(o.first)
+            opdict[o.second] = o.first
         else
             opdict[o.second] = prime(opdict[o.second])
-            opdict[o.second] *= conditional_removeqns(o.first)
+            opdict[o.second] *= o.first
             opdict[o.second] = mapprime(opdict[o.second], 2, 1)
         end
     end
 
     positions = sort(collect(keys(opdict)))
     for ii = 2 : length(positions)
-        dummyindex = hasqns(psi) && !removeqn ?
-            Index(QN() => 1; tags = "OpLink") : 
+        dummyindex = hasqns(psi) ?
+            Index(QN() => 1; tags = "OpLink") :
             Index(1; tags = "OpLink")
         opdict[positions[ii-1]] *= onehot(dummyindex => 1)
         opdict[positions[ii]] *= onehot(dag(dummyindex) => 1)
     end
-    
+
     #************************************************************
-    
-    env = _LinkTensors()
-    id  = gen_rand_id()
-    
+
+    tensors = Dict{LFTNLink, IDTensors}()
+    id = gen_rand_id()
     for n in keys(opdict)
-        node = sitenode(psi, n)        
-        env[(0, n), node] = IDTensors(id => opdict[n])
+        tensors[LFTNLink((0, n), sitenode(psi, n))] = IDTensors(id => opdict[n])
     end
 
-    #************************************************************
-
-    oc = orthocenter(psi)
-    path = nodes_from_bfs(psi.graph, oc,
-                          sitenodes(psi,
-                                         collect(keys(opdict)));
-                          reverse=true)
-    for dummy = 1 : length(path) - 1
-        node1 = path[dummy]
-        node2 = nextnode_in_path(psi.graph, node1, oc)
-        _move_linktensors_to_next!(env, psi, node1, node2)
-    end
-
-    return env
+    return _LinkTensors(tensors, orthocenter(psi), nothing)
 end
 
 #################################################################################
-
-function _LinkTensors(psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
-                        isfermions::Bool = true)::_LinkTensors
-
-    if isfermions
-        perm, oppairs = bosonize(oppairs, siteinds(psi))
-    end
-    optens = ITensor[op(x.first, siteind(psi, x.second)) for x in oppairs]
-    isfermions && (optens[begin] *= perm)
-    return _LinkTensors(psi, optens)
-end
-
-#################################################################################
-

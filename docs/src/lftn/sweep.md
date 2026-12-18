@@ -17,5 +17,5 @@ default_sweeppath
 ## Perform a fullsweep
 
 ```@docs
-fullsweep!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, swdata::SweepData; kwargs...)
+fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData; kwargs...)
 ```

@@ -114,6 +114,10 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
         error("""`$fname()`: `graph` has loops in it !!""")
     end
 
+    if any(node -> node[1] == 0, graph.nodes)
+        error("`$fname()`: The nodes `(0, n)` are reserved for the sites !!")
+    end
+
     # A node with two legs or fewer (sites and links) is redundant, and one without sites
     # can stop the bonds from growing. With fewer than 4 sites such a node cannot be avoided.
     if numsites >= 4

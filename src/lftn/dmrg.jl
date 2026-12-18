@@ -1,7 +1,7 @@
 #################################################################################
 
 """
-    function dmrg!(sysenv::StateEnvs{<:LFTNProjEnv}, params::DMRGParams; kwargs...)
+    function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)
 
 Performs single-site DMRG of a loop-free tensor network. Without noise the bond dimensions
 cannot grow; with noise they grow by subspace expansion.
@@ -43,7 +43,7 @@ See documentation of KrylovKit.jl.
 #### Return values:
  - `SweepData`. Only `sweepcount`, `maxchi` and `energy` are filled.
 """
-function dmrg!(sysenv::StateEnvs{<:LFTNProjEnv}, params::DMRGParams;
+function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
                kwargs...)::SweepData
 
     _check_options("dmrg!", eig_solver, kwargs, _lftn_options)
@@ -138,7 +138,7 @@ end
 
 Performs single-site DMRG of a loop-free tensor network. `Ms` are the penalty states for
 excited states, and need `weight > 0`. All other details are same as in
-[`dmrg!(sysenv::StateEnvs{<:LFTNProjEnv}, params::DMRGParams; kwargs...)`](@ref).
+[`dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)`](@ref).
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.

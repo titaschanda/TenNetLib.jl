@@ -10,7 +10,7 @@ Following function modifies `StateEnvs` in-place. Skip this function if you want
 avoid lower-level abstraction.
 
 ```@docs
-dmrg!(sysenv::StateEnvs{<:LFTNProjEnv}, params::DMRGParams; kwargs...)
+dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)
 ```
 
 **Note:** With the inbuilt solver (`eig_solver`), an unknown option, e.g., a misspelt one,

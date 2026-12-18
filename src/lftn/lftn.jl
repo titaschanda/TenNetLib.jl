@@ -51,6 +51,9 @@ Base.copy(psi::LFTN) = LFTN(Base.copy(psi.sites),
 
 function _nodesites(sites::Vector{<:Index}, graph::Graph{LFTNNode},
                     tensors::Dict{LFTNNode, ITensor})::Dict{LFTNNode, Vector{Int}}
+    if any(node -> node[1] == 0, graph.nodes)
+        error("`LFTN()`: The nodes `(0, n)` are reserved for the sites !!")
+    end
     nodesites = Dict{LFTNNode, Vector{Int}}(node => Int[] for node in graph.nodes)
     for n = 1 : length(sites)
         node = findfirst(hascommoninds(sites[n]), tensors)
@@ -58,6 +61,14 @@ function _nodesites(sites::Vector{<:Index}, graph::Graph{LFTNNode},
     end
     return nodesites
 end
+
+#################################################################################
+
+# Dense copy of the network: the QNs of every tensor and site are removed
+_dense(psi::AbstractLFTN)::LFTN{Int} =
+    LFTN(removeqns.(psi.sites), Base.copy(psi.graph),
+         Dict{LFTNNode, ITensor}(x.first => removeqns(x.second) for x in psi.tensors),
+         psi.orthocenter, Base.copy(psi.nodesites))
 
 #################################################################################
 

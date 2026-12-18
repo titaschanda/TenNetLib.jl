@@ -2,7 +2,7 @@
 #################################################################################
 
 """
-    function update_position!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, node::LFTNNode;
+    function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode;
                               time_step::Union{Float64, ComplexF64, Nothing} = nothing,
                               normalize::Bool = true,
                               maxdim::Int = typemax(Int),
@@ -39,7 +39,7 @@ See the documentation of KrylovKit.jl.
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
 """
-function update_position!(sysenv::StateEnvs{<:LFTNProjEnv}, solver, node::LFTNNode;
+function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode;
                           time_step::Union{Float64, ComplexF64, Nothing} = nothing,
                           normalize::Bool = true,
                           maxdim::Int = typemax(Int),

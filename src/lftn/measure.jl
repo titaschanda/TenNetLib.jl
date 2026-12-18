@@ -107,15 +107,13 @@ function measure(::Type{T}, psi::AbstractLFTN,
     oc = find_eccentric_central_node(psi.graph, sitenodes)
     orthogonalize!(psi, oc; normalize = false, cutoff = 0.0)
 
-    removeqn = false
-    for o in optens
-        !hasqns(o) && hasqns(psi) && (removeqn = true)
-    end
-    conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A    
+    # Dense operators on a network with QNs: measure a dense copy of the network
+    p = hasqns(psi) && any(o -> !hasqns(o), optens) ? _dense(psi) : psi
+    optens = hasqns(p) ? optens : ITensor[removeqns(o) for o in optens]
 
-    lnt = _LinkTensors(psi, optens)
-    phi = conditional_removeqns(psi[oc])
-    val = complex(scalar(product(lnt, psi, phi) * dag(phi))) / norm(phi)^2
+    lnt = _LinkTensors(p, optens)
+    phi = p[oc]
+    val = complex(scalar(product(lnt, p, phi) * dag(phi))) / norm(phi)^2
 
     if T <: Complex
         return val

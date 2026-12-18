@@ -1,24 +1,45 @@
 #################################################################################
 
 """
-    mutable struct LFTNProjCouplingModel
-        M::CouplingModel
-        tensors::Dict{LFTNLink, IDTensors}
+    abstract type AbstractLFTNProjEnv end
+
+Parent type of the environments of loop-free tensor networks that can be used in
+`StateEnvs`. An environment has a center, the node where it acts. The tensors of the network
+change only at the center, or after `invalidate_env!` is called.
+
+#### A new environment `P::MyEnv`, where `MyEnv <: AbstractLFTNProjEnv`, must define:
+ - `Base.copy(P)`.
+ - `position!(P, psi::AbstractLFTN, node::LFTNNode)`: Move the center to `node`. `psi`
+   already has its orthogonality center at `node`.
+ - `product(P, psi::AbstractLFTN, v::ITensor)`: `Matrix-Vector` product at the center.
+ - `invalidate_env!(P, link::LFTNLink)`: Discard the environment of `link`, whose tensors
+   have changed.
+ - `invalidate_env!(P)`: Discard all the environments.
+"""
+abstract type AbstractLFTNProjEnv end
+
+#################################################################################
+
+"""
+    mutable struct LFTNProjCouplingModel <: AbstractLFTNProjEnv
+        tensors::_LinkTensors
     end
 
     function LFTNProjCouplingModel(psi::AbstractLFTN, M::CouplingModel)
 
 Environment of a loop-free tensor network for a Hamiltonian given as `CouplingModel`. For each
-link, `tensors` holds the terms of the Hamiltonian contracted on the side of the link away
-from the orthogonality center.
+link, it holds the terms of the Hamiltonian contracted on the side of the link away from the
+center. The environments are computed when `product` needs them.
+
+A network with QNs needs a `CouplingModel` with QNs. For a dense network, the QNs of the
+`CouplingModel` are removed.
 """
-mutable struct LFTNProjCouplingModel
-    M::CouplingModel
+mutable struct LFTNProjCouplingModel <: AbstractLFTNProjEnv
     tensors::_LinkTensors
 end
 
 LFTNProjCouplingModel(psi::AbstractLFTN, M::CouplingModel) =
-    LFTNProjCouplingModel(M, _LinkTensors(psi, M))
+    LFTNProjCouplingModel(_LinkTensors(psi, M))
 
 #################################################################################
 
@@ -27,24 +48,37 @@ LFTNProjCouplingModel(psi::AbstractLFTN, M::CouplingModel) =
 
 Shallow copy of `LFTNProjCouplingModel`.
 """
-Base.copy(env::LFTNProjCouplingModel) = LFTNProjCouplingModel(env.M, Base.copy(env.tensors))
+Base.copy(env::LFTNProjCouplingModel) = LFTNProjCouplingModel(Base.copy(env.tensors))
 
 #################################################################################
 
 """
-    function position!(env::LFTNProjCouplingModel, psi::AbstractLFTN,
-                       source_node::LFTNNode, destination_node::LFTNNode; kwargs...)
+    function position!(env::LFTNProjCouplingModel, psi::AbstractLFTN, node::LFTNNode)
 
-Moves the environment from `source_node` to `destination_node`. `psi` must already have its
-orthogonality center at `destination_node`.
+Moves the center of the environment to `node`.
 """
-position!(env::LFTNProjCouplingModel, psi::AbstractLFTN,
-          source_node::LFTNNode, destination_node::LFTNNode; kwargs...) =
-              _move_linktensors!(env.tensors, psi, source_node, destination_node; kwargs...)
+function position!(env::LFTNProjCouplingModel, psi::AbstractLFTN, node::LFTNNode)
+    _position!(env.tensors, psi, node)
+    return env
+end
 
 #################################################################################
 
-Base.eltype(env::LFTNProjCouplingModel, psi::AbstractLFTN) = Base.eltype(env.tensors, psi)
+"""
+    function invalidate_env!(env::LFTNProjCouplingModel, link::LFTNLink)
+    function invalidate_env!(env::LFTNProjCouplingModel)
+
+Discards the environment of `link`, or all the environments.
+"""
+function invalidate_env!(env::LFTNProjCouplingModel, link::LFTNLink)
+    _invalidate!(env.tensors, link)
+    return env
+end
+
+function invalidate_env!(env::LFTNProjCouplingModel)
+    _invalidate!(env.tensors)
+    return env
+end
 
 #################################################################################
 
@@ -58,30 +92,26 @@ product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor) =
 
 #################################################################################
 
-_rebuild_env(env::LFTNProjCouplingModel, psi::AbstractLFTN) = LFTNProjCouplingModel(psi, env.M)
-
-#################################################################################
-
 """
-    mutable struct LFTNProjPenalty{T <: LFTNProjCouplingModel}
+    mutable struct LFTNProjPenalty{T <: AbstractLFTNProjEnv} <: AbstractLFTNProjEnv
         PH::T
         projs::Vector{_LinkProj}
         weight::Float64
     end
 
-    function LFTNProjPenalty(psi::AbstractLFTN, PH::LFTNProjCouplingModel,
+    function LFTNProjPenalty(psi::AbstractLFTN, PH::AbstractLFTNProjEnv,
                              Ms::Vector{<:AbstractLFTN}; weight::Float64 = 1.0)
 
-Adds `weight` times the projectors onto the states `Ms` to the environment `PH`. Used for
+Adds `weight` times the projectors onto the states `Ms` to any environment `PH`. Used for
 excited states.
 """
-mutable struct LFTNProjPenalty{T <: LFTNProjCouplingModel}
+mutable struct LFTNProjPenalty{T <: AbstractLFTNProjEnv} <: AbstractLFTNProjEnv
     PH::T
     projs::Vector{_LinkProj}
     weight::Float64
 end
 
-LFTNProjPenalty(psi::AbstractLFTN, PH::LFTNProjCouplingModel, Ms::Vector{<:AbstractLFTN};
+LFTNProjPenalty(psi::AbstractLFTN, PH::AbstractLFTNProjEnv, Ms::Vector{<:AbstractLFTN};
                 weight::Float64 = 1.0) =
                     LFTNProjPenalty(PH, _LinkProj[_LinkProj(psi, x) for x in Ms], weight)
 
@@ -99,29 +129,40 @@ Base.copy(env::LFTNProjPenalty) = LFTNProjPenalty(Base.copy(env.PH),
 #################################################################################
 
 """
-    function position!(env::LFTNProjPenalty, psi::AbstractLFTN,
-                       source_node::LFTNNode, destination_node::LFTNNode; kwargs...)
+    function position!(env::LFTNProjPenalty, psi::AbstractLFTN, node::LFTNNode)
 
-Moves the environment and the projectors from `source_node` to `destination_node`. `psi` must
-already have its orthogonality center at `destination_node`.
+Moves the center of the environment and of the projectors to `node`.
 """
-function position!(env::LFTNProjPenalty, psi::AbstractLFTN,
-                   source_node::LFTNNode, destination_node::LFTNNode; kwargs...)::Nothing
-    position!(env.PH, psi, source_node, destination_node; kwargs...)
+function position!(env::LFTNProjPenalty, psi::AbstractLFTN, node::LFTNNode)
+    position!(env.PH, psi, node)
     for proj in env.projs
-        _move_linkproj!(proj, psi, source_node, destination_node; kwargs...)
+        _position!(proj, psi, node)
     end
-    return nothing
+    return env
 end
 
 #################################################################################
 
-function Base.eltype(env::LFTNProjPenalty, psi::AbstractLFTN)
-    elt = eltype(env.PH, psi)
+"""
+    function invalidate_env!(env::LFTNProjPenalty, link::LFTNLink)
+    function invalidate_env!(env::LFTNProjPenalty)
+
+Discards the environment and the projectors of `link`, or all of them.
+"""
+function invalidate_env!(env::LFTNProjPenalty, link::LFTNLink)
+    invalidate_env!(env.PH, link)
     for proj in env.projs
-        elt = promote_type(elt, eltype(proj, psi))
+        _invalidate!(proj, link)
     end
-    return elt
+    return env
+end
+
+function invalidate_env!(env::LFTNProjPenalty)
+    invalidate_env!(env.PH)
+    for proj in env.projs
+        _invalidate!(proj)
+    end
+    return env
 end
 
 #################################################################################
@@ -139,21 +180,5 @@ function product(env::LFTNProjPenalty, psi::AbstractLFTN, v::ITensor)::ITensor
     end
     return Pv
 end
-
-#################################################################################
-
-_rebuild_env(env::LFTNProjPenalty, psi::AbstractLFTN) =
-    LFTNProjPenalty(_rebuild_env(env.PH, psi),
-                    _LinkProj[_LinkProj(psi, x.M) for x in env.projs],
-                    env.weight)
-
-#################################################################################
-
-"""
-    const LFTNProjEnv = Union{LFTNProjCouplingModel, LFTNProjPenalty}
-
-The environments of loop-free tensor networks.
-"""
-const LFTNProjEnv = Union{LFTNProjCouplingModel, LFTNProjPenalty}
 
 #################################################################################
