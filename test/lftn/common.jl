@@ -9,13 +9,15 @@ ITensors.disable_warn_order()
 
 # A model is a vector of terms `(coefficient, [("Op", site), ...])`.
 
-function coupling_model(terms, sites)::CouplingModel
+function opstrings(terms)::OpStrings
     os = OpStrings()
     for (c, ops) in terms
         os += (c, [o[1] => o[2] for o in ops]...)
     end
-    return CouplingModel(os, sites)
+    return os
 end
+
+coupling_model(terms, sites)::CouplingModel = CouplingModel(opstrings(terms), sites)
 
 function opsum(terms)::OpSum
     q = OpSum()
@@ -75,6 +77,19 @@ function complex_fermions(N::Int; theta = 0.7)
     end
     for jj = 1 : N-3
         push!(t, (-0.3im, [("Cdag", jj), ("C", jj+3)]), (0.3im, [("Cdag", jj+3), ("C", jj)]))
+    end
+    return t
+end
+
+function long_range(N::Int; alpha = 2.0, field = 0.3)
+    t = Any[]
+    for ii = 1 : N - 1, jj = ii + 1 : N
+        J = 1.0 / (jj - ii)^alpha
+        push!(t, (J, [("Sz", ii), ("Sz", jj)]), (J / 2, [("S+", ii), ("S-", jj)]),
+              (J / 2, [("S-", ii), ("S+", jj)]))
+    end
+    for ii = 1 : N
+        push!(t, (field, [("Sz", ii)]))
     end
     return t
 end

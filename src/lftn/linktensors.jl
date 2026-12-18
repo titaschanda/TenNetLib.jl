@@ -89,6 +89,7 @@ end
 # Returns the product of the terms with `v` at the orthogonality center of `psi`
 function product(env::_LinkTensors, psi::AbstractLFTN, v::ITensor)::ITensor
 
+    _check_center(env, psi)
     if isnothing(env.centerterms)
         _ensure_center!(env, psi)
         idtens = _collect_link_tensors(env, _get_links(psi, env.center))

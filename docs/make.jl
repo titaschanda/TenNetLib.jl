@@ -34,6 +34,7 @@ settings = Dict(
                 "LFTN and BTTN" => "lftn/lftn.md",
                 "The LFTN and BTTN objects" => "lftn/lftn_struct.md",
                 "Generating LFTN and BTTN" => "lftn/generators.md",
+                "Tree tensor network operators" => "lftn/bttno.md",
                 "StateEnvs" => "lftn/state_envs.md",
                 "Perform local updates" => "lftn/update_site.md",
                 "Sweeping through the network" => "lftn/sweep.md",

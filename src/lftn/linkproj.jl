@@ -40,6 +40,7 @@ end
 # Returns the product of the projector with `v` at the orthogonality center of `psi`
 function product(env::_LinkProj, psi::AbstractLFTN, v::ITensor)::ITensor
 
+    _check_center(env, psi)
     if isnothing(env.centervec)
         _ensure_center!(env, psi)
         oc = env.center

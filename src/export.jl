@@ -190,12 +190,17 @@ export
     binary_tree_graph,
     random_bttn,
 
+    # lftn/bttno.jl
+    BTTNO,
+    inner,
+
     # lftn/measure.jl
     measure,
 
     # lftn/environment.jl
     AbstractLFTNProjEnv,
     LFTNProjCouplingModel,
+    ProjBTTNO,
     LFTNProjPenalty,
     position!,
     invalidate_env!,
