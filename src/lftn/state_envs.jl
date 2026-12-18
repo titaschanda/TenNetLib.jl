@@ -2,20 +2,20 @@
 
 """
     function StateEnvs(psi::AbstractLFTN, H::CouplingModel)
-    function StateEnvs(psi::AbstractLFTN, H::BTTNO)
+    function StateEnvs(psi::AbstractLFTN, H::AbstractLFTNO)
     function StateEnvs(psi::AbstractLFTN, H, Ms::Vector{<:AbstractLFTN}; weight::Float64)
 
 Constructors of the `StateEnvs` for a loop-free tensor network. `H` can be a
-`CouplingModel`, a `BTTNO` (with the structure of `psi`), or any environment of type
-`AbstractLFTNProjEnv`, which is used as it is.
+`CouplingModel`, an `LFTNO` or `BTTNO` (with the structure of `psi`), or any environment of
+type `AbstractLFTNProjEnv`, which is used as it is.
 `Ms` are the penalty states used for excited states. Each terms in the `CouplingModel` are
 contracted in parallel if threading is enabled.
 """
 StateEnvs(psi::AbstractLFTN, H::CouplingModel) = StateEnvs(psi, LFTNProjCouplingModel(psi, H))
 
-StateEnvs(psi::AbstractLFTN, H::BTTNO) = StateEnvs(psi, ProjBTTNO(psi, H))
+StateEnvs(psi::AbstractLFTN, H::AbstractLFTNO) = StateEnvs(psi, ProjLFTNO(psi, H))
 
-function StateEnvs(psi::AbstractLFTN, H::Union{CouplingModel, BTTNO, AbstractLFTNProjEnv},
+function StateEnvs(psi::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO, AbstractLFTNProjEnv},
                    Ms::Vector{<:AbstractLFTN}; weight::Float64)
     if weight <= 0.0
         error(string("`StateEnvs()`: `weight` parameter should be > 0.0",
@@ -26,7 +26,7 @@ end
 
 _lftn_projenv(psi::AbstractLFTN, H::CouplingModel) = LFTNProjCouplingModel(psi, H)
 
-_lftn_projenv(psi::AbstractLFTN, H::BTTNO) = ProjBTTNO(psi, H)
+_lftn_projenv(psi::AbstractLFTN, H::AbstractLFTNO) = ProjLFTNO(psi, H)
 
 _lftn_projenv(psi::AbstractLFTN, H::AbstractLFTNProjEnv) = H
 

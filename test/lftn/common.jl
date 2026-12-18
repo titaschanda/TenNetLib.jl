@@ -106,6 +106,21 @@ function graph_from_edges(edges)
     return g
 end
 
+# Energy at the center, for every center of the sweep path, from both StateEnvs
+function max_energy_difference(psi, H1, H2)
+    se1 = StateEnvs(psi, H1)
+    se2 = StateEnvs(psi, H2)
+    energy(se, node) = (phi = se.psi[node];
+                        scalar(dag(phi) * product(se, phi)) / norm(phi)^2)
+    worst = 0.0
+    for node in default_sweeppath(psi)
+        move_center!(se1, node)
+        move_center!(se2, node)
+        worst = max(worst, abs(energy(se1, node) - energy(se2, node)))
+    end
+    return worst
+end
+
 test_params() = DMRGParams(; maxdim = [16, 32, 64], nsweeps = [4, 4, 6], cutoff = 1e-14,
                                   noise = [1e-3, 1e-4, 1e-5], noisedecay = 2.0,
                                   disable_noise_after = [4, 4, 3])

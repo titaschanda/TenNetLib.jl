@@ -93,40 +93,40 @@ product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor) =
 #################################################################################
 
 """
-    mutable struct ProjBTTNO <: AbstractLFTNProjEnv
+    mutable struct ProjLFTNO <: AbstractLFTNProjEnv
         tensors::_LinkOp
     end
 
-    function ProjBTTNO(psi::AbstractLFTN, H::BTTNO)
+    function ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO)
 
-Environment of a network for a Hamiltonian given as `BTTNO`. The network must have the
-structure and the sites of `H`. For each link, it holds `<psi|H|psi>` contracted on the
+Environment of a network for a Hamiltonian given as `LFTNO` or `BTTNO`. The network must have
+the structure and the sites of `H`. For each link, it holds `<psi|H|psi>` contracted on the
 side of the link away from the center. The environments are computed when `product` needs
 them.
 """
-mutable struct ProjBTTNO <: AbstractLFTNProjEnv
+mutable struct ProjLFTNO <: AbstractLFTNProjEnv
     tensors::_LinkOp
 end
 
-ProjBTTNO(psi::AbstractLFTN, H::BTTNO) = ProjBTTNO(_LinkOp(psi, H))
+ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO) = ProjLFTNO(_LinkOp(psi, H))
 
 #################################################################################
 
 """
-    Base.copy(env::ProjBTTNO)
+    Base.copy(env::ProjLFTNO)
 
-Shallow copy of `ProjBTTNO`.
+Shallow copy of `ProjLFTNO`.
 """
-Base.copy(env::ProjBTTNO) = ProjBTTNO(Base.copy(env.tensors))
+Base.copy(env::ProjLFTNO) = ProjLFTNO(Base.copy(env.tensors))
 
 #################################################################################
 
 """
-    function position!(env::ProjBTTNO, psi::AbstractLFTN, node::LFTNNode)
+    function position!(env::ProjLFTNO, psi::AbstractLFTN, node::LFTNNode)
 
 Moves the center of the environment to `node`.
 """
-function position!(env::ProjBTTNO, psi::AbstractLFTN, node::LFTNNode)
+function position!(env::ProjLFTNO, psi::AbstractLFTN, node::LFTNNode)
     _position!(env.tensors, psi, node)
     return env
 end
@@ -134,17 +134,17 @@ end
 #################################################################################
 
 """
-    function invalidate_env!(env::ProjBTTNO, link::LFTNLink)
-    function invalidate_env!(env::ProjBTTNO)
+    function invalidate_env!(env::ProjLFTNO, link::LFTNLink)
+    function invalidate_env!(env::ProjLFTNO)
 
 Discards the environment of `link`, or all the environments.
 """
-function invalidate_env!(env::ProjBTTNO, link::LFTNLink)
+function invalidate_env!(env::ProjLFTNO, link::LFTNLink)
     _invalidate!(env.tensors, link)
     return env
 end
 
-function invalidate_env!(env::ProjBTTNO)
+function invalidate_env!(env::ProjLFTNO)
     _invalidate!(env.tensors)
     return env
 end
@@ -152,11 +152,11 @@ end
 #################################################################################
 
 """
-    function product(env::ProjBTTNO, psi::AbstractLFTN, v::ITensor)
+    function product(env::ProjLFTNO, psi::AbstractLFTN, v::ITensor)
 
 Returns the product of the environment with `v` at the orthogonality center of `psi`.
 """
-product(env::ProjBTTNO, psi::AbstractLFTN, v::ITensor) = product(env.tensors, psi, v)
+product(env::ProjLFTNO, psi::AbstractLFTN, v::ITensor) = product(env.tensors, psi, v)
 
 #################################################################################
 

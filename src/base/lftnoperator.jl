@@ -1,7 +1,7 @@
 #################################################################################
 
-# Operators from `OpStrings` as tensor networks on a loop-free graph (a chain for `MPO`, a
-# binary tree for `BTTNO`).
+# Operators from `OpStrings` as tensor networks on a loop-free graph (a chain for `MPO`, any
+# loop-free graph for `LFTNO`, a binary tree for `BTTNO`).
 #
 # With one node as the root, every link has a side away from the root. Each link carries
 # the channels: identity below the link, one complete term below the link, and the distinct

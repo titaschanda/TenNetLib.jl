@@ -132,13 +132,13 @@ end
 #################################################################################
 
 """
-    function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, BTTNO}, params::DMRGParams;
-                   kwargs...)
-    function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, BTTNO},
+    function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO},
+                   params::DMRGParams; kwargs...)
+    function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO},
                    Ms::Vector{<:AbstractLFTN}, params::DMRGParams; kwargs...)
 
-Performs single-site DMRG of a loop-free tensor network. A `BTTNO` must have the structure of
-`psi0`. `Ms` are the penalty states for
+Performs single-site DMRG of a loop-free tensor network. An `LFTNO` or `BTTNO` must have the
+structure of `psi0`. `Ms` are the penalty states for
 excited states, and need `weight > 0`. All other details are same as in
 [`dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)`](@ref).
 
@@ -146,14 +146,15 @@ excited states, and need `weight > 0`. All other details are same as in
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
  - `::AbstractLFTN`: The state psi, of the same type as `psi0`.
 """
-function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, BTTNO}, params::DMRGParams;
+function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO},
+               params::DMRGParams;
                kwargs...)::Tuple{Union{Float64, ComplexF64}, AbstractLFTN}
     sysenv = StateEnvs(psi0, H)
     swdata = dmrg!(sysenv, params; kwargs...)
     return swdata.energy[end], sysenv.psi
 end
 
-function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, BTTNO},
+function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO},
                Ms::Vector{<:AbstractLFTN}, params::DMRGParams;
                kwargs...)::Tuple{Union{Float64, ComplexF64}, AbstractLFTN}
     weight::Float64 = get(kwargs, :weight, -1.0)

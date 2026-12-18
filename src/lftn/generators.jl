@@ -86,9 +86,9 @@ end
 
 #################################################################################
 
-function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
-                              sitenodes::Dict{Int, LFTNNode}, linkdims::Int, qn::QN,
-                              numclean::Int)::Tuple{Dict{LFTNNode, ITensor}, LFTNNode} where T
+# Checks the sites, the loop-free `graph` and the node `sitenodes[n]` of each site `n`
+function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::Graph{LFTNNode},
+                               sitenodes::Dict{Int, LFTNNode})::Nothing
 
     numsites = length(sites)
     for b = 1 : numsites
@@ -117,6 +117,22 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
     if any(node -> node[1] == 0, graph.nodes)
         error("`$fname()`: The nodes `(0, n)` are reserved for the sites !!")
     end
+
+    if isempty(graph.nodes) ||
+        length(first(bfs(graph, first(graph.nodes)))) != length(graph.nodes)
+        error("`$fname()`: `graph` is empty or not connected !!")
+    end
+    return nothing
+end
+
+#################################################################################
+
+function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+                              sitenodes::Dict{Int, LFTNNode}, linkdims::Int, qn::QN,
+                              numclean::Int)::Tuple{Dict{LFTNNode, ITensor}, LFTNNode} where T
+
+    _check_lftn_structure(fname, sites, graph, sitenodes)
+    numsites = length(sites)
 
     # A node with two legs or fewer (sites and links) is redundant, and one without sites
     # can stop the bonds from growing. With fewer than 4 sites such a node cannot be avoided.

@@ -28,10 +28,10 @@ LFTNProjCouplingModel
 position!(env::LFTNProjCouplingModel, psi::AbstractLFTN, node::LFTNNode)
 invalidate_env!(env::LFTNProjCouplingModel, link::LFTNLink)
 TenNetLib.product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor)
-ProjBTTNO
-position!(env::ProjBTTNO, psi::AbstractLFTN, node::LFTNNode)
-invalidate_env!(env::ProjBTTNO, link::LFTNLink)
-TenNetLib.product(env::ProjBTTNO, psi::AbstractLFTN, v::ITensor)
+ProjLFTNO
+position!(env::ProjLFTNO, psi::AbstractLFTN, node::LFTNNode)
+invalidate_env!(env::ProjLFTNO, link::LFTNLink)
+TenNetLib.product(env::ProjLFTNO, psi::AbstractLFTN, v::ITensor)
 LFTNProjPenalty
 position!(env::LFTNProjPenalty, psi::AbstractLFTN, node::LFTNNode)
 invalidate_env!(env::LFTNProjPenalty, link::LFTNLink)

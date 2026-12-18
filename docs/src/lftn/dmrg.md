@@ -19,5 +19,5 @@ gives an error.
 ## Higher level DMRG function
 
 ```@docs
-dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, BTTNO}, params::DMRGParams; kwargs...)
+dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO}, params::DMRGParams; kwargs...)
 ```

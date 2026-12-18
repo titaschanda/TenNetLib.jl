@@ -45,7 +45,8 @@ The links are tagged `"Link,l=n"`, and site `n` holds the link to site `n + 1` w
 outgoing arrow, as in ITensorMPS. With QNs, all terms must have the same flux, which sits on the
 first tensor.
 
-The same construction, on a binary tree instead of a chain, builds the [`BTTNO`](@ref).
+The same construction, on any loop-free graph instead of a chain, builds the [`LFTNO`](@ref)
+and the [`BTTNO`](@ref).
 
 ```@docs
 ITensorMPS.MPO(os::OpStrings{T1}, sites::Vector{Index{T2}}; cutoff::Float64 = Float64_threshold(), maxdim::Int = typemax(Int)) where {T1 <: Number, T2}

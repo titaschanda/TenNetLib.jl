@@ -1,6 +1,6 @@
 #################################################################################
 
-# Internal environment of a `BTTNO`.
+# Internal environment of an `AbstractLFTNO`.
 #
 # Each link holds `<psi|H|psi>` contracted on the side of the link away from `center`, with
 # the link indices of the bra primed. `centertensors` caches, for the current center, the
@@ -8,7 +8,7 @@
 mutable struct _LinkOp{T} <: _AbstractLinkEnv
     tensors::Dict{LFTNLink, ITensor}
     center::LFTNNode
-    H::BTTNO{T}
+    H::AbstractLFTNO{T}
     centertensors::Union{Nothing, Vector{ITensor}}
     centerseq::Any
 end
@@ -42,7 +42,7 @@ end
 
 #################################################################################
 
-# Returns the product of the `BTTNO` with `v` at the orthogonality center of `psi`
+# Returns the product of the operator with `v` at the orthogonality center of `psi`
 function product(env::_LinkOp, psi::AbstractLFTN, v::ITensor)::ITensor
 
     _check_center(env, psi)
@@ -73,16 +73,16 @@ end
 
 #################################################################################
 
-function _LinkOp(psi::AbstractLFTN, H::BTTNO{T})::_LinkOp{T} where T
+function _LinkOp(psi::AbstractLFTN, H::AbstractLFTNO{T})::_LinkOp{T} where T
 
     if siteinds(psi) != siteinds(H)
-        error("`ProjBTTNO()`: The network and `BTTNO` have different site indices !!")
+        error("`ProjLFTNO()`: The network and the operator have different site indices !!")
     end
     if psi.graph != H.graph || psi.nodesites != H.nodesites
-        error("`ProjBTTNO()`: The network and `BTTNO` have different structures !!")
+        error("`ProjLFTNO()`: The network and the operator have different structures !!")
     end
     if !hasnode(psi, orthocenter(psi))
-        error("`ProjBTTNO()`: The network does not have an orthogonality center !!")
+        error("`ProjLFTNO()`: The network does not have an orthogonality center !!")
     end
 
     return _LinkOp(Dict{LFTNLink, ITensor}(), orthocenter(psi), H, nothing, nothing)

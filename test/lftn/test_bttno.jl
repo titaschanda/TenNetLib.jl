@@ -1,20 +1,5 @@
 include("common.jl")
 
-# Energy at the center, for every center of the sweep path, from both StateEnvs
-function max_energy_difference(psi, H1, H2)
-    se1 = StateEnvs(psi, H1)
-    se2 = StateEnvs(psi, H2)
-    energy(se, node) = (phi = se.psi[node];
-                        scalar(dag(phi) * product(se, phi)) / norm(phi)^2)
-    worst = 0.0
-    for node in default_sweeppath(psi)
-        move_center!(se1, node)
-        move_center!(se2, node)
-        worst = max(worst, abs(energy(se1, node) - energy(se2, node)))
-    end
-    return worst
-end
-
 function hubbard(N::Int)
     t = Any[]
     for jj = 1 : N - 1, (cd, c) in (("Cdagup", "Cup"), ("Cdagdn", "Cdn"))
@@ -76,8 +61,8 @@ end
         @test BTTNO(os, psi)[(1, 1)] isa ITensor
         @test hastags(linkind(H, (1, 1), (2, 1)), "Link")
         @test_throws ErrorException linkind(H, (1, 1), (1, 2))
-        @test StateEnvs(psi, H).PH isa ProjBTTNO
-        @test StateEnvs(psi, H, [psi]; weight = 1.0).PH isa LFTNProjPenalty{ProjBTTNO}
+        @test StateEnvs(psi, H).PH isa ProjLFTNO
+        @test StateEnvs(psi, H, [psi]; weight = 1.0).PH isa LFTNProjPenalty{ProjLFTNO}
     end
 
     @testset "Errors" begin
