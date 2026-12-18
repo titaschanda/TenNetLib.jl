@@ -51,41 +51,42 @@ Base.copy(params::OptimizeParamsTTN) = OptimizeParamsTTN(Base.copy(params.maxdim
 
 """
     function OptimizeParamsTTN(;maxdim::Vector{Int}, nsweeps::Vector{Int}, 
-                               cutoff::Union{Vector{Float64}, Float64} = Float64_threshold(),
-                               noise::Union{Vector{Float64}, Float64, Int} = 0.0,
-                               noisedecay::Union{Vector{Float64}, Float64, Int} = 1.0,
+                               cutoff::Union{Vector{<:Real}, Real} = Float64_threshold(),
+                               noise::Union{Vector{<:Real}, Real} = 0.0,
+                               noisedecay::Union{Vector{<:Real}, Real} = 1.0,
                                disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
 
 Constructor for `OptimizeParamsTTN`. Takes named arguments.
  - `maxdim::Vector{Int}`: Maximum allowed TTN bond/link dimensions at each stages of optimization.
  - `nsweeps::Vector{Int}`: Number of sweeps to be performed at each statges of optimization.
- - `cutoff::Union{Float64, Vector{Float64}} = Float64_threshold()`: Cutoff for SVD truncation
-   at each stages of optimization. If `Float64`, `cutoff` remains same throughout the
+ - `cutoff::Union{Real, Vector{<:Real}} = Float64_threshold()`: Cutoff for SVD truncation
+   at each stages of optimization. If a number, `cutoff` remains same throughout the
    optimization simulation. Used only in sweeps with noise; without noise, only `maxdim`
    truncates the bonds.
- - `noise::Union{Float64, Int, Vector{Float64}} = 0.0`: Noise level at each stages of
-   optimization. If `Float64` / `Int`, initial `noise` remains same throughout the optimization.
- - `noisedecay::Union{Float64, Int, Vector{Float64}} = 1.0`: Decay of noise level at each states
+ - `noise::Union{Real, Vector{<:Real}} = 0.0`: Noise level at each stages of
+   optimization. If a number, initial `noise` remains same throughout the optimization.
+   Without noise, the bond dimensions cannot grow.
+ - `noisedecay::Union{Real, Vector{<:Real}} = 1.0`: Decay of noise level at each states
    of optimization. Noise is divided by `noisedecay` after each sweep.
-   If `Float64` / `Int`, `noisedecay` remains same throughout the DMRG simulation.
+   If a number, `noisedecay` remains same throughout the optimization.
  - `disable_noise_after::Union{Int, Vector{Int}} = typemax(Int)`: Switch of noise after this
    many sweeps at each states of optimization. If `Int`, `disable_noise_after` remains same
    throughout the optimization.
 """
 function OptimizeParamsTTN(;maxdim::Vector{Int}, nsweeps::Vector{Int}, 
-                           cutoff::Union{Vector{Float64}, Float64} = Float64_threshold(),
-                           noise::Union{Vector{Float64}, Float64, Int} = 0.0,
-                           noisedecay::Union{Vector{Float64}, Float64, Int} = 1.0,
+                           cutoff::Union{Vector{<:Real}, Real} = Float64_threshold(),
+                           noise::Union{Vector{<:Real}, Real} = 0.0,
+                           noisedecay::Union{Vector{<:Real}, Real} = 1.0,
                            disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
     
-    cutoffVec = typeof(cutoff) != Vector{Float64} ?
-        fill(Float64(cutoff), length(nsweeps)) : cutoff
+    cutoffVec = typeof(cutoff) <: Real ?
+        fill(Float64(cutoff), length(nsweeps)) : Float64.(cutoff)
 
-    noiseVec = typeof(noise) != Vector{Float64} ?
-        fill(Float64(noise), length(nsweeps)) : noise
+    noiseVec = typeof(noise) <: Real ?
+        fill(Float64(noise), length(nsweeps)) : Float64.(noise)
 
-    noisedecayVec = typeof(noisedecay) != Vector{Float64} ?
-        fill(Float64(noisedecay), length(nsweeps)) : noisedecay
+    noisedecayVec = typeof(noisedecay) <: Real ?
+        fill(Float64(noisedecay), length(nsweeps)) : Float64.(noisedecay)
     
     disable_noise_afterVec = typeof(disable_noise_after) == Int ?
         fill(disable_noise_after, length(nsweeps)) : disable_noise_after
@@ -174,6 +175,12 @@ function optimize!(sysenv::StateEnvsTTN,
         noise = params.noise[ii]
         noisedecay = params.noisedecay[ii]
         disable_noise_after = params.disable_noise_after[ii]
+
+        # One-site updates cannot grow the bonds without noise
+        prevmaxdim = ii == 1 ? maxlinkdim(sysenv.psi) : params.maxdim[ii-1]
+        if abs(noise) < 100 * Float64_threshold() && maxdim > prevmaxdim
+            @warn "`optimize!()`: Stage $ii raises `maxdim` to $maxdim without noise. The bonds cannot grow without noise !!"
+        end
 
         if outputlevel > 0
             @printf("-----------------------------------------------------------------------------------\n")

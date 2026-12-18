@@ -40,8 +40,10 @@ Base.copy(swdata::SweepDataTTN) = SweepDataTTN(swdata.sweepcount,
 """
     function default_sweeppath(psi::TTN)
 
-For a given a TTN having the default hierarchical binary tree structure, teturns the default
-path for sweeping through the TTN.
+For a given a TTN having the default hierarchical binary tree structure, returns the default
+path for sweeping through the TTN. The path visits the nodes depth-first from the top node, so
+that each subtree is finished before the next one and the orthogonality center moves over
+few bonds between updates.
 
 #### Return values:
  - `Vector{Int2}`: The list of nodes as the path to be followed during a (half)sweep.
@@ -53,16 +55,19 @@ function default_sweeppath(psi::TTN)
     nsites = max(4, _minimum_power2_greater_than(numsites(psi)))
     nlayers = trailing_zeros(nsites)
 
-    for ll = nlayers-1 : -1 : 1, nn = 1 : nsites >> ll
-        nnpos = (nlayers - ll) % 2 == 1 ? nn : (nsites >> ll) - nn + 1
-        node = (ll, nnpos)
-        if ll == 1 && !(node in psi.graph.nodes)
-            continue
-        else
-            push!(sweeppath, node)
-        end
-    end
+    _depth_first_path!(sweeppath, psi.graph, (nlayers-1, 1), Int2())
     return sweeppath
+end
+
+#################################################################################
+
+function _depth_first_path!(path::Vector{Int2}, graph::Graph{Int2},
+                            node::Int2, parent::Int2)::Nothing
+    push!(path, node)
+    for nextnode in sort(collect(graph[node]))
+        nextnode != parent && _depth_first_path!(path, graph, nextnode, node)
+    end
+    return nothing
 end
 
 #################################################################################
@@ -120,7 +125,9 @@ function fullsweep!(sysenv::StateEnvsTTN, sweeppath::Vector{Int2}, solver,
                     swdata::SweepDataTTN; kwargs...)::Union{Float64, ComplexF64}
 
     _check_options("fullsweep!", solver, kwargs, _ttn_options)
-    @assert issetequal(sysenv.psi.graph.nodes, Set(sweeppath))
+    if !issetequal(sysenv.psi.graph.nodes, Set(sweeppath))
+        error("`fullsweep!()`: `sweeppath` must contain every node of the TTN and no other node !!")
+    end
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
     

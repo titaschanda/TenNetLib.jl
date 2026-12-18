@@ -41,7 +41,7 @@ function _get_links(psi::TTN, node::Int2,
                                            Vector{LinkTypeTTN}}
     next_link = LinkTypeTTN(node, nextnode)
     prev_nodes = collect(filter(x -> x != nextnode, psi.graph[node]))
-    site_poses = findsites(psi, psi[node])
+    site_poses = psi.nodesites[node]
     if length(site_poses) > 0
         append!(prev_nodes, Int2[(0, x) for x in site_poses])
     end
@@ -52,7 +52,7 @@ end
 function _get_links(psi::TTN, node::Int2)::Vector{LinkTypeTTN}    
 
     nodes = collect(psi.graph[node])
-    site_poses = findsites(psi, psi[node])
+    site_poses = psi.nodesites[node]
     if length(site_poses) > 0
         append!(nodes, Int2[(0, x) for x in site_poses])
     end

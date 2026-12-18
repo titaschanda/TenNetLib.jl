@@ -235,6 +235,28 @@ function randomTTN(sites::Vector{Index{T}}, graph::Graph{Int2},
     if has_cycle(graph)
         error("""`randomTTN()`: `graph` has loops in it !!""")
     end
+
+    # A node with two legs or fewer (sites and links) is redundant, and one without sites
+    # can stop the bonds from growing. With fewer than 4 sites such a node cannot be avoided.
+    if numsites >= 4
+        for node in graph.nodes
+            numlegs = length(graph[node]) + count(x -> x == node, values(sitenodes))
+            if numlegs <= 2
+                @warn "`randomTTN()`: Node $node has only $numlegs legs. It is redundant and can stop the bonds from growing !!"
+            end
+        end
+    end
+
+    if hasqns(sites)
+        # The sectors that the sites can reach
+        reachable = Set([QN()])
+        for b = 1 : numsites
+            reachable = Set(x + y.first for x in reachable for y in space(sites[b]))
+        end
+        if !any(x -> x == qn, reachable)
+            error("`randomTTN()`: The sites cannot form the sector `$qn` !!")
+        end
+    end
     
     inds = Dict{Int2, Vector{Index{T}}}()    
     for node in graph.nodes        

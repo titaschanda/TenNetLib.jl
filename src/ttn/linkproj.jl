@@ -196,8 +196,12 @@ Constructor for the `LinkProjTTN`.
 """
 function LinkProjTTN(psi::TTN{T}, M::TTN{T})::LinkProjTTN where T
 
-    @assert siteinds(psi) == siteinds(M)
-    @assert psi.graph == M.graph
+    if siteinds(psi) != siteinds(M)
+        error("`LinkProjTTN()`: TTNs have different site indices !!")
+    end
+    if psi.graph != M.graph
+        error("`LinkProjTTN()`: TTNs have different graphs !!")
+    end
         
     if !isvalidnode(psi, orthocenter(psi))
         error("`LinkProjTTN()`: TTN does not have a proper orthogonality center !!")

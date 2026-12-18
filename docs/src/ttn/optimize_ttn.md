@@ -8,7 +8,7 @@ TenNetLib.jl defines a struct, called  `OptimizeParamsTTN`, to control TTN optim
 
 ```@docs
 OptimizeParamsTTN
-OptimizeParamsTTN(;maxdim::Vector{Int}, nsweeps::Vector{Int}, cutoff::Union{Vector{Float64}, Float64} = Float64_threshold(), noise::Union{Vector{Float64}, Float64, Int} = 0.0, noisedecay::Union{Vector{Float64}, Float64, Int} = 1.0, disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
+OptimizeParamsTTN(;maxdim::Vector{Int}, nsweeps::Vector{Int}, cutoff::Union{Vector{<:Real}, Real} = Float64_threshold(), noise::Union{Vector{<:Real}, Real} = 0.0, noisedecay::Union{Vector{<:Real}, Real} = 1.0, disable_noise_after::Union{Vector{Int}, Int} = typemax(Int))
 Base.copy(params::OptimizeParamsTTN)
 ```
 

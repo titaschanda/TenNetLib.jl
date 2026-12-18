@@ -232,7 +232,9 @@ Constructors for the `LinkTensorsTTN`.
 """
 function LinkTensorsTTN(psi::TTN, M::CouplingModel)::LinkTensorsTTN
 
-    @assert siteinds(psi) == siteinds(M)
+    if siteinds(psi) != siteinds(M)
+        error("`LinkTensorsTTN()`: TTN and `CouplingModel` have different site indices !!")
+    end
     
     if !isvalidnode(psi, orthocenter(psi))
         error("`LinkTensorsTTN()`: TTN does not have a proper orthogonality center !!")

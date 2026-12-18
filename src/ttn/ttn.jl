@@ -7,7 +7,11 @@
         graph::Graph{Int2}
         tensors::Dict{Int2, ITensor}
         orthocenter::Int2
+        nodesites::Dict{Int2, Vector{Int}}
     end
+
+    function TTN(sites::Vector{Index{T}}, graph::Graph{Int2},
+                 tensors::Dict{Int2, ITensor}, orthocenter::Int2) where T
 
 Tree Tensor Network (TTN) object.
 
@@ -18,12 +22,25 @@ where (usually) `ll` denotes the layer index and `nn` denotes the tensor index a
  - `graph::Graph{Int2}`: Underlying structure of the network defined by `Graph{Int2}`.
  - `tensors::Dict{Int2, ITensor}`: Tensors in the TTN.
  - `orthocenter::Int2`: Orthogonality center of the TTN.
+ - `nodesites::Dict{Int2, Vector{Int}}`: The sites at each node. The constructor without it
+   finds them from the tensors.
 """
 mutable struct TTN{T}
     sites::Vector{Index{T}}
     graph::Graph{Int2}
     tensors::Dict{Int2, ITensor}
     orthocenter::Int2
+    nodesites::Dict{Int2, Vector{Int}}
+end
+
+function TTN(sites::Vector{Index{T}}, graph::Graph{Int2},
+             tensors::Dict{Int2, ITensor}, orthocenter::Int2) where T
+    nodesites = Dict{Int2, Vector{Int}}(node => Int[] for node in graph.nodes)
+    for n = 1 : length(sites)
+        node = findfirst(hascommoninds(sites[n]), tensors)
+        !isnothing(node) && push!(nodesites[node], n)
+    end
+    return TTN(sites, graph, tensors, orthocenter, nodesites)
 end
 
 #################################################################################
@@ -112,7 +129,8 @@ Shallow copy of `TTN`.
 Base.copy(ttn::TTN) = TTN(Base.copy(ttn.sites),
                           Base.copy(ttn.graph),
                           Base.copy(ttn.tensors),
-                          ttn.orthocenter)
+                          ttn.orthocenter,
+                          Base.copy(ttn.nodesites))
 
 #################################################################################
 
