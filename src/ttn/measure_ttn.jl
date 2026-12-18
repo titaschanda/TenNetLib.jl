@@ -16,17 +16,17 @@ function measure(::Type{T}, psi::TTN,
         hasind(opten, siteind(psi, pos)') &&
         ndims(opten) == 2
     if !pass
-        error("`expectC()`: Error in operator tensors !!")
+        error("`measure()`: Error in operator tensors !!")
     end
     removeqn = !hasqns(opten) && hasqns(psi) ? true : false
     conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
 
     node = find_sitenode(psi, pos)
-    isometrize!(psi, node)
+    isometrize!(psi, node; normalize = false, cutoff = 0.0)
     ket = conditional_removeqns(psi[node])
     ind = commonind(ket, opten)
     bra = dag(prime(ket, ind))
-    val = complex(scalar(bra * opten * ket))
+    val = complex(scalar(bra * opten * ket)) / norm(ket)^2
     
     if T <: Complex
         return val
@@ -102,7 +102,7 @@ function measure(::Type{T}, psi::TTN,
     end
 
     oc = find_eccentric_central_node(psi.graph, sitenodes)
-    isometrize!(psi, oc)
+    isometrize!(psi, oc; normalize = false, cutoff = 0.0)
 
     removeqn = false
     for o in optens
@@ -112,7 +112,7 @@ function measure(::Type{T}, psi::TTN,
 
     lnt = LinkTensorsTTN(psi, optens)
     phi = conditional_removeqns(psi[oc])
-    val = complex(scalar(product(lnt, psi, phi) * dag(phi)))
+    val = complex(scalar(product(lnt, psi, phi) * dag(phi))) / norm(phi)^2
 
     if T <: Complex
         return val

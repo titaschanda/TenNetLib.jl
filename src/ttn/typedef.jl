@@ -23,7 +23,7 @@ struct LinkTypeTTN
     second::Int2
 end
 
-Base.hash(obj::LinkTypeTTN, h::UInt) = hash(obj.first) ⊻ hash(obj.second, h) 
+Base.hash(obj::LinkTypeTTN, h::UInt) = hash(minmax(obj.first, obj.second), h)
 Base.:(==)(obj1::LinkTypeTTN, obj2::LinkTypeTTN) =
     (obj1.first == obj2.first && obj1.second == obj2.second) ||
     (obj1.first == obj2.second && obj1.second == obj2.first)

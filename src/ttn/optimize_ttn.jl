@@ -15,6 +15,7 @@ Holds parameters to control the optimzation sweeps of the TTN.
  - `maxdim::Vector{Int}`: Maximum allowed TTN bond/link dimensions at each stages of optimization.
  - `nsweeps::Vector{Int}`: Number of sweeps to be performed at each statges of optimization.
  - `cutoff::Vector{Float64}`: Cutoff for SVD truncation at each stages of optimization.
+   Used only in sweeps with noise; without noise, only `maxdim` truncates the bonds.
  - `noise::Vector{Float64}`: Noise level at each stages of optimization.
  - `noisedecay::Vector{Float64}`: Decay of noise level at each states of optimization.
 Noise is divided by `noisedecay` after each sweep.
@@ -60,7 +61,8 @@ Constructor for `OptimizeParamsTTN`. Takes named arguments.
  - `nsweeps::Vector{Int}`: Number of sweeps to be performed at each statges of optimization.
  - `cutoff::Union{Float64, Vector{Float64}} = Float64_threshold()`: Cutoff for SVD truncation
    at each stages of optimization. If `Float64`, `cutoff` remains same throughout the
-   optimization simulation. 
+   optimization simulation. Used only in sweeps with noise; without noise, only `maxdim`
+   truncates the bonds.
  - `noise::Union{Float64, Int, Vector{Float64}} = 0.0`: Noise level at each stages of
    optimization. If `Float64` / `Int`, initial `noise` remains same throughout the optimization.
  - `noisedecay::Union{Float64, Int, Vector{Float64}} = 1.0`: Decay of noise level at each states
@@ -115,7 +117,7 @@ Performs optimization of the TTN.
 
 #### Arguments:
  - `sysenv::StateEnvsTTN`.
- - `params::OptimizationParamsTTN`.
+ - `params::OptimizeParamsTTN`.
  - `sweeppath::Vector{Int2}`: The path to be followed during optimization sweep. A vector
    that must contain all the nodes atleast once.
 
@@ -127,6 +129,9 @@ Performs optimization of the TTN.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
    every fullsweep, if `2` prints at every update step.
 
+`maxdim`, `cutoff` and `noise` are set by `params`; giving them as named arguments is an
+error.
+
 #### Convergence criteria:
  - `energyErrGoal`: Optimization (at a particluar stage) stops when energy difference between
    two consecutive sweeps falls below this threshold and the optimzation moves to the next stage.
@@ -136,8 +141,8 @@ Performs optimization of the TTN.
 See documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`
  - `solver_tol::Float64 = 1E-14`.
- - `solver_krylovdim::Int = 3`.
- - `solver_maxiter::Int = 1`.
+ - `solver_krylovdim::Int = 5`.
+ - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false`.
  - `solver_check_convergence::Bool = false`.
@@ -151,6 +156,10 @@ function optimize!(sysenv::StateEnvsTTN,
                    kwargs...)::SweepDataTTN
 
     _check_options("optimize!", eig_solver, kwargs, _ttn_options)
+    for key in (:maxdim, :cutoff, :noise)
+        haskey(kwargs, key) &&
+            error("`optimize!()`: `$key` must be given in `OptimizeParamsTTN`, not as an option !!")
+    end
     
     outputlevel = get(kwargs, :outputlevel, 1)
     enerrgoal = get(kwargs, :energyErrGoal, nothing)
@@ -241,8 +250,8 @@ Performs optimization of the TTN.
 
 #### Arguments:
  - `psi0::TTN`: Initial TTN.
- - `H::CouplingModel`, `Ms::Vector{MPS}`.
- - `params::OptimizationParamsTTN`.
+ - `H::CouplingModel`, `Ms::Vector{TTN}`.
+ - `params::OptimizeParamsTTN`.
  - `sweeppath::Vector{Int2}`: The path to be followed during optimization sweep. A vector
    that must contain all the nodes atleast once.
 
@@ -254,6 +263,9 @@ Performs optimization of the TTN.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
    every fullsweep, if `2` prints at every update step.
 
+`maxdim`, `cutoff` and `noise` are set by `params`; giving them as named arguments is an
+error.
+
 #### Convergence criteria:
  - `energyErrGoal`: Optimization (at a particluar stage) stops when energy difference between
    two consecutive sweeps falls below this threshold and the optimzation moves to the next stage.
@@ -263,8 +275,8 @@ Performs optimization of the TTN.
 See documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`
  - `solver_tol::Float64 = 1E-14`.
- - `solver_krylovdim::Int = 3`.
- - `solver_maxiter::Int = 1`.
+ - `solver_krylovdim::Int = 5`.
+ - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false`.
  - `solver_check_convergence::Bool = false`.

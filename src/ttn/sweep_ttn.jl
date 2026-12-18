@@ -86,7 +86,8 @@ Perform a fullsweep of the TTN by `solver`.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation. Used only when
+   `noise > 0`; without noise, only `maxdim` truncates the bonds.
  - `svd_alg::String = "divide_and_conquer"`.
  - `noise::Float64 = 0.0`.
  - `expand_dim::Int = 0` if `noise == 0` else `20`. Dimension to be expanded (on top of `maxdim`)
@@ -96,7 +97,7 @@ Perform a fullsweep of the TTN by `solver`.
  - `expand_numiter::Int = 4`. Number of iteration for subspace expansion. Should be greater
    than 1.
  - `linkwise_maxdim::Union{Nothing, Dict{LinkTypeTTN, Int}} = nothing`. Specifies maximum bond
-   dimension of a particular link.  
+   dimension of a particular link. Used only when `noise > 0`.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
    every fullsweep, if `2` prints at every update step.
 
@@ -147,6 +148,10 @@ function fullsweep!(sysenv::StateEnvsTTN, sweeppath::Vector{Int2}, solver,
     if expand_dim != 0 && expand_numiter < 2
         error(string("`fullsweep!()`: `expand_numiter=$expand_numiter` cannot be less than 2",
                      " for `expand_dim=$expand_dim` !!"))
+    end
+
+    if abs(noise) >= 100 * Float64_threshold() && expand_dim == 0
+        error("`fullsweep!()`: `noise` needs `expand_dim > 0` !!")
     end
 
     energy = NaN

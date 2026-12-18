@@ -70,9 +70,9 @@ end
     function subspace_expand!(psi::TTN, node::Int2, nextnode::Int2,
                               max_expand_dim::Int, noise::Float64)
 
-Enlarges the bond domension between `node` and `nextnode` by `max_expand_dim` using the
+Enlarges the bond dimension between `node` and `nextnode` by `max_expand_dim` using the
 subspace expansion.
-The parameter `noise` controls stength of the perturbation.
+The parameter `noise` controls strength of the perturbation.
 """
 function subspace_expand!(psi::TTN, node::Int2, nextnode::Int2,
                           max_expand_dim::Int, noise::Float64)::Nothing
@@ -84,9 +84,11 @@ function subspace_expand!(psi::TTN, node::Int2, nextnode::Int2,
     indsA = uniqueinds(A, B)
     indsB = uniqueinds(B, A)
     
-    ind_padB = indexintersection(indsB, dag.(indsA);
-                                 maxdim = max_expand_dim,
-                                 dir = dir(ind_to_update))    
+    # `cind` has the sectors of `indsB` (fused) that `indsA` can also reach. The padding
+    # index on B must carry the opposite flux, with the arrow of the bond.
+    cind = indexintersection(indsB, dag.(indsA);
+                             maxdim = max_expand_dim)
+    ind_padB = _setdir_keep_flux(dag(cind), dir(ind_to_update))
     ind_padA = dag(ind_padB)
 
     ## padding B

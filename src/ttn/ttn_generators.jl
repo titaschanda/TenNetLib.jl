@@ -248,7 +248,7 @@ function randomTTN(sites::Vector{Index{T}}, graph::Graph{Int2},
         # for QN give initial chi 2^30
         nextind = combineinds(inds[node];
                               maxdim = hasqns(sites) ? (1 << 30) : chi,
-                              tags = "Link,$(node)")
+                              tags = "Link,n=$(node[1])_$(node[2])")
         push!(inds[node], dag(nextind))
         push!(inds[nextnode], nextind)
     end

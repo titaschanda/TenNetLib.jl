@@ -211,10 +211,12 @@ function LinkProjTTN(psi::TTN{T}, M::TTN{T})::LinkProjTTN where T
         qnind_M = only(filter(hastags("QN"), inds(M[qnnode_M])))
 
         if (space(qnind_psi) != space(qnind_M))
-            error("`LinkProjTTN()`: TTNs do have same global QN !!")
+            error("`LinkProjTTN()`: TTNs do not have the same global QN !!")
         end
-        
-        replaceind!(psi[qnnode_M], qnind_psi, qnind_M)
+
+        # Give M the dummy QN index of psi, without changing psi or the input M
+        M = copy(M)
+        M.tensors[qnnode_M] = replaceind(M[qnnode_M], qnind_M, qnind_psi)
     end
         
     env = LinkProjTTN(Dict{LinkTypeTTN, ITensor}(), M)

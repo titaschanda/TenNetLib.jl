@@ -21,6 +21,21 @@ end
 
 #################################################################################
 
+"""
+    _setdir_keep_flux(ind::Index, d::ITensors.Arrow)
+
+Internal function that returns an `Index` with the arrow `d` and the same flux as `ind`
+(the QNs are negated when the arrow is flipped). Dense indices are returned unchanged.
+"""
+function _setdir_keep_flux(ind::Index{QNBlocks}, d::ITensors.Arrow)::Index{QNBlocks}
+    dir(ind) == d && return ind
+    return Index([(-x.first) => x.second for x in space(ind)]; dir = d, tags = tags(ind))
+end
+
+_setdir_keep_flux(ind::Index{Int}, d::ITensors.Arrow)::Index{Int} = ind
+
+#################################################################################
+
 function _get_links(psi::TTN, node::Int2,
                     nextnode::Int2)::Tuple{LinkTypeTTN,
                                            Vector{LinkTypeTTN}}
