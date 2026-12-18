@@ -202,12 +202,23 @@ end
                                 kwargs...)
 
 Perform a dynamic fullsweep (left-to-right and right-to-left) by `solver`.
-The very first sweep, as dictated by `swdata.sweepcount=0`, Global Subspace Expansion
-(see below) is performed followed by a pure one-site sweep if
-`typeof(sysenv) == StateEnvs{ProjMPO}`, else performs a full two-site sweep. At each bond,
-if the lowest eigenvalue is below `eigthreshold` or the bond dimension at that bond
-has reached `maxdim` at a particular halfsweep, performs single-site update across
-that bond in the subsequent halfsweep, otherwise performs two-site update.
+
+At the very first sweep (`swdata.sweepcount = 0`) and at every `extendat`th sweep, Global
+Subspace Expansion (see below) is performed, followed by a one-site sweep with `cutoff = 0`
+(`maxdim` is kept), so that the added basis is not truncated before it is used. The
+truncation happens in the next sweep. If the environment does not define `applyH`, a
+two-site sweep is performed instead.
+
+In the other sweeps, the update at each bond is chosen as follows. If the bond dimension
+has reached `maxdim`, a one-site update is performed. Otherwise, with a `time_step`, a
+two-site update is performed if
+`abs2(time_step) * ϵ > dynamic_threshold`, where `ϵ` is the squared norm of the part of
+`H|ψ⟩` that a two-site update captures but a one-site update does not, i.e., the weight
+that a two-site update would add to new directions. In the right-to-left halfsweep, a bond
+that had a two-site update in the left-to-right halfsweep keeps it only if that update
+grew the bond by a weight larger than `dynamic_threshold`. Without a `time_step`
+(e.g., `eig_solver`), a one-site update is performed if the lowest eigenvalue at that bond
+in the previous halfsweep is below `eigthreshold`.
 
 #### Arguments:
  - `sysenv::StateEnvs`.
@@ -225,10 +236,14 @@ that bond in the subsequent halfsweep, otherwise performs two-site update.
  - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
    every fullsweep, if `2` prints at every update step.
- - `eigthreshold::Float64 = 1E-12`.
+ - `dynamic_threshold::Float64 = cutoff`: Threshold for the choice between one-site and
+   two-site updates when `time_step` is given.
+ - `eigthreshold::Float64 = 1E-12`: Threshold for the choice between one-site and
+   two-site updates when `time_step = nothing`.
  - `extendat::Union{Nothing, Int} = nothing`: If specified, at every `extendat`th sweep,
-   Global Subspace Expansion is performed followed by a pure one-site sweep if
-   `typeof(sysenv) == StateEnvs{ProjMPO}`, else performs a full two-site sweep.
+   Global Subspace Expansion is performed, followed by a one-site sweep with `cutoff = 0`.
+   The maximum truncation error of that sweep is zero, and its bond dimensions can be
+   larger than with the given `cutoff`.
 
 #### Named arguments for `solver` and their default values:
 See the documentation of KrylovKit.jl.
@@ -265,23 +280,23 @@ function dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData;
 
     _check_options("dynamic_fullsweep!", solver, kwargs)
 
-    maxdim::Int = get(kwargs, :maxdim, typemax(Int))    
+    time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)
+    cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
+    dynamic_threshold::Float64 = get(kwargs, :dynamic_threshold, cutoff)
     outputlevel::Int = get(kwargs, :outputlevel, 1)
-    noise = get(kwargs, :noise, 0.0)
-        
-    if (swdata.sweepcount == 0)
-        if typeof(sysenv) == StateEnvs{ProjMPO}
-            krylov_extend!(sysenv; kwargs...)
-            return fullsweep!(sysenv, solver, 1, swdata; kwargs...)
-        else
-            return fullsweep!(sysenv, solver, 2, swdata; kwargs...)
-        end
+    noise::Float64 = get(kwargs, :noise, 0.0)
+    reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
+
+    if noise > 0 && reverse_step
+        error("`dynamic_fullsweep!()`: `noise` cannot be greater than zero for `reverse_step = true` !!")
     end
     
-    if (!isnothing(extendat) && (swdata.sweepcount+1) % extendat == 0)
-        if typeof(sysenv) == StateEnvs{ProjMPO}
+    # Global Subspace Expansion followed by a one-site sweep without cutoff
+    if (swdata.sweepcount == 0 ||
+        (!isnothing(extendat) && (swdata.sweepcount+1) % extendat == 0))
+        if _has_applyH(sysenv.PH)
             krylov_extend!(sysenv; kwargs...)
-            return fullsweep!(sysenv, solver, 1, swdata; kwargs...)
+            return fullsweep!(sysenv, solver, 1, swdata; kwargs..., cutoff = 0.0, noise = 0.0)
         else
             return fullsweep!(sysenv, solver, 2, swdata; kwargs...)
         end
@@ -295,8 +310,10 @@ function dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData;
     maxtruncerr = 0.0
     swdata.sweepcount += 1   
     N = length(sysenv)
-    
-    lasteigs = Vector{Vector{Float64}}(undef, N-1)
+
+    # `grown[bond]` is `1` (`-1`) if the two-site update at `bond` in the left-to-right
+    # halfsweep has (has not) grown the bond, `0` otherwise
+    grown = zeros(Int, N-1)
     
     if (outputlevel > 1)
         @printf("###################################################################################\n")
@@ -304,52 +321,20 @@ function dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData;
     end
     
     sw_time = @elapsed begin
-        for bond = 1 : N-1
-            nsite = (swdata.lasteigs[bond][end] < eigthreshold
-                     ||  dim(linkind(sysenv.psi, bond)) >= maxdim) ? 1 : 2
-            energy, err, eigs = update_position!(sysenv, solver, bond, nsite, "left"; kwargs...)
-            # add left eigs
-            lasteigs[bond] = eigs
-            #
-            maxtruncerr = max(err, maxtruncerr)    
-            if (outputlevel > 1)
-                println("At left sweep $(swdata.sweepcount) bond $bond => Energy $energy, ",
-                        "Err $(round(err, sigdigits=2))")
-                flush(stdout)
-            end
-            if nsite == 1 && bond == N-1
-                energy, _, _ = update_position!(sysenv, solver, bond+1, nsite, "left"; kwargs...)
-            end            
-        end
-        swdata.lasteigs = lasteigs
-        
-        for bond = (N-1) : -1 : 1
-            nsite = (swdata.lasteigs[bond][end] < eigthreshold
-                     ||  dim(linkind(sysenv.psi, bond)) >= maxdim) ? 1 : 2
-            site = nsite == 1 ? bond+1 : bond            
-            energy, err, eigs = update_position!(sysenv, solver, site, nsite, "right"; kwargs...)
-            # add right eigs
-            lasteigs[bond] = eigs
-            #
+        for ortho in ("left", "right")
+            energy, err = _dynamic_halfsweep!(sysenv, solver, swdata, ortho, grown,
+                                              eigthreshold, dynamic_threshold;
+                                              kwargs...)
             maxtruncerr = max(err, maxtruncerr)
-            if (outputlevel > 1)
-                println("At right sweep $(swdata.sweepcount) bond $bond => Energy $energy, ",
-                        "Err $(round(err, sigdigits=2))")
-                flush(stdout)
-            end
-            if nsite == 1 && bond == 1
-                energy, _, _ = update_position!(sysenv, solver, bond, nsite, "right"; kwargs...)
-            end
         end
-        swdata.lasteigs = lasteigs
     end
     
+    lasteigs = swdata.lasteigs
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
     mideigs = lasteigs[N ÷ 2]
     push!(swdata.entropy, _entropy(mideigs / sum(mideigs)))
     push!(swdata.maxtruncerr, maxtruncerr)
-    swdata.lasteigs = lasteigs
     
     if (swdata.sweepcount > 1)
         enerr = swdata.energy[end] - swdata.energy[end-1]
@@ -383,6 +368,116 @@ function dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData;
     end
 
     return enerr, enterr
+end
+
+#################################################################################
+
+# One halfsweep of `dynamic_fullsweep!`, left-to-right for `ortho = "left"`. Sets
+# `swdata.lasteigs` and returns the last energy and the largest truncation error.
+function _dynamic_halfsweep!(sysenv::StateEnvs, solver, swdata::SweepData, ortho::String,
+                             grown::Vector{Int},
+                             eigthreshold::Float64,
+                             dynamic_threshold::Float64;
+                             kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
+
+    time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)
+    normalize::Bool = get(kwargs, :normalize, true)
+    outputlevel::Int = get(kwargs, :outputlevel, 1)
+    reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
+
+    N = length(sysenv)
+    energy = NaN
+    maxtruncerr = 0.0
+    lasteigs = Vector{Vector{Float64}}(undef, N-1)
+    bonds = ortho == "left" ? (1 : N-1) : ((N-1) : -1 : 1)
+    
+    # `true` if the reverse step of the previous two-site update has not been done yet
+    pending = false
+    
+    for bond in bonds
+        nsite = _dynamic_nsite(sysenv, swdata, bond, ortho, grown,
+                               eigthreshold, dynamic_threshold; kwargs...)
+        
+        # The reverse step at the site shared with the previous two-site update, followed
+        # by a one-site update at that site, gives back the same tensor: skip both
+        evolve = true
+        if pending
+            shared = ortho == "left" ? bond : bond + 1
+            if nsite == 2
+                _backward_site!(sysenv, solver, shared, time_step, normalize; kwargs...)
+            else
+                evolve = false
+            end
+            pending = false
+        end
+        
+        if nsite == 2
+            olddim = dim(commonind(sysenv.psi[bond], sysenv.psi[bond+1]))
+            if reverse_step && bond != bonds[end]
+                energy, err, eigs = update_position!(sysenv, solver, bond, nsite, ortho;
+                                                     kwargs..., reverse_step = false)
+                pending = true
+            else
+                energy, err, eigs = update_position!(sysenv, solver, bond, nsite, ortho;
+                                                     kwargs...)
+            end
+            ortho == "left" && (grown[bond] = _has_grown(eigs, olddim, dynamic_threshold) ? 1 : -1)
+        else
+            site = ortho == "left" ? bond : bond + 1
+            energy, err, eigs = _update_position!(sysenv, solver, site, nsite, ortho, evolve;
+                                                  kwargs...)
+        end
+        
+        lasteigs[bond] = eigs
+        maxtruncerr = max(err, maxtruncerr)
+        if (outputlevel > 1)
+            println("At $ortho sweep $(swdata.sweepcount) bond $bond => Energy $energy, ",
+                    "Err $(round(err, sigdigits=2)), nsite $nsite")
+            flush(stdout)
+        end
+        
+        if nsite == 1 && bond == bonds[end]
+            site = ortho == "left" ? N : 1
+            energy, _, _ = update_position!(sysenv, solver, site, nsite, ortho; kwargs...)
+        end
+    end
+    swdata.lasteigs = lasteigs
+    
+    return energy, maxtruncerr
+end
+
+#################################################################################
+
+# Chooses between one-site (`1`) and two-site (`2`) update at `bond` in
+# `dynamic_fullsweep!`.
+function _dynamic_nsite(sysenv::StateEnvs, swdata::SweepData, bond::Int, ortho::String,
+                        grown::Vector{Int},
+                        eigthreshold::Float64,
+                        dynamic_threshold::Float64;
+                        kwargs...)::Int
+
+    time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)
+    maxdim::Int = get(kwargs, :maxdim, typemax(Int))
+
+    dim(commonind(sysenv.psi[bond], sysenv.psi[bond+1])) >= maxdim && return 1
+
+    # Without a time step (e.g., `eig_solver`)
+    isnothing(time_step) && return swdata.lasteigs[bond][end] < eigthreshold ? 1 : 2
+
+    # The two-site update at this bond in the left-to-right halfsweep tells whether
+    # the bond still grows
+    ortho == "right" && grown[bond] != 0 && return grown[bond] > 0 ? 2 : 1
+
+    err = _projection_error(sysenv, bond, ortho)
+    return abs2(time_step) * err > dynamic_threshold ? 2 : 1
+end
+
+#################################################################################
+
+# Whether the weight of the Schmidt values beyond `olddim` is larger than `threshold`.
+function _has_grown(eigs::Vector{Float64}, olddim::Int, threshold::Float64)::Bool
+    length(eigs) <= olddim && return false
+    return sum(sort(eigs)[1 : length(eigs) - olddim]) > threshold
 end
 
 #################################################################################

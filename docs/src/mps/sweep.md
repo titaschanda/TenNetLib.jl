@@ -23,7 +23,12 @@ fullsweep!(sysenv::StateEnvs, solver, nsite::Int, swdata::SweepData; kwargs...)
 ## Perform a dynamical fullsweep
 
 TenNetLib.jl defines the following function to dynamically decide whether to perform single- or
-two-site update at each bond, depending on the entropy growth at the previous halfsweep.
+two-site update at each bond. In time evolution, a two-site update is used at a bond only if
+it would add a weight larger than `dynamic_threshold` (by default, `cutoff`) to new directions,
+i.e., if $|\delta t|^2\,\epsilon_b > \texttt{dynamic\_threshold}$, where $\epsilon_b$ is the
+squared norm of the part of $H|\psi\rangle$ at bond $b$ that a one-site update cannot capture.
+Global Subspace Expansion is performed at the first sweep and at every `extendat`th sweep,
+followed by a one-site sweep without cutoff.
 
 ```@docs
 dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData; kwargs...)

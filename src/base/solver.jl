@@ -90,7 +90,7 @@ end
 const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
                           :noise, :reverse_step, :outputlevel, :weight,
                           :energyErrGoal, :entropyErrGoal,
-                          :eigthreshold, :extendat,
+                          :eigthreshold, :extendat, :dynamic_threshold,
                           :extension_krylovdim, :extension_applyH_cutoff,
                           :extension_applyH_maxdim, :extension_applyH_oversample,
                           :extension_cutoff,

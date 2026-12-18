@@ -77,16 +77,57 @@ function _update_two_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
     
     if reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
         pos1 = ortho == "left" ? pos+1 : pos
-        phi0 = sysenv.psi[pos1]       
-        set_nsite!(sysenv, nsite - 1)
-        position!(sysenv, pos1)
-        energy, phi0 = solver(sysenv, phi0, -time_step; kwargs...)
-        normalize && normalize!(phi0)
-        isnan(energy) && (energy = real(scalar(dag(phi0) * sysenv.PH(phi0))))
-        sysenv.psi[pos1] = phi0
+        energy = _backward_site!(sysenv, solver, pos1, time_step, normalize; kwargs...)
     end
-    
+
     return energy, spec.truncerr, spec.eigs
+end
+
+#################################################################################
+
+# Backward evolution of the orthogonality centre at site `pos1`, done after a two-site
+# update in TDVP. Returns the energy.
+function _backward_site!(sysenv::StateEnvs, solver, pos1::Int,
+                         time_step::Union{Float64, ComplexF64, Nothing},
+                         normalize::Bool;
+                         kwargs...)::Union{Float64, ComplexF64}
+    phi0 = sysenv.psi[pos1]
+    set_nsite!(sysenv, 1)
+    position!(sysenv, pos1)
+    energy, phi0 = solver(sysenv, phi0, -time_step; kwargs...)
+    normalize && normalize!(phi0)
+    isnan(energy) && (energy = real(scalar(dag(phi0) * sysenv.PH(phi0))))
+    sysenv.psi[pos1] = phi0
+    return energy
+end
+
+#################################################################################
+
+# Squared norm of the part of `H|ψ⟩` that a two-site update at bond `pos` captures but a
+# one-site update does not:
+# ϵ = ‖(1 - P_L) H θ (1 - P_R)‖², with θ = ψ[pos] ψ[pos+1], P_L the projector onto the
+# left basis of the bond, and P_R the projector onto its right basis.
+function _projection_error(sysenv::StateEnvs, pos::Int, ortho::String)::Float64
+    center = ortho == "left" ? pos : pos + 1
+    !_has_center(sysenv, center) && move_center!(sysenv, center)
+
+    set_nsite!(sysenv, 2)
+    position!(sysenv, pos)
+
+    A = sysenv.psi[pos]
+    B = sysenv.psi[pos+1]
+    eta = product(sysenv.PH, A * B)
+
+    # The orthogonality centre is turned into an isometry
+    if ortho == "left"
+        A, _ = qr(A, uniqueinds(A, B))
+    else
+        B, _ = qr(B, uniqueinds(B, A))
+    end
+
+    eta -= A * (dag(A) * eta)
+    eta -= (eta * dag(B)) * B
+    return norm(eta)^2
 end
 
 #################################################################################
@@ -100,6 +141,7 @@ function _update_one_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
                            svd_alg::String,
                            noise::Float64,
                            reverse_step::Bool;
+                           evolve::Bool = true,
                            kwargs...)::Tuple{Union{Float64, ComplexF64},
                                              Float64, Vector{Float64}}
 
@@ -111,8 +153,11 @@ function _update_one_site!(sysenv::StateEnvs, solver, pos::Int, ortho::String,
     nsite = 1
     set_nsite!(sysenv, nsite)
     phi = sysenv.psi[pos]
-    position!(sysenv, pos)        
-    energy, phi = solver(sysenv, phi, time_step; kwargs...)
+    position!(sysenv, pos)
+    # `evolve = false` skips the update of the site tensor; the SVD and the reverse step
+    # are still done
+    energy = NaN
+    evolve && ((energy, phi) = solver(sysenv, phi, time_step; kwargs...))
     normalize && normalize!(phi)
 
     if isnan(energy)
@@ -228,9 +273,19 @@ See the documentation of KrylovKit.jl.
  - `::Float64`: Truncation Error.
  - `::Vector{Float64}`: SVD spectrum.
 """
-function update_position!(sysenv::StateEnvs, solver,
-                          pos::Int, nsite::Int, ortho::String; 
-                          kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64, Vector{Float64}}
+update_position!(sysenv::StateEnvs, solver,
+                 pos::Int, nsite::Int, ortho::String; 
+                 kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64, Vector{Float64}} =
+                     _update_position!(sysenv, solver, pos, nsite, ortho, true; kwargs...)
+
+#################################################################################
+
+# `evolve = false` skips the update of the site tensor in a one-site update (used by
+# `dynamic_fullsweep!` when the update would undo the reverse step just before it).
+function _update_position!(sysenv::StateEnvs, solver,
+                           pos::Int, nsite::Int, ortho::String, evolve::Bool; 
+                           kwargs...)::Tuple{Union{Float64, ComplexF64},
+                                             Float64, Vector{Float64}}
 
     _check_options("update_position!", solver, kwargs)
     
@@ -278,6 +333,7 @@ function update_position!(sysenv::StateEnvs, solver,
                                  svd_alg,
                                  noise,
                                  reverse_step;
+                                 evolve,
                                  kwargs...)
     else
         error("`update_position()` with `nsite=$nsite` not implemented !!")

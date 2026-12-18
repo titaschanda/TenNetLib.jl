@@ -219,11 +219,14 @@ Therefore, for real-time dynamics with step `dt`, `time_step` should be `-im * d
  - `svd_alg::String = "divide_and_conquer"`.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after every
    fullsweep, if `2` prints at every update step.
- - `eigthreshold::Float64 = 1E-12`. Only applicable for `nsite = "dynamic"`
+ - `dynamic_threshold::Float64 = cutoff`: Threshold for the choice between one-site and
+   two-site updates. Only applicable for `nsite = "dynamic"`
+   (see [`dynamic_fullsweep!`](@ref)).
+ - `eigthreshold::Float64 = 1E-12`: Has no effect here, since `time_step` is always given
    (see [`dynamic_fullsweep!`](@ref)).
  - `extendat::Union{Nothing, Int} = nothing`: If specified, at every `extendat`th sweep,
-   Global Subspace Expansion is performed followed by a pure one-site sweep if
-   `typeof(sysenv) == StateEnvs{ProjMPO}`, else performs a full two-site sweep.
+   Global Subspace Expansion is performed, followed by a one-site sweep with `cutoff = 0`.
+   Without `applyH` for the environment, a two-site sweep is performed instead.
    Only applicable for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
 
 #### Named arguments for `solver` and their default values:

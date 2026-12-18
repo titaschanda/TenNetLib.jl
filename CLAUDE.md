@@ -77,7 +77,9 @@ symmetry sector is fixed by a dummy index tagged `"QN"` on one node.
   needs `-im * dt`. Each half sweep uses half the step.
 - Noise cannot be combined with `reverse_step` (TDVP).
 - GSE (`krylov_extend!`) works for every environment that defines `applyH` (all the inbuilt
-  ones do). The dynamic TDVP schedule (`nsite = "dynamic"`) still uses GSE only for a single `MPO`.
+  ones do). The dynamic TDVP schedule (`nsite = "dynamic"`) runs GSE plus a one-site sweep with
+  `cutoff = 0` at the first and every `extendat`th sweep, then chooses one-site or two-site per bond
+  from the two-site projection error (`dynamic_threshold`).
 - `measure`, `entropy` and `bond_spectrum` move the orthogonality centre of the state
   they are given. Use `getpsi(sysenv)`, not `sysenv.psi`, if sweeps will continue.
 - To move the orthogonality centre inside a `StateEnvs`, use `move_center!(sysenv, pos)`,
