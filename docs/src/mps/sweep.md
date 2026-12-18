@@ -33,6 +33,12 @@ dynamic_fullsweep!(sysenv::StateEnvs, solver, swdata::SweepData; kwargs...)
 
 Following [Phys. Rev. B **102**, 094315 (2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315), a Global Subspace Expansion can be performed using Krylov subspace. The environments can be created by an `MPO`, a `Vector{MPO}` or a `CouplingModel`, with or without penalty states. The Krylov vectors are found by `applyH`; for a `CouplingModel` it works directly with the terms, without making an MPO. A user-defined environment can use GSE if it defines `applyH`.
 
+For `CouplingModel` and `Vector{MPO}`, `applyH` uses a random MPS to find the basis of
+$H|\psi\rangle$. The option `extension_applyH_oversample` (default `10`) sets how many extra
+random states are used in each symmetry sector (it is not used for a single `MPO` or a
+user-defined environment). Increase it, up to about
+`extension_applyH_maxdim`, if the accuracy of the Krylov vectors matters more than the cost.
+
 
 ```@docs
 krylov_extend!(psi::MPS, H; kwargs...)

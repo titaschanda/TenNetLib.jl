@@ -92,7 +92,8 @@ const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :sv
                           :energyErrGoal, :entropyErrGoal,
                           :eigthreshold, :extendat,
                           :extension_krylovdim, :extension_applyH_cutoff,
-                          :extension_applyH_maxdim, :extension_cutoff,
+                          :extension_applyH_maxdim, :extension_applyH_oversample,
+                          :extension_cutoff,
                           :ishermitian, :solver_tol, :solver_krylovdim, :solver_maxiter,
                           :solver_outputlevel, :solver_eager, :solver_check_convergence,
                           :solver_which_eigenvalue])

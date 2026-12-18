@@ -247,6 +247,9 @@ See the documentation of KrylovKit.jl.
    the MPO to the MPS.
  - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link dimension
    for the application of the MPO to the MPS.
+ - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
+   and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
+   Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 
 #### Return values:
@@ -396,6 +399,9 @@ any environment that defines `applyH`.
    the MPO to the MPS.
  - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
    dimension of the resulting MPS after the application of the MPO to the MPS.
+ - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
+   and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
+   Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
 function krylov_extend!(psi::MPS, H; kwargs...)
@@ -407,6 +413,7 @@ function krylov_extend!(psi::MPS, H; kwargs...)
                                            Float64_threshold())
     extension_applyH_maxdim::Int = get(kwargs, :extension_applyH_maxdim,
                                        maxlinkdim(psi) + 2)
+    extension_applyH_oversample::Int = get(kwargs, :extension_applyH_oversample, 10)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
                                     1E-7)
     
@@ -415,9 +422,10 @@ function krylov_extend!(psi::MPS, H; kwargs...)
         
     for k in 1 : extension_krylovdim
         prev = k == 1 ? psi : phis[k - 1]
-        phi = applyH(P, prev;
-                     maxdim = extension_applyH_maxdim,
-                     cutoff = extension_applyH_cutoff)
+        phi = _applyH(P, prev;
+                      maxdim = extension_applyH_maxdim,
+                      cutoff = extension_applyH_cutoff,
+                      oversample = extension_applyH_oversample)
         norm(phi) == 0.0 && break
         push!(phis, normalize!(phi))
     end
@@ -439,6 +447,9 @@ Performs Global Subspace Expansion. The environment must define `applyH`.
    the MPO to the MPS.
  - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
    dimension of the resulting MPS after the application of the MPO to the MPS.
+ - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
+   and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
+   Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
 function krylov_extend!(sysenv::StateEnvs; kwargs...)::Nothing

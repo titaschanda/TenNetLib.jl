@@ -140,6 +140,9 @@ Performs Global Subspace Expansion. The environment must define `applyH`.
    the MPO to the MPS.
  - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
    dimension of the resulting MPS after the application of the MPO to the MPS.
+ - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
+   and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
+   Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
 krylov_extend!(engine::TDVPEngine; kwargs...) =
@@ -240,6 +243,9 @@ Only applicable for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
    the MPO to the MPS.
  - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
    dimension of the resulting MPS after the application of the MPO to the MPS.
+ - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
+   and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
+   Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
 """
 function tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64}; 
