@@ -84,6 +84,12 @@ end
         psi.orthocenter = LFTNNode()
         @test relerr(network_tensor(apply(gates[1], psi; cutoff = 0.0)),
                      noprime(removeqns(gates[1]) * network_tensor(psi))) < 1e-12
+
+        # A QN gate on a dense network
+        dense = random_bttn(removeqns.(s); linkdims = 4)
+        o = op("Sz", s, 1) * op("Sz", s, 6) + 0.5 * op("S+", s, 1) * op("S-", s, 6)
+        @test relerr(network_tensor(apply(o, dense; cutoff = 0.0)),
+                     noprime(removeqns(o) * network_tensor(dense))) < 1e-12
     end
 
     @testset "Operators: same as on the whole state" begin

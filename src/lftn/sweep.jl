@@ -91,15 +91,15 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
     end
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
-    
+
     # time_step for future
-    time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)    
-    
-    # SVD/Decomp Algs    
+    time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)
+
+    # SVD/Decomp Algs
     maxdim::Int = get(kwargs, :maxdim, typemax(Int))
     mindim::Int = get(kwargs, :mindim, 1)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
-    svd_alg::String = get(kwargs, :svd_alg, "divide_and_conquer")    
+    svd_alg::String = get(kwargs, :svd_alg, "divide_and_conquer")
 
     normalize::Bool = get(kwargs, :normalize, true)
     noise::Float64 = get(kwargs, :noise, 0.0)
@@ -131,14 +131,13 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
         flush(stdout)
     end
 
-    
+
     if abs(noise) < 100 * Float64_threshold()
         sw_time = @elapsed begin
             for node in [sweeppath; reverse(sweeppath)]
-                #for node in sweeppath
                 energy =  update_position!(sysenv, solver, node;
                                            kwargs...,
-                                           time_step = time_step, 
+                                           time_step = time_step,
                                            normalize = normalize,
                                            maxdim = maxdim,
                                            mindim = mindim,
@@ -149,20 +148,20 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                     println("At sweep $(swdata.sweepcount) updated node ($(node[1]),$(node[2])) => ",
                             "Energy $(energy), MaxLinkDim $(ITensors.maxdim(sysenv.psi[node]))")
                     flush(stdout)
-                end            
+                end
             end
         end
     else
         sw_time = @elapsed begin
             central_node = find_eccentric_central_node(sysenv.psi.graph)
             for ii in [1 : length(sweeppath); length(sweeppath):-1:1]
-                
+
                 node = sweeppath[ii]
 
                 if node == central_node
                     energy =  update_position!(sysenv, solver, node;
                                                kwargs...,
-                                               time_step = time_step, 
+                                               time_step = time_step,
                                                normalize = normalize,
                                                maxdim = maxdim,
                                                mindim = mindim,
@@ -172,11 +171,11 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                         println("At sweep $(swdata.sweepcount) updated node ($(node[1]),$(node[2])) => ",
                                 "Energy $(string(energy)), MaxLinkDim $(ITensors.maxdim(sysenv.psi[node]))")
                         flush(stdout)
-                    end                           
+                    end
                 else
                     nextnode = nextnode_in_path(sysenv.psi.graph,
                                                 node, central_node)
-                    
+
                     position!(sysenv, node;
                               normalize = normalize,
                               maxdim = maxdim,
@@ -192,8 +191,8 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                     invalidate_env!(sysenv.PH, link)
                     linkmaxdim = !isnothing(linkwise_maxdim) &&
                         haskey(linkwise_maxdim, link) ? linkwise_maxdim[link] : maxdim
-                    
-                    
+
+
                     for dummy = 1 : expand_numiter
                         newmaxdim = dummy == expand_numiter ?
                             linkmaxdim : (dummy == 1 ?
@@ -202,13 +201,13 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
                         energy =  update_position!(sysenv, solver, newnode;
                                                    kwargs...,
-                                                   time_step = time_step, 
+                                                   time_step = time_step,
                                                    normalize = normalize,
                                                    maxdim = newmaxdim,
                                                    mindim = mindim,
                                                    cutoff = cutoff,
                                                    svd_alg = svd_alg)
-                        
+
                         if (outputlevel > 1)
                             println("At sweep $(swdata.sweepcount) updated node ($(newnode[1]), $(newnode[2])) => ",
                                     "Energy $(string(energy)), MaxLinkDim $(ITensors.maxdim(sysenv.psi[newnode]))")
@@ -219,7 +218,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
             end
         end
     end
-    
+
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
     if (swdata.sweepcount > 1)
@@ -227,7 +226,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
     else
         enerr = NaN
     end
-    
+
     if (outputlevel > 0)
         println("-----------------------------------------------------------------------------------")
         println("At sweep $(swdata.sweepcount) => ",
@@ -240,12 +239,12 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
         println("-----------------------------------------------------------------------------------")
         flush(stdout)
     end
-    
+
     if (outputlevel > 1)
         println("###################################################################################")
         flush(stdout)
     end
-    
+
     return enerr
 end
 

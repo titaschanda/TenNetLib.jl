@@ -3,12 +3,13 @@
 """
     function eig_solver(env, phi0::ITensor, time_step::Nothing; kwargs...)
 
-Solver to find smallest eigenvalue corresponding to "matrix" `env` and
-input vector `phi0`.
+Solver to find the eigenvalue of "matrix" `env` chosen by `solver_which_eigenvalue` (by
+default the smallest real part), starting from the vector `phi0`.
 
 #### Named arguments for `solver` and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`
+ - `solver_which_eigenvalue::Symbol = :SR`: See `which` in `eigsolve` of KrylovKit.jl.
  - `solver_tol::Float64 = 1E-14`.
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
@@ -37,7 +38,7 @@ function eig_solver(env, phi0::ITensor,
 
     check_conv = get(kwargs, :solver_check_convergence, false)
     if check_conv && info.converged < 1
-        error("`eig_solver()` not converged !!")
+        error("`eig_solver()`: Not converged !!")
     end
     return vals[1], vecs[1]
 end
@@ -78,7 +79,7 @@ function exp_solver(env, phi0::ITensor,
 
     check_conv = get(kwargs, :solver_check_convergence, true)
     if check_conv && info.converged < 1
-        error("`exp_solver()` not converged !!")
+        error("`exp_solver()`: Not converged !!")
     end
 
     return NaN, psi

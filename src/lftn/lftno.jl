@@ -200,6 +200,20 @@ end
 
 #################################################################################
 
+# The operator `H` with the QNs of the network `psi`: a QN operator on a dense network is
+# made dense, as `measure` does with the operators
+function _operator_for(fname::String, psi::AbstractLFTN, H::AbstractLFTNO)::AbstractLFTNO
+    hasqns(psi) == hasqns(H) && return H
+    if hasqns(psi)
+        error("`$fname()`: The network has QNs but the operator does not !!")
+    end
+    return LFTNO(removeqns.(H.sites), Base.copy(H.graph),
+                 Dict{LFTNNode, ITensor}(x.first => removeqns(x.second) for x in H.tensors),
+                 Base.copy(H.nodesites), H.root)
+end
+
+#################################################################################
+
 """
     function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)
 
@@ -207,6 +221,10 @@ Returns `<y|H|x>`. The networks and `H` must have the same structure and site in
 """
 function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)::Number
 
+    if hasqns(x) != hasqns(y)
+        error("`inner()`: Only one of the networks has QNs !!")
+    end
+    H = _operator_for("inner", x, H)
     for psi in (x, y)
         if siteinds(psi) != siteinds(H) || psi.graph != H.graph || psi.nodesites != H.nodesites
             error("`inner()`: The networks and the operator must have the same structure and sites !!")

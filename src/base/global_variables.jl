@@ -11,7 +11,7 @@ const _Float64_threshold = Ref{Float64}(1e-15)
 
 """
     function Float64_threshold()
-    function Float64_threshold(threshold::Float)
+    function Float64_threshold(threshold::Float64)
 
 Returns threshold for floating point calculations. In most cases, any number below this will be
 treated zero. E.g., in `cutoff`. Default: `1e-15`.
@@ -38,7 +38,7 @@ const _using_threaded_loop = Ref{Bool}(false)
     function using_threaded_loop()
     function using_threaded_loop(condition::Bool)
 
-Returns the condition whether to use threaded loop in inbuild TenNetLib.jl functions.
+Returns the condition whether to use threaded loop in inbuilt TenNetLib.jl functions.
 
 Optionally, change the condition as per the input `condition`.
 """

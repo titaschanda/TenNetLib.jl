@@ -2,13 +2,13 @@
 #################################################################################
 
 """
-    struct CouplingModel
-        sites::Vector{Index}
+    struct CouplingModel{T}
+        sites::Vector{Index{T}}
         terms::Vector{IDTensors}
     end
 
-`CouplingModel` for a given `OpStrings` Hamiltonian terms and `sites::Vector{Index}`.
- - `sites::Vector{Index}`: Site `Index`s.
+`CouplingModel` for a given `OpStrings` Hamiltonian terms and `sites::Vector{Index{T}}`.
+ - `sites::Vector{Index{T}}`: Site `Index`s.
  - `terms::Vector{IDTensors}`: Collection of Hamiltonian terms. 
 """
 struct CouplingModel{T}
@@ -70,11 +70,10 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                             cutoff::Float64,
                             svd_alg::String)::Vector{ITensor}
     
-    if length(cmterms) == 1
-        return cmterms[begin]
-        
-    elseif length(cmterms) <= chunksize
-        summed_cmterms = _directsum(cmterms)
+    if length(cmterms) <= chunksize
+        # A single term is compressed too, so that its links have the same arrows as those of
+        # the compressed chunks it is summed with
+        summed_cmterms = length(cmterms) == 1 ? copy(cmterms[begin]) : _directsum(cmterms)
         numsites = length(summed_cmterms)
         
         for dir = ["left", "right"]
@@ -174,6 +173,9 @@ function _initCouplingModel(os::OpStrings{T1},
     os = bosonize(os, sites)
     os = mergeterms(os)
     os = removeIdsZeros(os) # Terms may cancel each other after merging
+    if isempty(os)
+        error("`CouplingModel()`: No non-zero term in OpStrings !!")
+    end
     
     for term in os
         

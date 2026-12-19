@@ -16,8 +16,6 @@ cannot grow; with noise they grow by subspace expansion.
    (half)sweep. Must contain every node of the network.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `svd_alg::String = "divide_and_conquer"`.
- - `weight::Float64 = -1.0`: Weight for the excited state calculation.
-   Must be set to greater than `0` for the excited state optimization.
  - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
    every fullsweep, if `2` prints at every update step.
  - The options of the subspace expansion, see [`fullsweep!`](@ref).
@@ -26,7 +24,7 @@ cannot grow; with noise they grow by subspace expansion.
 error.
 
 #### Convergence criteria:
- - `energyErrGoal`: DMRG (at a particluar stage) stops when energy difference between
+ - `energyErrGoal`: DMRG (at a particular stage) stops when energy difference between
    two consecutive sweeps falls below this threshold and DMRG moves to the next stage.
    `noise` must be below `Float64_threshold()` to trigger this early stopping.
 
@@ -58,7 +56,7 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
 
     swdata = SweepData()
 
-    for ii=1:length(params.nsweeps)
+    for ii = 1 : length(params.nsweeps)
         errGoalMet = false
         maxdim = params.maxdim[ii]
         cutoff = params.cutoff[ii]

@@ -173,7 +173,7 @@ end
 
 Graph of a chain of nodes `(1, 1)`, `(1, 2)`, ..., `(1, numsites - 2)`, each with one site,
 except the two end nodes that have two sites each. An `LFTN` on this graph is the same
-network as an `MPS`.
+network as an `MPS`. For 2 or 3 sites, there is a single node that holds all the sites.
 
 #### Return values:
  - `::Graph{LFTNNode}`: The graph.

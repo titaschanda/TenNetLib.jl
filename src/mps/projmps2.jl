@@ -16,7 +16,7 @@ Holds the following data where `psi`
 is the MPS being optimized and `M` is the 
 MPS held constant by the ProjMPS.
 
-Inherited from `AbstractProjMPO` from `ITesnors.jl`.
+Inherited from `AbstractProjMPO` from `ITensorMPS.jl`.
 ```
      o--o--o--o--o--o--o--o--o--o--o <M|
      |  |  |  |  |  |  |  |  |  |  |

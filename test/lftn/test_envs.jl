@@ -65,6 +65,8 @@ end
             nextnode = first(getgraph(psi)[node])
             position!(sysenv, node)
             subspace_expand!(sysenv.psi, node, nextnode, 4, 1e-2)
+            # The expansion changes two tensors: the network has no orthogonality center
+            @test orthocenter(sysenv.psi) == LFTNNode()
             sysenv.psi.orthocenter = nextnode
             invalidate_env!(sysenv.PH, LFTNLink(node, nextnode))
             move_center!(sysenv, node)

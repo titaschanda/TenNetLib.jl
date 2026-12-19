@@ -105,18 +105,40 @@ end
 
 #################################################################################
 
+# Shrinks the QN blocks so that their total dimension is at most `maxdim`: in proportion to
+# their dimensions, each kept block at least 1. With more blocks than `maxdim`, the largest
+# `maxdim` blocks are kept.
+function _cap_blockdims(blocks::QNBlocks, maxdim::Int)::QNBlocks
+    blockdims = Int[x.second for x in blocks]
+    total = sum(blockdims; init = 0)
+    total <= maxdim && return blocks
+    if length(blocks) > maxdim
+        keep = sort(sortperm(blockdims; rev = true)[1 : maxdim])
+        return QNBlocks([blocks[ii].first => 1 for ii in keep])
+    end
+    blockdims = max.(1, Int.(floor.(maxdim .* blockdims ./ total)))
+    while sum(blockdims) > maxdim
+        kk = argmax(blockdims)
+        blockdims[kk] -= 1
+    end
+    return QNBlocks([blocks[ii].first => blockdims[ii] for ii = 1 : length(blocks)])
+end
+
+#################################################################################
+
 """
     function combineinds(inds::Vector{Index};
                          maxdim::Union{Nothing, Int} = nothing, 
                          maxqnblocks::Union{Nothing, Int} = nothing,
                          kwargs...)
 
-Combine a vector of `Index` into one (like ITensors.jl's `combiner`). `maxdim` is be the maximum
+Combine a vector of `Index` into one (like ITensors.jl's `combiner`). `maxdim` is the maximum
 dimension of the output `Index`, `maxqnblocks` represents maximum number of QN blocks to retain
 in the output `Index`.
 """
 function combineinds(inds::Vector{Index{Int}};
-                     maxdim::Union{Nothing, Int} = nothing, 
+                     maxdim::Union{Nothing, Int} = nothing,
+                     maxqnblocks::Union{Nothing, Int} = nothing,
                      kwargs...)::Index{Int}
     proddim = prod(x -> dim(x), inds)     
     !isnothing(maxdim) && proddim > maxdim && (proddim = maxdim)
@@ -133,34 +155,14 @@ function combineinds(inds::Vector{Index{QNBlocks}};
     if isnothing(maxdim) && isnothing(maxqnblocks)
         return combind
     else
-        combblocks = space(combind)
+        combblocks = copy(space(combind))
 
         if !isnothing(maxqnblocks)
             sort!(combblocks, lt = (x, y) -> x.second > y.second)        
             maxqnblocks < length(combblocks) && (combblocks = combblocks[1:maxqnblocks])
         end
 
-        if !isnothing(maxdim)
-            blockdims::Vector{Int} = Int[x.second for x in combblocks]
-            if sum(blockdims) > maxdim
-                blockdims = Int.(round.(maxdim * (blockdims / sum(blockdims))))
-                blockdims = max.(1, blockdims)
-                diff = sum(blockdims) - maxdim
-                if diff > 0
-                    ord = sortperm(blockdims; rev=true)
-                    for ii in 1:diff
-                        if blockdims[ord[ii]] > 1
-                            blockdims[ord[ii]] -= 1
-                        end
-                    end
-                end
-                
-                for ii = 1 : length(combblocks)           
-                    combblocks[ii] = combblocks[ii].first => blockdims[ii]
-                end
-                combblocks = filter(x -> x.second > 0, combblocks)
-            end
-        end
+        !isnothing(maxdim) && (combblocks = _cap_blockdims(combblocks, maxdim))
         return Index(combblocks; dir=dir(combind), kwargs...)
     end
 end
@@ -173,12 +175,13 @@ end
                                maxqnblocks::Union{Nothing, Int} = nothing,
                                kwargs...)
 
-Performs set intersection of two vectors of `Index`. `maxdim` is be the maximum
+Performs set intersection of two vectors of `Index`. `maxdim` is the maximum
 dimension of the output `Index`, `maxqnblocks` represents maximum number of QN blocks to retain
 in the output `Index`.
 """
 function indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}};
                            maxdim::Union{Nothing, Int} = nothing,
+                           maxqnblocks::Union{Nothing, Int} = nothing,
                            kwargs...)::Index{Int}
     proddim = min(prod(x -> dim(x), inds1), prod(x -> dim(x), inds2))
     !isnothing(maxdim) && proddim > maxdim && (proddim = maxdim)
@@ -220,27 +223,7 @@ function indexintersection(inds1::Vector{Index{QNBlocks}},
         maxqnblocks < length(newblocks) && (newblocks = newblocks[1:maxqnblocks])
     end
 
-    if !isnothing(maxdim)
-        blockdims::Vector{Int} = Int[x.second for x in newblocks]
-        
-        if sum(blockdims) > maxdim
-            blockdims = Int.(round.(maxdim * (blockdims / sum(blockdims))))
-            blockdims = max.(1, blockdims)
-            diff = sum(blockdims) - maxdim
-            if diff > 0
-                ord = sortperm(blockdims; rev=true)
-                for ii in 1:diff
-                    if blockdims[ord[ii]] > 1
-                        blockdims[ord[ii]] -= 1
-                    end
-                end
-            end
-            for ii = 1 : length(newblocks)           
-                newblocks[ii] = newblocks[ii].first => blockdims[ii]
-            end
-            newblocks = filter(x -> x.second > 0, newblocks)
-        end
-    end
+    !isnothing(maxdim) && (newblocks = _cap_blockdims(newblocks, maxdim))
     return Index(newblocks; dir = dir(combind1), kwargs...)
 end
 

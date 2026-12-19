@@ -93,7 +93,7 @@ Base.length(P::ProjCouplingModel) = length(P.M)
 """
     lproj(P::ProjCouplingModel)::IDTensors
 
-Returns the Left Environment `IDTenors`.
+Returns the Left Environment `IDTensors`.
 """
 function lproj(P::ProjCouplingModel)::IDTensors
     (P.lpos <= 0) && return IDTensors()
@@ -105,7 +105,7 @@ end
 """
     rproj(P::ProjCouplingModel)::IDTensors
 
-Returns the Right Environment `IDTenors`.
+Returns the Right Environment `IDTensors`.
 """
 function rproj(P::ProjCouplingModel)::IDTensors
     (P.rpos >= length(P) + 1) && return IDTensors()
@@ -172,7 +172,7 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 phidag *= uncommon_tensor;
                 phidag *= phi;
             else
-                error("SOMETHING IS WRONG")            
+                error("`position!()`: The environment has neither the left nor the right term !!")            
             end
 
             if using_threaded_loop()
@@ -264,7 +264,7 @@ function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 phidag *= phi;
                 
             else
-                error("SOMETHING IS WRONG")            
+                error("`position!()`: The environment has neither the left nor the right term !!")            
             end
 
             if using_threaded_loop()

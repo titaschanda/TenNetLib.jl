@@ -73,7 +73,7 @@ _dense(psi::AbstractLFTN)::LFTN{Int} =
 #################################################################################
 
 """
-    function ITensors.siteinds(psi::AbstractLFTN)
+    function ITensorMPS.siteinds(psi::AbstractLFTN)
 
 Returns the site `Index`s of the network.
 """
@@ -82,7 +82,7 @@ ITensorMPS.siteinds(psi::AbstractLFTN) = psi.sites
 #################################################################################
 
 """
-    function ITensors.siteind(psi::AbstractLFTN, n::Int)
+    function ITensorMPS.siteind(psi::AbstractLFTN, n::Int)
 
 Returns the `n`th site `Index` of the network.
 """
@@ -170,7 +170,7 @@ isneighbor(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)::Bool =
 #################################################################################
 
 """
-    function ITensors.findsite(psi::AbstractLFTN, is)
+    function ITensorMPS.findsite(psi::AbstractLFTN, is)
 
 Returns the first site of the network that has at least one `Index` in
 common with the `Index` or `ITensor` or their collection `is`.
@@ -178,7 +178,7 @@ common with the `Index` or `ITensor` or their collection `is`.
 ITensorMPS.findsite(psi::AbstractLFTN, is) = findfirst(hascommoninds(is), psi.sites)
 
 """
-    function ITensors.findsites(psi::AbstractLFTN, is)
+    function ITensorMPS.findsites(psi::AbstractLFTN, is)
 
 Returns the sites of the network that have `Index`s in
 common with the `Index` or `ITensor` or their collection `is`.
@@ -231,7 +231,7 @@ nodesites(psi::AbstractLFTN, node::LFTNNode)::Vector{Int} = copy(psi.nodesites[n
 #################################################################################
 
 """
-    function ITensors.linkind(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)
+    function ITensorMPS.linkind(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)
 
 Returns the link `Index` between the neighboring nodes `node1` and `node2`.
 """
@@ -245,7 +245,7 @@ end
 #################################################################################
 
 """
-    function ITensors.maxlinkdim(psi::AbstractLFTN)
+    function ITensorMPS.maxlinkdim(psi::AbstractLFTN)
 
 Returns the maximum bond/link dimension of the network.
 """

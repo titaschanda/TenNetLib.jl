@@ -34,7 +34,6 @@ import ITensorMPS:
     setrightlim!,
     nsite,
     site_range,
-    truncate,
     rproj,
     lproj,
     coefficient,
@@ -95,8 +94,6 @@ include("lftn/apply.jl")
 ##**************************************************
 
 include("export.jl")
-
-ITensors.enable_contraction_sequence_optimization()
 
 ##**************************************************
 

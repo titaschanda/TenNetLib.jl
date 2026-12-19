@@ -141,7 +141,7 @@ function _LinkTensors(psi::AbstractLFTN, M::CouplingModel)::_LinkTensors
     end
 
     tensors = Dict{LFTNLink, IDTensors}()
-    for n in 1 : numsites(psi)
+    for n = 1 : numsites(psi)
         length(M[n]) == 0 && continue
         terms = M[n]
         if hasqns(psi) && any(x -> !hasqns(x), values(terms))

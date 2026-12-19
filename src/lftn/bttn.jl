@@ -132,7 +132,7 @@ end
 #################################################################################
 
 function _distribute_site_positions(numsites, loc = Int[])::Vector{Int}
-    
+
     if length(loc) == 0
         rem = numsites % 2
         push!(loc, numsites÷2)
@@ -148,7 +148,7 @@ function _distribute_site_positions(numsites, loc = Int[])::Vector{Int}
         end
         loc = newloc
     end
-    
+
     numsites ÷= 2
     power = trailing_zeros(numsites)
     if power > 1
@@ -163,7 +163,7 @@ function _distribute_site_positions(numsites, loc = Int[])::Vector{Int}
                 push!(pos, 1)
                 push!(pos, 1)
             else
-                error("`_distribute_site_positions()`: SOMETHING IS WRONG !!")
+                error("`_distribute_site_positions()`: A node cannot hold more than two sites !!")
             end
         end
         return pos
@@ -187,7 +187,7 @@ is then no longer that of a `BTTN`: use it with `random_lftn` and `LFTNO`.
  - `topsites::Int = 0`: Number of sites on a new top node.
 
 #### Return values:
- - `::Graph{LFTNNode}`: Layered binary tree graph to accomodate `N` number of sites.
+ - `::Graph{LFTNNode}`: Layered binary tree graph to accommodate `N` sites.
  - `::Dict{Int, LFTNNode}`: Maps each site to the corresponding node.
 
 #### Example:
@@ -245,8 +245,8 @@ function _binary_tree_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFT
         return graph, sitenodes
     end
 
-    for ll = 1 : numlayers-2, nn = 1 : pow2numsites >> ll        
-        if ll == 1 && (site_positions[2*nn-1] == 0 || site_positions[2*nn] == 0) 
+    for ll = 1 : numlayers-2, nn = 1 : pow2numsites >> ll
+        if ll == 1 && (site_positions[2*nn-1] == 0 || site_positions[2*nn] == 0)
             sitenodes[sitecount] = (ll+1, (nn+1)÷2)
             sitecount += 1
             continue
@@ -255,8 +255,8 @@ function _binary_tree_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFT
             sitecount += 1
             sitenodes[sitecount] = (ll, nn)
             sitecount += 1
-        end                
-        addedge!(graph, (ll, nn), (ll+1, (nn+1)÷2))    
+        end
+        addedge!(graph, (ll, nn), (ll+1, (nn+1)÷2))
     end
     addedge!(graph, (numlayers-1, 1), (numlayers-1, 2))
     return graph, sitenodes

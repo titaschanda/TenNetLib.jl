@@ -84,5 +84,28 @@ end
         @test_throws ErrorException LFTNO(bad, s, g, sn)
         psi = random_bttn(s; linkdims = 4, qn = QN("Sz", 0))
         @test_throws ErrorException StateEnvs(psi, LFTNO(os, s, g, sn))
+        # A leaf without sites
+        leafy = graph_from_edges([((1, k), (2, 1)) for k = 1 : 5])
+        @test_throws ErrorException LFTNO(os, s, leafy, sn)
+        @test_throws ErrorException random_lftn(s, leafy, sn; linkdims = 4, qn = QN("Sz", 0))
+        # A dense operator on a QN network
+        psi = random_lftn(s, g, sn; linkdims = 4, qn = QN("Sz", 0))
+        Hd = LFTNO(os, removeqns.(s), g, sn)
+        @test_throws ErrorException StateEnvs(psi, Hd)
+        @test_throws ErrorException inner(psi, Hd, psi)
+        @test_throws ErrorException apply(Hd, psi)
+    end
+
+    @testset "QN operator on a dense network" begin
+        Random.seed!(1234)
+        g, sn, N = lftno_graphs()[3][2:4]
+        s = siteinds("S=1/2", N; conserve_qns = true)
+        sd = removeqns.(s)
+        terms = long_range(N)
+        H = LFTNO(opstrings(terms), s, g, sn)
+        psi = random_lftn(sd, g, sn; linkdims = 4)
+        @test max_energy_difference(psi, coupling_model(terms, sd), H) < 1e-12
+        @test abs(inner(psi, H, psi) - inner(psi, LFTNO(opstrings(terms), psi), psi)) < 1e-12
+        @test abs(inner(psi, apply(H, psi; cutoff = 0.0)) - inner(psi, H, psi)) < 1e-10
     end
 end

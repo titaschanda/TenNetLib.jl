@@ -131,6 +131,8 @@ function _replace_env!(sysenv::StateEnvs{<:ProjEnv}, PH::ProjEnv, recalcEnv::Boo
     if typeof(PH) != typeof(sysenv.PH)
         error("`updateH!()` :: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
     end
+    # An environment given by the user may already hold environments of another state
+    invalidate_env!(PH, 1, length(sysenv))
     sysenv.PH = PH
     return sysenv
 end
@@ -141,7 +143,7 @@ end
     function nsite(sysenv::StateEnvs{<:ProjEnv})
 
 Returns the `nsite` of the environment. `nsite = 1` for single-site environment,
-`nsite = 2` for two-site environmrnt, and so on.
+`nsite = 2` for two-site environment, and so on.
  Currently, only uses `nsite = 0`, `1`, or `2`.
 """
 nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
@@ -152,7 +154,7 @@ nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
     function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
 
 Set `nsite` of the environment. `nsite = 1` for single-site environment,
-`nsite = 2` for two-site environmrnt, and so on.
+`nsite = 2` for two-site environment, and so on.
  Currently, only uses `nsite = 0`, `1`, or `2`.
 """ 
 function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)

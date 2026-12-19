@@ -51,10 +51,7 @@ export
     OpStrings,
     add!,
     removeIdsZeros,
-    bosonize,
     mergeterms,
-
-    # base/opstringsmpo.jl
 
     # base/couplingmodel.jl
     CouplingModel,
@@ -67,7 +64,7 @@ export
     contract,
     product,
 
-    # mps/projmpo_mps2.jl
+    # mps/projpenalty.jl: old name, alias of `ProjPenalty{ProjMPO}`
     ProjMPO_MPS2,
     nsite,
     set_nsite!,
@@ -81,7 +78,7 @@ export
     product,
     position!,
 
-    # mps/projmposum_mps.jl
+    # mps/projpenalty.jl: old name, alias of `ProjPenalty{ProjMPOSum2}`
     ProjMPOSum_MPS,
     nsite,
     set_nsite!,
@@ -93,10 +90,9 @@ export
     ProjCouplingModel,
     set_nsite!,
     nsite,
-    position,
     product,
 
-    # mps/projcouplingmodel_mps.jl
+    # mps/projpenalty.jl: old name, alias of `ProjPenalty{ProjCouplingModel}`
     ProjCouplingModel_MPS,
     nsite,
     set_nsite!,

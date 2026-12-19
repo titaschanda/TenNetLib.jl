@@ -111,7 +111,7 @@ end
 """
     bond_spectrum(psi::MPS; bonds = nothing, by_charge = false)
 
-Compute the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matricies obtained by
+Compute the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices obtained by
 cutting the MPS `psi` at all the bonds.
 
 Optionally, for specific bonds, keyword argument `bonds` can be specified, e.g.,

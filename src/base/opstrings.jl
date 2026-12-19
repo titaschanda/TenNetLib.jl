@@ -9,7 +9,7 @@
 
 Holds operator strings (operator names with corresponding positions) along with
 the coefficient.
- - `coeff::T`: Coeffcient of the operator string.
+ - `coeff::T`: Coefficient of the operator string.
  - `ops::Vector{Pair{String, Int}}`: String of operator names along with the positions.
 """
 struct OpString{T <: Number}
@@ -78,7 +78,7 @@ Base.length(opstr::OpString) = Base.length(opstr.ops)
     function Base.isless(opstr1::OpString{T1},
                          opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
 
-Comparisions between two `OpStrings` required for sorting.
+Comparisons between two `OpStrings` required for sorting.
 """
 function Base.isless(opstr1::OpString{T1},
                      opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
@@ -187,10 +187,14 @@ of terms, `add!` is much faster.
         add!(os, 0.5, "S-" => j, "S+" => j+1)
     end
 """
-ITensorMPS.add!(os::OpStrings{T}, 
-                coeff::Number, 
-                ops::Vector{Pair{String, Int}}) where T <: Number = 
-                    push!(os, OpString(T(coeff), copy(ops)))
+function ITensorMPS.add!(os::OpStrings{T},
+                         coeff::Number,
+                         ops::Vector{Pair{String, Int}}) where T <: Number
+    if isempty(ops)
+        error("`add!()`: A term must have at least one operator !!")
+    end
+    return push!(os, OpString(T(coeff), copy(ops)))
+end
 
 ITensorMPS.add!(os::OpStrings, ops::Vector{Pair{String, Int}}) = add!(os, 1.0, ops)
 

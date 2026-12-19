@@ -4,7 +4,7 @@
 """
     mutable struct TDVPEngine{T <: ProjEnv}
 
-Holds the `MPS` state, `SweepData`, and absolute elpased time for TDVP simulations.
+Holds the `MPS` state, `SweepData`, and absolute elapsed time for TDVP simulations.
  - `sysenv::StateEnvs`: Holds the state psi and environments PH.
  - `swdata::SweepData`: Holds the historical data after each (full)sweep.
  - `abstime::Float64`: Absolute elapsed time.
@@ -28,7 +28,7 @@ Base.copy(engine::TDVPEngine) = TDVPEngine(Base.copy(engine.sysenv),
 #################################################################################
 
 """
-    function TDVPEngine(psi::MPS, H::{T}) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+    function TDVPEngine(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
 Constructor of the `TDVPEngine` from different forms of Hamiltonians.
 """

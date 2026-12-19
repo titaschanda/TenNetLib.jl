@@ -108,7 +108,8 @@ mutable struct ProjLFTNO <: AbstractLFTNProjEnv
     tensors::_LinkOp
 end
 
-ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO) = ProjLFTNO(_LinkOp(psi, H))
+ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO) =
+    ProjLFTNO(_LinkOp(psi, _operator_for("ProjLFTNO", psi, H)))
 
 #################################################################################
 

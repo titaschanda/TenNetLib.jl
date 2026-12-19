@@ -22,7 +22,7 @@ end
 """
     function Graph{T}()
 
-Contructor of empty `Graph`.
+Constructor of empty `Graph`.
 """
 Graph{T}() where T = Graph{T}(Set{T}(), Dict{T, Set{T}}())
 
@@ -33,7 +33,7 @@ Graph{T}() where T = Graph{T}(Set{T}(), Dict{T, Set{T}}())
     function Graph{T}(nodes::Vector{T}) where T
 
 Constructor of `Graph` with a list of nodes and empty edges.
- - `nodes`: Intial nodes.
+ - `nodes`: Initial nodes.
 """
 Graph{T}(nodes::Set{T}) where T = 
     Graph{T}(nodes, Dict(key => Set{T}() for key in nodes))
@@ -71,11 +71,23 @@ Base.getindex(graph::Graph{T}, node::T) where T =
     function Base.setindex!(graph::Graph{T}, neighbors::Set{T}, node::T) where T
     function Base.setindex!(graph::Graph{T}, neighbors::Vector{T}, node::T) where T
 
-Sets the `edges=neighbors` for a given `node::T` as an index.
+Sets the neighbors of `node`: its edges are replaced by edges to each node in `neighbors`.
+The nodes that are not in the `Graph` are added.
 """
-function Base.setindex!(graph::Graph{T}, neighbors::Set{T}, node::T) where T 
-    Base.setindex!(graph.edges, neighbors, node)
-    push!(graph.nodes, node)
+function Base.setindex!(graph::Graph{T}, neighbors::Set{T}, node::T) where T
+    if node in neighbors
+        error("`setindex!()`: Cannot add an edge between `node=$node` and itself !!")
+    end
+    if hasnode(graph, node)
+        for x in graph.edges[node]
+            delete!(graph.edges[x], node)
+        end
+    end
+    addnode!(graph, node)
+    empty!(graph.edges[node])
+    for x in neighbors
+        addedge!(graph, node, x)
+    end
     return graph
 end
 
@@ -96,7 +108,7 @@ Base.:(==)(graph1::Graph{T}, graph2::Graph{T}) where T =
 #################################################################################
 
 """
-    function getnodes(graph::Graph{T}) where T = copy(graph.nodes)
+    function getnodes(graph::Graph{T}) where T
 
 Returns (shallow copy of) nodes in the `Graph`.
 """
@@ -121,7 +133,7 @@ Adds a node to the `Graph`.
 function addnode!(graph::Graph{T}, node::T)::Nothing where T
     if !hasnode(graph, node)
         push!(graph.nodes, node)
-        graph[node] = Set{T}()
+        graph.edges[node] = Set{T}()
     end
     return nothing
 end
@@ -139,16 +151,10 @@ function addedge!(graph::Graph{T}, node1::T, node2::T)::Nothing where T
         error("`addedge!()`: Cannot add an edge between `node=$node1` and itself !!")
     end
 
-    if hasnode(graph, node1)
-        push!(graph[node1], node2)
-    else
-        graph[node1] = Set(T[node2])
-    end  
-    if hasnode(graph, node2)
-        push!(graph[node2], node1)
-    else
-        graph[node2] = Set(T[node1])
-    end    
+    addnode!(graph, node1)
+    addnode!(graph, node2)
+    push!(graph.edges[node1], node2)
+    push!(graph.edges[node2], node1)
     return nothing
 end
 
@@ -180,10 +186,10 @@ Checks whether `node1` and `node2` are connected by an edge.
 """
 function isneighbor(graph::Graph{T}, node1::T, node2::T)::Bool where T
     if !hasnode(graph, node1)
-        error("`isneighbor()` : Input `node=$node1 does not exist in the `Graph` !!")
+        error("`isneighbor()`: Input `node=$node1` does not exist in the `Graph` !!")
     end
     if !hasnode(graph, node2)
-        error("`isneighbor()` : Input `node=$node2 does not exist in the `Graph` !!")
+        error("`isneighbor()`: Input `node=$node2` does not exist in the `Graph` !!")
     end    
     return node2 in graph[node1] && node1 in graph[node2]
 end
@@ -371,19 +377,25 @@ end
 
 #################################################################################
 
+# Whether every node of the non-empty `graph` can be reached from every other
+_is_connected(graph::Graph{T}) where T =
+    length(first(bfs(graph, first(graph.nodes)))) == length(graph.nodes)
+
+#################################################################################
+
 """
     function find_sum_central_node(graph::Graph{T}) where T
     function find_sum_central_node(graph::Graph{T}, nodes::Set{T}) where T
     function find_sum_central_node(graph::Graph{T}, nodes::Vector{T}) where T
 
-Finds the sum central node node of a `Graph`. Optionally, when `nodes` is
+Finds the sum central node of a `Graph`. Optionally, when `nodes` is
 specified, finds the central node with respect to the `nodes`.
 """
 function find_sum_central_node(graph::Graph{T},
                                nodes::Union{Nothing, Set{T}} = nothing) where T
 
-    if isempty(graph.nodes) || has_cycle(graph)
-        error("`find_sum_central_node()`: Graph is empty or contains cycles !!")
+    if isempty(graph.nodes) || has_cycle(graph) || !_is_connected(graph)
+        error("`find_sum_central_node()`: Graph is empty, not connected or contains cycles !!")
     end
     
     center_node::T = first(graph.nodes)
@@ -417,8 +429,9 @@ the central node with respect to the `nodes`.
 function find_eccentric_central_node(graph::Graph{T},
                                      nodes::Union{Nothing, Set{T}} = nothing) where T
 
-    if isempty(graph.nodes) || has_cycle(graph)
-        error("`find_eccentric_central_node()`: Graph is empty or contains cycles !!")
+    if isempty(graph.nodes) || has_cycle(graph) || !_is_connected(graph)
+        error(string("`find_eccentric_central_node()`: Graph is empty, not connected or ",
+                     "contains cycles !!"))
     end
     
     center_node::T = first(graph.nodes)

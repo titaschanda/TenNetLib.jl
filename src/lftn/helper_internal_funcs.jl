@@ -4,18 +4,18 @@
 """
     _minimum_power2_greater_than(n::Int)
 
-Internal function to find the minimum number that is a power of 2 and greater than
-the input number.
+Internal function to find the smallest power of 2 that is greater than or equal to the
+input number.
 """
 function _minimum_power2_greater_than(n::Int)
     if n <= 0
         error("`_minimum_power2_greater_than()`: Input must be a positive integer !!")
-    end    
+    end
     n -= 1
-    n |= (n >>> 1)    
+    n |= (n >>> 1)
     while n & (n + 1) != 0
         n |= n >>> 1
-    end    
+    end
     return n + 1
 end
 
@@ -49,7 +49,7 @@ function _get_links(psi::AbstractLFTN, node::LFTNNode,
     return next_link, prev_links
 end
 
-function _get_links(psi::AbstractLFTN, node::LFTNNode)::Vector{LFTNLink}    
+function _get_links(psi::AbstractLFTN, node::LFTNNode)::Vector{LFTNLink}
 
     nodes = collect(psi.graph[node])
     site_poses = psi.nodesites[node]
@@ -62,9 +62,13 @@ end
 
 #################################################################################
 
-# Returns the cheapest order to contract a few tensors, as a nested sequence for
+# Returns the order to contract a few tensors, as a nested sequence for
 # `ITensors.contract(tensors; sequence)`. The cost of a pairwise contraction is the product
-# of the dimensions of all the indices involved. Exhaustive search over subsets.
+# of the dimensions of all the indices involved. Up to `_MAX_EXHAUSTIVE` tensors, the
+# cheapest order is found by an exhaustive search over subsets, whose cost grows as 3^n;
+# above, the cheapest pair is contracted first (greedy).
+const _MAX_EXHAUSTIVE = 8
+
 function _contraction_sequence(tensors::Vector{ITensor})
     nt = length(tensors)
     nt == 1 && return 1
@@ -73,6 +77,7 @@ function _contraction_sequence(tensors::Vector{ITensor})
     # Indices of each tensor, as (key, dimension)
     indkey(i::Index) = (id(i), plev(i), tags(i))
     tinds = [Dict(indkey(i) => dim(i) for i in inds(T)) for T in tensors]
+    nt > _MAX_EXHAUSTIVE && return _greedy_sequence(tinds)
 
     numsubsets = (1 << nt) - 1
     openinds = Vector{Dict{Any, Int}}(undef, numsubsets)
@@ -118,3 +123,31 @@ function _contraction_sequence(tensors::Vector{ITensor})
     end
     return sequence(numsubsets)
 end
+
+#################################################################################
+
+# Greedy contraction order: the pair whose contraction is cheapest is contracted first.
+# `tinds[jj]` holds the indices of tensor `jj` as (key => dimension).
+function _greedy_sequence(tinds::Vector)
+    open = Dict{Any, Int}[Dict{Any, Int}(x) for x in tinds]
+    seqs = Any[jj for jj = 1 : length(tinds)]
+    while length(open) > 1
+        # Pairs that share an index come first: outer products only when there is no other
+        best = (true, Inf, 0, 0)
+        for ii = 1 : length(open) - 1, jj = ii + 1 : length(open)
+            outer = !any(k -> haskey(open[jj], k), keys(open[ii]))
+            cost = prod(Float64, values(merge(open[ii], open[jj])); init = 1.0)
+            (outer, cost) < best[1 : 2] && (best = (outer, cost, ii, jj))
+        end
+        _, _, ii, jj = best
+        merged = Dict{Any, Int}(k => d for (k, d) in merge(open[ii], open[jj])
+                              if !(haskey(open[ii], k) && haskey(open[jj], k)))
+        newseq = Any[seqs[ii], seqs[jj]]
+        deleteat!(open, jj); deleteat!(seqs, jj)
+        open[ii] = merged
+        seqs[ii] = newseq
+    end
+    return only(seqs)
+end
+
+#################################################################################

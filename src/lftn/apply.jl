@@ -148,7 +148,9 @@ function _apply_gate!(psi::AbstractLFTN, o::ITensor; kwargs...)::Nothing
         error("`apply()`: Each site of the gate must appear as `s` and `s'` !!")
     end
 
-    G = o
+    # A QN gate on a dense network is made dense
+    G = !hasqns(psi) && hasqns(o) ? removeqns(o) : o
+    o = G
     gateinds = Dict{LFTNNode, Vector{Index}}()
     for i in inds(o)
         node = sitenode(psi, findfirst(==(noprime(i)), psi.sites))
@@ -279,12 +281,13 @@ Applies the operator `H` (an `LFTNO` or a `BTTNO`) to the network `psi`, and ret
 `H|psi>` as a new network of the same type. `H` and `psi` must have the same structure and
 sites. As in ITensors, `apply` is the same function as `product`.
 
-Taking the central node of the graph as the root, each tensor of `psi` is multiplied by the
-tensor of `H` on the same node, from the leaves to the root. With `alg = "zipup"`, each node
-is then split from its parent by an SVD truncated with `cutoff / 10` and `2 * maxdim`, as
-recommended by ITensorMPS, and the rest is passed to the parent. With `alg = "naive"`, a QR decomposition is used instead, which is
-exact; the links then reach the product of the bond dimensions of `psi` and `H`, and the cost
-of a node with `k` links grows as that product to the power `k`. In both cases, a last sweep
+Taking the root of `H` (the central node of the graph for an `LFTNO`, the top node
+`(numlayers, 1)` for a `BTTNO`), each tensor of `psi` is multiplied by the tensor of `H` on the
+same node, from the leaves to the root. With `alg = "zipup"`, each node is then split from its
+parent by an SVD truncated with `cutoff / 10` and `2 * maxdim`, as recommended by ITensorMPS,
+and the rest is passed to the parent. With `alg = "naive"`, a QR decomposition is used
+instead, which is exact; the links then reach the product of the bond dimensions of `psi` and
+`H`, and the cost of a node with `k` links grows as that product to the power `k`. In both cases, a last sweep
 of SVDs from the root truncates every link with `cutoff` and `maxdim`.
 
 #### Named arguments and their default values:
@@ -315,6 +318,7 @@ function ITensors.product(H::AbstractLFTNO, psi::AbstractLFTN; kwargs...)::Abstr
     svd_alg::String = get(kwargs, :svd_alg, "divide_and_conquer")
     normalize::Bool = get(kwargs, :normalize, false)
 
+    H = _operator_for("apply", psi, H)
     if siteinds(psi) != siteinds(H) || psi.graph != H.graph || psi.nodesites != H.nodesites
         error("`apply()`: The network and the operator must have the same structure and sites !!")
     end

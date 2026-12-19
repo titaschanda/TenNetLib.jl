@@ -8,7 +8,7 @@
 Constructors of the `StateEnvs` for a loop-free tensor network. `H` can be a
 `CouplingModel`, an `LFTNO` or `BTTNO` (with the structure of `psi`), or any environment of
 type `AbstractLFTNProjEnv`, which is used as it is.
-`Ms` are the penalty states used for excited states. Each terms in the `CouplingModel` are
+`Ms` are the penalty states used for excited states. Each term in the `CouplingModel` is
 contracted in parallel if threading is enabled.
 """
 StateEnvs(psi::AbstractLFTN, H::CouplingModel) = StateEnvs(psi, LFTNProjCouplingModel(psi, H))

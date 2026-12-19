@@ -9,32 +9,32 @@ function _lftn_ind_reducedim!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vecto
 
         for indloc in indlocs
             ind = inds[node][indloc]
-            
+
             othernode = only(filter(x -> ind in inds[x], graph[node]))
             otherindloc = findfirst(x -> x == ind, inds[othernode])
-        
+
             qnblocks = space(ind)
             blockdims::Vector{Int} = Int[x.second for x in qnblocks]
-        
+
             if sum(blockdims) > maxdim
                 blockdims = Int.(round.(maxdim * (blockdims / sum(blockdims))))
                 blockdims = max.(1, blockdims)
                 diff = sum(blockdims) - maxdim
                 if diff > 0
                    ord = sortperm(blockdims; rev=true)
-                    for ii in 1:diff
+                    for ii = 1 : diff
                         if blockdims[ord[ii]] > 1
                             blockdims[ord[ii]] -= 1
                         end
                     end
                 end
-                
+
                 for ii = 1 : length(qnblocks)
                     qnblocks[ii] = qnblocks[ii].first => blockdims[ii]
                 end
                 qnblocks = filter(x -> x.second > 0, qnblocks)
             end
-        
+
             inds[node][indloc] = Index(qnblocks; dir = dir(ind), tags = tags(ind))
             inds[othernode][otherindloc] = dag(inds[node][indloc])
 
@@ -49,12 +49,12 @@ function _lftn_ind_cleanup_one!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vec
 
     indlocs = findall(x -> x != fixedind && hastags(x, "Link"), inds[node])
     for loc in indlocs
-        indold = inds[node][loc] 
+        indold = inds[node][loc]
         inds[node][loc] = indexintersection([indold],
                                             dag.(filter(x -> x != indold, inds[node]));
                                             dir = dir(indold),
                                             tags = tags(indold))
-        
+
         othernode = only(filter(x -> indold in inds[x], graph[node]))
         otherloc = findfirst(x -> x == indold, inds[othernode])
         inds[othernode][otherloc] = dag(inds[node][loc])
@@ -73,11 +73,11 @@ function _lftn_ind_cleanup!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{
 
     @assert firstind in inds[center_node]
     bfs_path = nodes_from_bfs(graph, center_node; reverse=false)
-    
+
     _lftn_ind_cleanup_one!(graph, inds, center_node, firstind)
-    for node in bfs_path[2:end]        
+    for node in bfs_path[2:end]
         prevnode = nextnode_in_path(graph, node, center_node)
-        
+
         fixedind = commonind(inds[node], inds[prevnode])
         _lftn_ind_cleanup_one!(graph, inds, node, fixedind)
     end
@@ -118,9 +118,15 @@ function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::Gra
         error("`$fname()`: The nodes `(0, n)` are reserved for the sites !!")
     end
 
-    if isempty(graph.nodes) ||
-        length(first(bfs(graph, first(graph.nodes)))) != length(graph.nodes)
+    if isempty(graph.nodes) || !_is_connected(graph)
         error("`$fname()`: `graph` is empty or not connected !!")
+    end
+
+    # A leaf without sites has nothing to hold
+    for node in graph.nodes
+        if length(graph[node]) == 1 && !(node in values(sitenodes))
+            error("`$fname()`: Node $node is a leaf without sites !!")
+        end
     end
     return nothing
 end
@@ -155,9 +161,9 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
             error("`$fname()`: The sites cannot form the sector `$qn` !!")
         end
     end
-    
-    inds = Dict{LFTNNode, Vector{Index{T}}}()    
-    for node in graph.nodes        
+
+    inds = Dict{LFTNNode, Vector{Index{T}}}()
+    for node in graph.nodes
         inds[node] = Index{T}[]
     end
     for b = 1 : numsites
@@ -177,7 +183,7 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
         push!(inds[node], dag(nextind))
         push!(inds[nextnode], nextind)
     end
-    
+
     if hasqns(sites)
         qnindex = Index(qn => 1; tags = "QN", dir = ITensors.In)
         push!(inds[center_node], qnindex)
@@ -191,7 +197,7 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
             stable = _lftn_ind_spaces(inds) == oldspaces
         end
     end
-    
+
     tensors = Dict{LFTNNode, ITensor}()
     for node in graph.nodes
         tensors[node] = random_itensor(inds[node])

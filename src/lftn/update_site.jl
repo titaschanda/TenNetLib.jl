@@ -49,7 +49,7 @@ function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node
                           kwargs...)::Union{Float64, ComplexF64}
 
     _check_options("update_position!", solver, kwargs, _lftn_options)
-    
+
     position!(sysenv, node;
               normalize=normalize,
               maxdim=maxdim,
@@ -58,7 +58,7 @@ function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node
               svd_alg=svd_alg)
 
     phi = sysenv.psi[node]
-    
+
     energy, phi = solver(sysenv, phi, time_step; kwargs...)
     sysenv.psi[node] = phi
     return energy
@@ -70,9 +70,12 @@ end
     function subspace_expand!(psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
                               max_expand_dim::Int, noise::Float64)
 
-Enlarges the bond dimension between `node` and `nextnode` by `max_expand_dim` using the
-subspace expansion.
-The parameter `noise` controls strength of the perturbation.
+Enlarges the bond dimension between `node` and `nextnode` by at most `max_expand_dim` using
+the subspace expansion. The parameter `noise` controls strength of the perturbation.
+
+The tensors at `node` and `nextnode` are changed, so the network no longer has an
+orthogonality center: `orthocenter(psi)` is set to `LFTNNode()`, and the environments of the
+link between the two nodes must be invalidated with `invalidate_env!`.
 """
 function subspace_expand!(psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
                           max_expand_dim::Int, noise::Float64)::Nothing
@@ -83,7 +86,7 @@ function subspace_expand!(psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
     ind_to_update = commonind(B, A)
     indsA = uniqueinds(A, B)
     indsB = uniqueinds(B, A)
-    
+
     # `cind` has the sectors of `indsB` (fused) that `indsA` can also reach. The padding
     # index on B must carry the opposite flux, with the arrow of the bond.
     cind = indexintersection(indsB, dag.(indsA);
@@ -109,6 +112,7 @@ function subspace_expand!(psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
     psi.tensors[node] = enlargedA
     ##
 
+    psi.orthocenter = LFTNNode()
     return nothing
 end
 

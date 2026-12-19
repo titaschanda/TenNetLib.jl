@@ -98,7 +98,7 @@ function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
 
     N = length(phi)
     @assert siteinds(phi) == siteinds(H)
-    sketchdim = maxdim + oversample
+    sketchdim = maxdim > typemax(Int) - oversample ? typemax(Int) : maxdim + oversample
     bra = _random_bra(siteinds(H), sketchdim)
 
     # lenvs[ii], lovs[ii]: everything on the left of site `ii`

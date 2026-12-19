@@ -28,7 +28,7 @@ function measure(::Type{T}, psi::AbstractLFTN,
     ind = commonind(ket, opten)
     bra = dag(prime(ket, ind))
     val = complex(scalar(bra * opten * ket)) / norm(ket)^2
-    
+
     if T <: Complex
         return val
     else
@@ -37,8 +37,6 @@ function measure(::Type{T}, psi::AbstractLFTN,
         end
         return real(val)
     end
-    
-    return complex(val)
 end
 
 measure(psi::AbstractLFTN, opten::ITensor) = measure(ComplexF64, psi, opten)
@@ -49,7 +47,7 @@ measure(psi::AbstractLFTN, opten::ITensor) = measure(ComplexF64, psi, opten)
     function measure(::Type{ElT} = ComplexF64, psi::AbstractLFTN, opstr::String, pos::Int)
 
 Returns (complex / real) local expectation value (`::ComplexF64` / `::Float64`) of a
-given network `psi::AbstractLFTN` for a given operator name (`opstr::String`) and a site index (`pos::Int`) 
+given network `psi::AbstractLFTN` for a given operator name (`opstr::String`) and a site index (`pos::Int`)
 
 For `ElT = Float64`, if the expectation value is complex, raises a warning!
 """
@@ -87,7 +85,7 @@ measure(psi::AbstractLFTN, opstr::String; kwargs...) =
 
 """
     function measure(::Type{ElT} = ComplexF64, psi::AbstractLFTN, optens::Vector{ITensor})
-    
+
 Returns (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`)
 of a given network `psi::AbstractLFTN` for a given vector of single-site operators
 (`optens::Vector{ITensor}`).
@@ -123,8 +121,6 @@ function measure(::Type{T}, psi::AbstractLFTN,
         end
         return real(val)
     end
-    
-    return complex(val)
 end
 
 measure(psi::AbstractLFTN, optens::Vector{ITensor}) = measure(ComplexF64, psi, optens)
@@ -151,14 +147,14 @@ For `ElT = Float64`, if the expectation value is complex, raises a warning!
 """
 function measure(::Type{T}, psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
                  isfermions::Bool = true)::T where T <: Union{ComplexF64, Float64}
-    
+
     sites = siteinds(psi)
     if isfermions
         perm, oppairs = bosonize(oppairs, sites)
     end
-    
+
     optens = ITensor[op(x.first, siteind(psi, x.second)) for x in oppairs]
-    return isfermions ? perm * measure(T, psi, optens) : measure(T, psi, optens) 
+    return isfermions ? perm * measure(T, psi, optens) : measure(T, psi, optens)
 end
 
 measure(psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}}; isfermions::Bool = true) =
