@@ -1,0 +1,26 @@
+% Shared style of the figures of the documentation (colors of the logo)
+\usetikzlibrary{calc, arrows.meta, decorations.pathreplacing, backgrounds, fit, shapes.misc}
+\definecolor{tngreen}{HTML}{5F9A4F}
+\definecolor{tnred}{HTML}{B13D39}
+\definecolor{tnpurple}{HTML}{7E5B9C}
+\definecolor{tnblue}{HTML}{3D6FB6}
+\definecolor{tnorange}{HTML}{D8893A}
+\tikzset{
+  tensor/.style = {circle, draw = black, line width = 0.8pt, fill = tngreen!85,
+                   minimum size = 7.4mm, inner sep = 0pt, font = \tiny},
+  ctensor/.style = {tensor, fill = tnred!80},
+  ghost/.style = {circle, draw = black!30, dashed, line width = 0.6pt, fill = none,
+                  minimum size = 7.4mm, inner sep = 0pt},
+  op/.style = {rectangle, rounded corners = 1pt, draw = black, line width = 0.8pt,
+               fill = tnpurple, minimum size = 4.2mm, inner sep = 0pt},
+  env/.style = {rectangle, rounded corners = 2pt, draw = black, line width = 0.8pt,
+                fill = tnblue!35, minimum height = 6mm, minimum width = 4mm, inner sep = 1pt},
+  bond/.style = {line width = 1pt},
+  leg/.style = {line width = 1pt},
+  ghostbond/.style = {line width = 0.6pt, draw = black!25, dashed},
+  hl/.style = {line width = 2.2pt, draw = tnorange},
+  qnleg/.style = {line width = 1pt, draw = tnred, dashed},
+  nodelabel/.style = {font = \scriptsize, text = black!70, inner sep = 1pt},
+  sitelabel/.style = {font = \scriptsize, inner sep = 1.5pt},
+  caption/.style = {font = \small},
+}

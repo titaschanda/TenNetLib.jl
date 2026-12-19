@@ -15,21 +15,9 @@ compressed by SVD. It is much faster for long-range interactions; for short-rang
 
 ## Construction
 
-Taking one node as the root, each link has a side away from the root. The root is the top
-node `(numlayers, 1)` for a `BTTNO`, and the central node of the graph for an `LFTNO`. The
-channels of a link are:
- - the identity on that side,
- - one complete term on that side, with its coefficient,
- - one channel for each distinct part, on that side, of the terms that cross the link.
-
-The coefficient of a term is applied at the node where all its parts meet, so terms that
-share a part share its channel. On each link, the coefficient matrix between the parts on
-the two sides is decomposed by SVD, one block per QN sector, as in `MPO(::OpSum, sites)` of
-ITensorMPS and [`MPO` from `OpStrings`](../mps/mpo.md). The singular values of all the blocks
-of a link are truncated together: the discarded ones satisfy
-`sum(σ.^2) <= cutoff * sum(all σ.^2)`. The energy error from the compression is of the order
-of `sqrt(cutoff)` times the norm of the coefficients. With `cutoff = 0.0`, only the
-numerically zero singular values are dropped. The links are tagged `"Link"`.
+The root is the top node `(numlayers, 1)` for a `BTTNO`, and the central node of the graph for an
+`LFTNO`. The construction is explained in [How operators are built](../concepts/operators.md).
+The links are tagged `"Link,n=ll_nn"`.
 
 ```@docs
 AbstractLFTNO

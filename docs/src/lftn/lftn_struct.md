@@ -1,4 +1,21 @@
-# The `LFTN` and `BTTN` objects
+# Networks: `LFTN` and `BTTN`
+
+See [Tree tensor networks](../tutorials/trees.md) and
+[Networks on any loop-free graph](../tutorials/graphs.md) for an introduction with examples.
+
+## Nodes and links
+
+Each tensor of a network sits on a node, a pair of integers `(ll, nn)`. In a `BTTN`, `ll` is the
+layer (counted from the bottom) and `nn` the position in the layer (counted from the left). In
+an `LFTN`, the labels can be chosen freely, except `(0, n)`, which stands for the site `n` in the
+links. A link is an unordered pair of neighboring nodes.
+
+```@docs
+LFTNNode
+LFTNLink
+```
+
+## Types
 
 ```@docs
 AbstractLFTN

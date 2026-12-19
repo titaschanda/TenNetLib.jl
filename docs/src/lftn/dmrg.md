@@ -6,8 +6,7 @@ bonds, and the bonds cannot grow.
 
 ## A lower level DMRG function
 
-Following function modifies `StateEnvs` in-place. Skip this function if you want to
-avoid lower-level abstraction.
+The following function modifies the `StateEnvs` in place.
 
 ```@docs
 dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)

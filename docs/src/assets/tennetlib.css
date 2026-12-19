@@ -1,0 +1,12 @@
+/* Figures: on a light card, so that they read in the dark themes too */
+.content img[src*="figures/"] {
+    background: #ffffff;
+    border-radius: 6px;
+    padding: 8px;
+    max-width: 100%;
+}
+
+/* Tables of figures */
+.content table img {
+    max-height: 420px;
+}

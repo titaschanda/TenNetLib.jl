@@ -3,8 +3,6 @@
 At a lower level of abstraction, TenNetLib.jl allows to control each fullsweep
 (left-to-right and right-to-left) manually to update `StateEnvs`.
 
-Skip this part if you want to avoid lower-level abstraction.
-
 ## `SweepData`
 
 TenNetLib.jl defines a struct, called  `SweepData`, to store essential data after each fullsweep.
@@ -54,5 +52,5 @@ applyH(P::ProjMPO, phi::MPS; kwargs...)
 
 !!! info
     Apart from TDVP, Global Subspace Expansion is also very useful for DMRG to get rid of nasty
-    local minimas.
+    local minima.
 

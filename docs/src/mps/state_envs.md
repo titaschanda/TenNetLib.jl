@@ -3,7 +3,8 @@
 At the lowest-level of abstraction, TenNetLib.jl defines `StateEnvs` to hold an MPS and its
 environments to be modified in place.
 
-Skip this part if you want to avoid lower-level abstraction.
+See [Environments](../concepts/environments.md) for what the environments are, and how to
+write your own.
 
 ```@docs
 StateEnvs
@@ -38,5 +39,20 @@ below can be used in DMRG and TDVP, e.g., `sysenv = StateEnvs(psi, P)` followed 
 
 ```@docs
 AbstractProjEnv
+ProjEnv
 invalidate_env!(P::ITensorMPS.AbstractProjMPO, first::Int, last::Int)
+```
+
+## Inbuilt environments
+
+Besides `ProjMPO` of ITensorMPS (for an `MPO`), TenNetLib.jl defines the environments of a sum of
+MPOs, of a `CouplingModel`, and the projector onto an MPS used by `ProjPenalty`.
+
+```@docs
+ProjMPOSum2
+ProjMPOSum2(Hs::Vector{MPO})
+ProjCouplingModel
+ProjCouplingModel(M::CouplingModel)
+ProjMPS2
+ProjMPS2(M::MPS)
 ```

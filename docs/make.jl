@@ -1,6 +1,4 @@
-push!(LOAD_PATH,"../src/")
-
-using ITensors, ITensorMPS, DataStructures, KrylovKit
+using ITensors, ITensorMPS
 using Documenter, TenNetLib
 
 ############################################################################
@@ -11,44 +9,55 @@ settings = Dict(
     :pages =>
         [
             "Introduction" => "index.md"
-            "Base functionalities" => [
-                "Controlling global behaviors" => "base/global.md",
-                "Dealing with Fermions" => "base/fermions.md",
+            "Tutorials" => [
+                "Hamiltonians and operators" => "tutorials/hamiltonians.md",
+                "Ground and excited states of MPS" => "tutorials/mps_dmrg.md",
+                "Time evolution of MPS" => "tutorials/mps_tdvp.md",
+                "Tree tensor networks" => "tutorials/trees.md",
+                "Networks on any loop-free graph" => "tutorials/graphs.md",
+                "Gates and operators on trees" => "tutorials/apply.md",
+                "Fermions" => "tutorials/fermions.md"
+            ]
+            "Concepts" => [
+                "Layers of abstraction" => "concepts/layers.md",
+                "Environments" => "concepts/environments.md",
+                "How operators are built" => "concepts/operators.md",
+                "Performance and threading" => "concepts/performance.md"
+            ]
+            "Reference: base" => [
                 "OpStrings" => "base/opstrings.md",
                 "CouplingModel" => "base/couplingmodel.md",
+                "Fermions" => "base/fermions.md",
                 "Solvers" => "base/solver.md",
                 "The Graph object" => "base/graph.md",
-                "Miscellaneous typedefs and functions" => "base/misc.md"
-                ]
-            "MPS based methods" => [
-                "MPO from OpStrings" => "mps/mpo.md",
-                "StateEnvs" => "mps/state_envs.md",
-                "Perform local updates" => "mps/update_site.md",
-                "Sweeping through the MPS" => "mps/sweep.md",
-                "Performing DMRG" => "mps/dmrg.md",
-                "Example: DMRG" => "mps/example_dmrg.md",
-                "Performing TDVP" => "mps/tdvp.md",
-                "Example: TDVP" => "mps/example_tdvp.md",
-                "Measuring the MPS" => "mps/measure.md"
+                "Global settings" => "base/global.md",
+                "Miscellaneous" => "base/misc.md"
             ]
-            "Loop-free tensor networks" => [
-                "LFTN and BTTN" => "lftn/lftn.md",
-                "The LFTN and BTTN objects" => "lftn/lftn_struct.md",
-                "Generating LFTN and BTTN" => "lftn/generators.md",
+            "Reference: MPS" => [
+                "MPO from OpStrings" => "mps/mpo.md",
+                "StateEnvs and environments" => "mps/state_envs.md",
+                "Local updates" => "mps/update_site.md",
+                "Sweeps" => "mps/sweep.md",
+                "DMRG" => "mps/dmrg.md",
+                "TDVP" => "mps/tdvp.md",
+                "Measurements" => "mps/measure.md"
+            ]
+            "Reference: loop-free networks" => [
+                "Networks: LFTN and BTTN" => "lftn/lftn_struct.md",
+                "Generating networks and graphs" => "lftn/generators.md",
                 "Operators: LFTNO and BTTNO" => "lftn/lftno.md",
                 "Applying gates and operators" => "lftn/apply.md",
-                "StateEnvs" => "lftn/state_envs.md",
-                "Perform local updates" => "lftn/update_site.md",
-                "Sweeping through the network" => "lftn/sweep.md",
-                "Performing DMRG" => "lftn/dmrg.md",
-                "Example: DMRG" => "lftn/example_dmrg.md",
-                "Measuring the network" => "lftn/measure.md"
+                "StateEnvs and environments" => "lftn/state_envs.md",
+                "Local updates" => "lftn/update_site.md",
+                "Sweeps" => "lftn/sweep.md",
+                "DMRG" => "lftn/dmrg.md",
+                "Measurements" => "lftn/measure.md"
             ]
         ],
     :format => Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
         description = "A Tensor Network Library (TenNetLib.jl) built on top of ITensors.jl and ITensorMPS.jl for quantum many-body problems.",
-        assets=["assets/favicon.ico"]),    
+        assets = ["assets/favicon.ico", "assets/tennetlib.css"]),    
     :doctest => true,
     :checkdocs => :none,
 )

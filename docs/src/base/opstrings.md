@@ -1,8 +1,8 @@
 # `OpStrings`
 
-TenNetLib.jl provides an alternative, called `OpStrings`, to ITensors.jl's `OpSum` to automatically
-construct Hamiltonains / operators. TenNetLib.jl's own `CouplingModel` is built from `OpStrings` and
-is not compatible with `OpSum`.
+`OpStrings` is TenNetLib.jl's alternative to `OpSum` of ITensors.jl to write Hamiltonians and
+other operators. They are turned into an `MPO`, a `CouplingModel`, or an `LFTNO`/`BTTNO`. See
+[Hamiltonians and operators](../tutorials/hamiltonians.md) for examples.
 
 ## `OpString`
 
@@ -30,4 +30,4 @@ mergeterms(os::OpStrings{T}) where T <: Number
 
 ## `MPO` from `OpStrings`
 
-See [`MPO` from `OpStrings`](../mps/mpo.md).
+See [`MPO` from `OpStrings`](../mps/mpo.md) and [How operators are built](../concepts/operators.md).

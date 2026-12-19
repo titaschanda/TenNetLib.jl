@@ -1,0 +1,27 @@
+% <psi|H|psi> for an MPS and an MPO, and the effective Hamiltonian at site j
+\begin{tikzpicture}[x = 1.25cm, y = 1.1cm]
+  % ket, MPO, bra
+  \foreach \i in {1, ..., 7} {
+    \node[tensor] (k\i) at (\i, 0) {};
+    \node[op] (h\i) at (\i, 1) {};
+    \node[tensor] (b\i) at (\i, 2) {};
+    \draw[leg] (k\i) -- (h\i) -- (b\i);
+  }
+  \foreach \i [evaluate = \i as \j using int(\i + 1)] in {1, ..., 6} {
+    \draw[bond] (k\i) -- (k\j);
+    \draw[bond] (h\i) -- (h\j);
+    \draw[bond] (b\i) -- (b\j);
+  }
+  \node[font = \small, anchor = east] at (0.5, 0) {$|\psi\rangle$};
+  \node[font = \small, anchor = east] at (0.5, 1) {$H$};
+  \node[font = \small, anchor = east] at (0.5, 2) {$\langle\psi|$};
+  % environments
+  \begin{scope}[on background layer]
+    \node[fit = (k1) (b3), rounded corners = 4pt, fill = tnblue!20, draw = tnblue, inner sep = 1.2mm,
+          label = {[font = \small]below:$L_{j-1}$}] {};
+    \node[fit = (k5) (b7), rounded corners = 4pt, fill = tnblue!20, draw = tnblue, inner sep = 1.2mm,
+          label = {[font = \small]below:$R_{j+1}$}] {};
+    \node[fit = (k4) (b4), rounded corners = 4pt, fill = tnorange!25, draw = tnorange, inner sep = 0.8mm,
+          label = {[font = \small]below:site $j$}] {};
+  \end{scope}
+\end{tikzpicture}

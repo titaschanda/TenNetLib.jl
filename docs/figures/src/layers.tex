@@ -1,0 +1,22 @@
+\begin{tikzpicture}[
+    layer/.style = {rectangle, rounded corners = 3pt, draw = black, line width = 0.7pt,
+                    minimum width = 5.6cm, minimum height = 9mm, align = center, font = \small},
+    layername/.style = {font = \small\bfseries, align = right, anchor = east},
+    down/.style = {-{Stealth[length = 2.2mm]}, line width = 0.8pt, black!60}]
+  \foreach \y/\lab/\mps/\tree/\col in {
+      4/High level/{\texttt{dmrg1}, \texttt{dmrg2}, \texttt{TDVPEngine}}/{\texttt{dmrg1}}/tnred!25,
+      3/Driver/{\texttt{dmrg!}, \texttt{tdvpsweep!}}/{\texttt{dmrg!}}/tnorange!30,
+      2/Sweep/{\texttt{fullsweep!}, \texttt{dynamic\_fullsweep!}}/{\texttt{fullsweep!}}/tngreen!30,
+      1/Local update/{\texttt{update\_position!}, \texttt{krylov\_extend!}}/{\texttt{update\_position!}, \texttt{subspace\_expand!}}/tnblue!25,
+      0/State + environments/{\texttt{StateEnvs}: \texttt{MPS} with\\ \texttt{MPO}, \texttt{CouplingModel}, \texttt{ProjEnv}}/{\texttt{StateEnvs}: \texttt{LFTN}/\texttt{BTTN} with\\ \texttt{LFTNO}, \texttt{CouplingModel}, \texttt{AbstractLFTNProjEnv}}/tnpurple!25} {
+    \node[layer, fill = \col] (m\y) at (0, 1.3 * \y) {\mps};
+    \node[layer, fill = \col] (t\y) at (6.2, 1.3 * \y) {\tree};
+    \node[layername] at (-3.1, 1.3 * \y) {\lab};
+  }
+  \foreach \y [evaluate = \y as \z using int(\y - 1)] in {4, 3, 2, 1} {
+    \draw[down] (m\y) -- (m\z);
+    \draw[down] (t\y) -- (t\z);
+  }
+  \node[font = \bfseries] at (0, 6.0) {MPS};
+  \node[font = \bfseries] at (6.2, 6.0) {Loop-free tensor networks};
+\end{tikzpicture}

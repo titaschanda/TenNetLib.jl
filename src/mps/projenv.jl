@@ -18,6 +18,12 @@ subtypes of `AbstractProjMPO` from ITensorMPS.jl.
 """
 abstract type AbstractProjEnv end
 
+"""
+    const ProjEnv = Union{AbstractProjMPO, AbstractProjEnv}
+
+Any environment of an MPS: those of ITensorMPS (`ProjMPO`, ...) and those of TenNetLib.jl
+(subtypes of `AbstractProjEnv`).
+"""
 const ProjEnv = Union{AbstractProjMPO, AbstractProjEnv}
 
 (P::AbstractProjEnv)(v::ITensor) = product(P, v)

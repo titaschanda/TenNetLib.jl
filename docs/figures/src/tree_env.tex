@@ -1,0 +1,24 @@
+% Effective Hamiltonian at a node of a tree with three links and one site: the tensor v at
+% the node, one environment for each link, and the operator tensor of the node. The open
+% legs on top are the indices of H_eff v.
+\begin{tikzpicture}[x = 1cm, y = 1cm]
+  \node[ctensor] (v) at (0, 0) {$v$};
+  \node[env, minimum width = 9mm, minimum height = 10mm] (e1) at (-3.0, 1.4) {$E_1$};
+  \node[env, minimum width = 9mm, minimum height = 10mm] (e2) at (-1.5, 1.4) {$E_2$};
+  \node[op, minimum size = 6mm] (o) at (0, 1.4) {};
+  \node[env, minimum width = 9mm, minimum height = 10mm] (e3) at (1.5, 1.4) {$E_3$};
+  % ket links and the site
+  \draw[bond] (v) -- (e1.south);
+  \draw[bond] (v) -- (e2.south);
+  \draw[bond] (v) -- (e3.south);
+  \draw[leg] (v) -- (o);
+  % operator links
+  \draw[bond, tnpurple] (o) to[bend right = 40] (e1.north east);
+  \draw[bond, tnpurple] (o) to[bend right = 30] (e2.north east);
+  \draw[bond, tnpurple] (o) to[bend left = 30] (e3.north west);
+  % open legs: the result
+  \foreach \t in {e1, e2, o, e3} \draw[leg] (\t.north) -- ++(0, 0.6);
+  \node[font = \small, anchor = west, align = left] at (2.4, 1.6)
+    {$E_\ell$: everything beyond link $\ell$\\ of $\langle\psi|H|\psi\rangle$, contracted};
+  \node[font = \small, anchor = west] at (2.4, 0.1) {$v$: the tensor at the node};
+\end{tikzpicture}

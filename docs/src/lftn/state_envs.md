@@ -5,7 +5,6 @@ loop-free tensor network and its environments, to be modified in place. The func
 [`getpsi`](@ref getpsi(sysenv::StateEnvs)), [`getenv`](@ref getenv(sysenv::StateEnvs)) and
 `Base.copy` work as for MPS.
 
-Skip this part if you want to avoid lower-level abstraction.
 
 ```@docs
 StateEnvs(psi::AbstractLFTN, H::CouplingModel)
@@ -41,30 +40,5 @@ TenNetLib.product(env::LFTNProjPenalty, psi::AbstractLFTN, v::ITensor)
 ## A user-defined environment
 
 Any subtype of `AbstractLFTNProjEnv` that defines the functions listed in its docstring can be
-used with `StateEnvs`, `dmrg!` and the other functions that take a `StateEnvs`. For
-example, an environment that counts the matrix-vector products:
-
-```julia
-mutable struct CountingEnv <: AbstractLFTNProjEnv
-    PH::LFTNProjCouplingModel
-    count::Int
-end
-
-Base.copy(env::CountingEnv) = CountingEnv(copy(env.PH), env.count)
-
-TenNetLib.position!(env::CountingEnv, psi::AbstractLFTN, node::LFTNNode) =
-    (position!(env.PH, psi, node); env)
-
-TenNetLib.invalidate_env!(env::CountingEnv, link::LFTNLink) =
-    (invalidate_env!(env.PH, link); env)
-
-TenNetLib.invalidate_env!(env::CountingEnv) = (invalidate_env!(env.PH); env)
-
-function TenNetLib.product(env::CountingEnv, psi::AbstractLFTN, v::ITensor)
-    env.count += 1
-    return product(env.PH, psi, v)
-end
-
-sysenv = StateEnvs(psi0, CountingEnv(LFTNProjCouplingModel(psi0, H), 0))
-swdata = dmrg!(sysenv, params)
-```
+used with `StateEnvs`, `dmrg!` and the other functions that take a `StateEnvs`. See
+[Environments](../concepts/environments.md) for an example.

@@ -1,7 +1,8 @@
 # The `Graph` object
 
-TenNetLib.jl defines its own undirected graph object, the `Graph`. Currently only used for the
-loop-free tensor network (LFTN and BTTN) codes.
+TenNetLib.jl defines its own undirected graph object, the `Graph`. It gives the structure of the
+loop-free tensor networks; see [Networks on any loop-free graph](../tutorials/graphs.md) for the
+functions that build common graphs.
 
 ```@docs
 Graph
@@ -11,6 +12,7 @@ getnodes(graph::Graph{T}) where T
 hasnode(graph::Graph{T}, node::T) where T
 addnode!(graph::Graph{T}, node::T) where T
 addedge!(graph::Graph{T}, node1::T, node2::T) where T
+removeedge!(graph::Graph{T}, node1::T, node2::T) where T
 isneighbor(graph::Graph{T}, node1::T, node2::T) where T
 bfs(graph::Graph{T}, source::T, destination::Union{Nothing, T} = nothing) where T
 nodes_from_bfs(graph::Graph{T}, source::T;reverse::Bool = false) where T

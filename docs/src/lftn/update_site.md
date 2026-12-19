@@ -3,8 +3,6 @@
 At the lowest-level of abstraction, TenNetLib.jl allows for updating the `StateEnvs` at each
 node manually.
 
-Skip this part if you want to avoid lower-level abstraction.
-
 ```@docs
 update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode; normalize::Bool = true, maxdim::Int = typemax(Int), mindim::Int = 1, cutoff::Float64 = Float64_threshold(), svd_alg::String = "divide_and_conquer", kwargs...)
 ```

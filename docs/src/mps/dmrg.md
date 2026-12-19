@@ -1,6 +1,6 @@
 # Performing DMRG
 
-Functions to perfom (and control) DMRG runs.
+Functions to perform (and control) DMRG runs. See [Ground and excited states of MPS](../tutorials/mps_dmrg.md) for examples.
 
 ## `DMRGParams`
 
@@ -14,7 +14,7 @@ Base.copy(params::DMRGParams)
 
 ## A lower level DMRG function
 
-Following function modifies `StateEnvs` in-place. Skip this function if you want to avoid lower-level abstraction.
+The following function modifies the `StateEnvs` in place.
 
 ```@docs
 dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int; kwargs...)

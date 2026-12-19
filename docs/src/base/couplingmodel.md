@@ -1,9 +1,10 @@
 # `CouplingModel`
 
-TenNetLib.jl degines as struct, called the `CouplingModel`, to store the Hamiltonian terms. 
-In case of MPS based algorithms, `CouplingModel` can replace `MPO` without modifying
-rest of the code. For loop-free tensor network (LFTN and BTTN) codes, only `CouplingModel` can be used.
-Different elements of `CouplingModel` are contracted in parallel.
+A `CouplingModel` stores the terms of a Hamiltonian separately; the algorithms apply them one
+by one. The terms that act on the same sites are merged and compressed together. It can be used
+instead of an `MPO` in the MPS algorithms, and instead of an `LFTNO`/`BTTNO` in the tree
+algorithms. The terms can be applied in parallel with `using_threaded_loop(true)`. See
+[Hamiltonians and operators](../tutorials/hamiltonians.md) for when to use it.
 
 ```@docs
 CouplingModel
