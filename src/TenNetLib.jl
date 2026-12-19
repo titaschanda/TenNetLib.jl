@@ -75,6 +75,7 @@ include("lftn/typedef.jl")
 include("lftn/lftn.jl")
 include("lftn/helper_internal_funcs.jl")
 include("lftn/generators.jl")
+include("lftn/graphs.jl")
 include("lftn/bttn.jl")
 include("lftn/lftno.jl")
 include("lftn/bttno.jl")
@@ -88,6 +89,7 @@ include("lftn/state_envs.jl")
 include("lftn/update_site.jl")
 include("lftn/sweep.jl")
 include("lftn/dmrg.jl")
+include("lftn/apply.jl")
 
 
 ##**************************************************

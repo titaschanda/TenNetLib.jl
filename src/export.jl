@@ -167,6 +167,8 @@ export
 
     # lftn/lftn.jl
     LFTN,
+    inner,
+    norm,
     numsites,
     getgraph,
     orthocenter,
@@ -183,6 +185,14 @@ export
 
     # lftn/generators.jl
     random_lftn,
+
+    # lftn/graphs.jl
+    attach_node!,
+    insert_node!,
+    attach_chain!,
+    chain_graph,
+    fork_graph,
+    star_graph,
 
     # lftn/bttn.jl
     BTTN,
@@ -226,4 +236,8 @@ export
 
     # lftn/dmrg.jl
     dmrg!,
-    dmrg1
+    dmrg1,
+
+    # lftn/apply.jl
+    apply,
+    product

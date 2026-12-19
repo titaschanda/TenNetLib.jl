@@ -277,6 +277,57 @@ end
 #################################################################################
 
 """
+    function ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)
+
+Returns the overlap `<y|x>`. The networks must have the same structure and site indices.
+Networks in different QN sectors have zero overlap.
+"""
+function ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)::Number
+    if siteinds(x) != siteinds(y) || x.graph != y.graph || x.nodesites != y.nodesites
+        error("`inner()`: The networks must have the same structure and sites !!")
+    end
+
+    # Bra: the QN index of y is replaced by that of x
+    bra = Dict{LFTNNode, ITensor}()
+    for (node, T) in y.tensors
+        bra[node] = dag(prime(T, filter(i -> !hastags(i, "QN") && !(i in y.sites), inds(T))))
+    end
+    if hasqns(x)
+        qx = only(filter(hastags("QN"), inds(x[qnnode(x)])))
+        qy = only(filter(hastags("QN"), inds(y[qnnode(y)])))
+        space(qx) != space(qy) && return zero(promote_type(eltype(x[qnnode(x)]),
+                                                           eltype(y[qnnode(y)])))
+        bra[qnnode(y)] = replaceind(bra[qnnode(y)], dag(qy), dag(qx))
+    end
+
+    parent, order = _rooted_graph(x.graph, minimum(x.graph.nodes))
+    envs = Dict{LFTNNode, ITensor}()
+    for node in order
+        tens = ITensor[x[node], bra[node]]
+        for c in x.graph[node]
+            get(parent, c, nothing) == node && push!(tens, envs[c])
+        end
+        envs[node] = ITensors.contract(tens; sequence = _contraction_sequence(tens))
+    end
+    return scalar(envs[last(order)])
+end
+
+#################################################################################
+
+"""
+    function LinearAlgebra.norm(psi::AbstractLFTN)
+
+Returns the norm of the network: that of the tensor at the orthogonality center, or
+`sqrt(<psi|psi>)` if there is none.
+"""
+function LinearAlgebra.norm(psi::AbstractLFTN)::Float64
+    hasnode(psi, orthocenter(psi)) && return norm(psi[orthocenter(psi)])
+    return sqrt(abs(inner(psi, psi)))
+end
+
+#################################################################################
+
+"""
     function ITensors.hasqns(psi::AbstractLFTN)
 
 Checks whether the network has QNs.

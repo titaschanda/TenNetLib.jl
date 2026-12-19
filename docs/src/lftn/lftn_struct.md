@@ -31,6 +31,8 @@ nodesites(psi::AbstractLFTN, node::LFTNNode)
 ITensorMPS.linkind(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)
 ITensorMPS.maxlinkdim(psi::AbstractLFTN)
 LinearAlgebra.normalize!(psi::AbstractLFTN)
+ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)
+LinearAlgebra.norm(psi::AbstractLFTN)
 ```
 
 !!! info

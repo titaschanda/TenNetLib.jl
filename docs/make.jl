@@ -36,6 +36,7 @@ settings = Dict(
                 "The LFTN and BTTN objects" => "lftn/lftn_struct.md",
                 "Generating LFTN and BTTN" => "lftn/generators.md",
                 "Operators: LFTNO and BTTNO" => "lftn/lftno.md",
+                "Applying gates and operators" => "lftn/apply.md",
                 "StateEnvs" => "lftn/state_envs.md",
                 "Perform local updates" => "lftn/update_site.md",
                 "Sweeping through the network" => "lftn/sweep.md",

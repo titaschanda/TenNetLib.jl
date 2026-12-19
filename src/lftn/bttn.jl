@@ -173,11 +173,18 @@ end
 #################################################################################
 
 """
-    function binary_tree_graph(N::Int)
+    function binary_tree_graph(N::Int; topsites::Int = 0)
 
 Given the total number of sites, `N::Int`, generates the layered binary tree graph of a `BTTN`
 and a `Dict{Int, LFTNNode}` object that maps each site to the corresponding node.
 Automatically handles situations where the number of sites is not a power of 2.
+
+With `topsites > 0`, a new top node `(L + 1, 1)` is put on the link between the two top nodes
+`(L, 1)` and `(L, 2)`, and holds `topsites` more sites, `N + 1`, ..., `N + topsites`. The graph
+is then no longer that of a `BTTN`: use it with `random_lftn` and `LFTNO`.
+
+#### Named arguments and their default values:
+ - `topsites::Int = 0`: Number of sites on a new top node.
 
 #### Return values:
  - `::Graph{LFTNNode}`: Layered binary tree graph to accomodate `N` number of sites.
@@ -193,13 +200,31 @@ sitenodes[3] == (1,2) # true
 sitenodes[4] == (1,2) # true
 sitenodes[31] == (1,16) # true
 sitenodes[32] == (1,16) # true
+
+# A ninth site on a new top node (3, 1), joined to the top nodes (2, 1) and (2, 2)
+graph, sitenodes = binary_tree_graph(8; topsites = 1)
+sitenodes[9] == (3, 1) # true
 ```
 """
-function binary_tree_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
+function binary_tree_graph(numsites::Int;
+                           topsites::Int = 0)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
 
     if numsites < 2
         error("`binary_tree_graph()`: Number of sites must be at least 2 !!")
     end
+    if topsites < 0
+        error("`binary_tree_graph()`: `topsites` must not be negative !!")
+    end
+    graph, sitenodes = _binary_tree_graph(numsites)
+    if topsites > 0
+        numlayers = maximum(node[1] for node in graph.nodes)
+        insert_node!(graph, sitenodes, (numlayers + 1, 1), (numlayers, 1), (numlayers, 2);
+                     sites = collect(numsites + 1 : numsites + topsites))
+    end
+    return graph, sitenodes
+end
+
+function _binary_tree_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
 
     site_positions = _distribute_site_positions(numsites)
     pow2numsites = length(site_positions)
