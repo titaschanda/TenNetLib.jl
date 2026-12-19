@@ -80,7 +80,7 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
             flush(stdout)
         end
 
-        for jj=1:params.nsweeps[ii]
+        for jj = 1 : params.nsweeps[ii]
 
             enerr = fullsweep!(sysenv, eig_solver, swdata;
                                maxdim=maxdim,
@@ -121,7 +121,7 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
                 noise = 0.0
             end
             noise /= noisedecay
-            noise < 100 * Float64_threshold() && (noise = 0)
+            noise < 100 * Float64_threshold() && (noise = 0.0)
         end
     end
     return swdata

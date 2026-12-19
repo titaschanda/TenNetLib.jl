@@ -17,10 +17,6 @@ mutable struct ProjPenalty{T <: ProjEnv} <: AbstractProjEnv
     weight::Float64
 end
 
-const ProjMPO_MPS2 = ProjPenalty{ProjMPO}
-const ProjMPOSum_MPS = ProjPenalty{ProjMPOSum2}
-const ProjCouplingModel_MPS = ProjPenalty{ProjCouplingModel}
-
 #################################################################################
 
 """

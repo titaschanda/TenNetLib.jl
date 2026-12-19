@@ -173,9 +173,6 @@ function _initCouplingModel(os::OpStrings{T1},
     os = bosonize(os, sites)
     os = mergeterms(os)
     os = removeIdsZeros(os) # Terms may cancel each other after merging
-    if isempty(os)
-        error("`CouplingModel()`: No non-zero term in OpStrings !!")
-    end
     
     for term in os
         
@@ -289,6 +286,9 @@ function CouplingModel(os::OpStrings{T1},
                        chunksize::Int = 12
                        )::CouplingModel{T2} where {T1 <: Number, T2}
 
+    if isempty(mergeterms(removeIdsZeros(os)))
+        error("`CouplingModel()`: No non-zero term in OpStrings !!")
+    end
     terms = _initCouplingModel(os, sites;
                                merge,
                                maxdim,
@@ -359,13 +359,15 @@ end
 """
     function CouplingModel(mpos::MPO...)
 
-Constructs `CouplingModel` from a collection of `MPO`s. Different MPO terms can be contracted
-in parallel during different MPS/LFTN algorithms. Useful for LFTN codes.
+Constructs `CouplingModel` from a collection of `MPO`s, each kept as one term. The terms can
+be contracted in parallel (see `using_threaded_loop`).
 """
 function CouplingModel(mpos::MPO...)::CouplingModel
 
     sites = dag.(siteinds(first, first(mpos); plev = 0))
-    @assert all(mpo -> dag.(siteinds(first, mpo; plev = 0)) == sites, mpos)
+    if !all(mpo -> dag.(siteinds(first, mpo; plev = 0)) == sites, mpos)
+        error("`CouplingModel()`: The MPOs have different sites !!")
+    end
     
     numsites = length(sites)
     terms::Vector{IDTensors} = Vector{IDTensors}(undef, numsites)

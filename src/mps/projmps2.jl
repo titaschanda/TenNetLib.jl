@@ -1,4 +1,4 @@
-    
+
 #################################################################################
 
 """
@@ -44,9 +44,6 @@ Constructor of `ProjMPS2`.
 function ProjMPS2(M::MPS)::ProjMPS2
     return ProjMPS2(0, length(M) + 1, 2, M, Vector{ITensor}(undef, length(M)), nothing)
 end
-
-ProjMPS2(lpos::Int, rpos::Int, nsite::Int, M::MPS, LR::Vector{ITensor}) =
-    ProjMPS2(lpos, rpos, nsite, M, LR, nothing)
 
 #################################################################################
 

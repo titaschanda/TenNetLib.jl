@@ -100,17 +100,14 @@ function product(P::ProjMPOSum2, v::ITensor)::ITensor
     return Pv
 end
 
+#################################################################################
+
 function invalidate_env!(P::ProjMPOSum2, first::Int, last::Int)
     for p in P.PHs
         invalidate_env!(p, first, last)
     end
     return P
 end
-
-
-#################################################################################
-
-Base.size(P::ProjMPOSum2) = Base.size(P.PHs[begin])
 
 #################################################################################
 

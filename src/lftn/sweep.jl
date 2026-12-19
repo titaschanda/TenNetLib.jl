@@ -46,8 +46,6 @@ Perform a fullsweep of the loop-free tensor network by `solver`.
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The list of nodes as the path to
    be followed during a (half)sweep. Must contain every node of the network. For the next
    halfsweep the reverse path is followed.
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for future
-   functionality.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -92,9 +90,6 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
 
-    # time_step for future
-    time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)
-
     # SVD/Decomp Algs
     maxdim::Int = get(kwargs, :maxdim, typemax(Int))
     mindim::Int = get(kwargs, :mindim, 1)
@@ -137,7 +132,6 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
             for node in [sweeppath; reverse(sweeppath)]
                 energy =  update_position!(sysenv, solver, node;
                                            kwargs...,
-                                           time_step = time_step,
                                            normalize = normalize,
                                            maxdim = maxdim,
                                            mindim = mindim,
@@ -161,7 +155,6 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                 if node == central_node
                     energy =  update_position!(sysenv, solver, node;
                                                kwargs...,
-                                               time_step = time_step,
                                                normalize = normalize,
                                                maxdim = maxdim,
                                                mindim = mindim,
@@ -201,7 +194,6 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
                         energy =  update_position!(sysenv, solver, newnode;
                                                    kwargs...,
-                                                   time_step = time_step,
                                                    normalize = normalize,
                                                    maxdim = newmaxdim,
                                                    mindim = mindim,

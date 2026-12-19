@@ -97,7 +97,9 @@ function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
     oversample::Int = get(kwargs, :oversample, 10)
 
     N = length(phi)
-    @assert siteinds(phi) == siteinds(H)
+    if siteinds(phi) != siteinds(H)
+        error("`applyH()`: The MPS and the `CouplingModel` have different sites !!")
+    end
     sketchdim = maxdim > typemax(Int) - oversample ? typemax(Int) : maxdim + oversample
     bra = _random_bra(siteinds(H), sketchdim)
 

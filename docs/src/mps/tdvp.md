@@ -19,8 +19,8 @@ sweeperror(engine::TDVPEngine)
 krylov_extend!(engine::TDVPEngine; kwargs...)
 sweepdata(engine::TDVPEngine)
 abstime(engine::TDVPEngine)
-updateH!(engine::TDVPEngine, H::T; recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}
-updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS}; weight::Float64, recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS}; weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 Base.copy(engine::TDVPEngine)
 ```
 

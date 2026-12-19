@@ -151,7 +151,7 @@ function measure(::Type{T}, psi::MPS,
         hasind(opten, siteind(psi, pos)') &&
         ndims(opten) == 2
     if !pass
-        error("`measure`: Error in operator tensors !!")
+        error("`measure()`: Error in operator tensors !!")
     end
     removeqn = !hasqns(opten) && hasqns(psi) ? true : false
     

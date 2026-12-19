@@ -350,7 +350,7 @@ function _update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
                                  calc_energy,
                                  kwargs...)
     else
-        error("`update_position()` with `nsite=$nsite` not implemented !!")
+        error("`update_position!()`: `nsite=$nsite` is not implemented !!")
     end    
 end
 

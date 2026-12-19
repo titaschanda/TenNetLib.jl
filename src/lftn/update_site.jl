@@ -3,7 +3,6 @@
 
 """
     function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode;
-                              time_step::Union{Float64, ComplexF64, Nothing} = nothing,
                               normalize::Bool = true,
                               maxdim::Int = typemax(Int),
                               mindim::Int = 1,
@@ -19,7 +18,6 @@ Moves the orthogonality center to `node` and updates the tensor at `node` by `so
  - `node::LFTNNode`: The node to be updated.
 
 #### Named arguments and their default values:
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for future functionality.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -40,7 +38,6 @@ See the documentation of KrylovKit.jl.
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
 """
 function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode;
-                          time_step::Union{Float64, ComplexF64, Nothing} = nothing,
                           normalize::Bool = true,
                           maxdim::Int = typemax(Int),
                           mindim::Int = 1,
@@ -59,7 +56,7 @@ function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node
 
     phi = sysenv.psi[node]
 
-    energy, phi = solver(sysenv, phi, time_step; kwargs...)
+    energy, phi = solver(sysenv, phi, nothing; kwargs...)
     sysenv.psi[node] = phi
     return energy
 end

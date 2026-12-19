@@ -169,29 +169,24 @@ abstime(engine::TDVPEngine) = engine.abstime
 #################################################################################
 
 """
-    function updateH!(engine::TDVPEngine, H::T;
-                      recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+    function updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
 Update Hamiltonian `H` in `engine::TDVPEngine`. All the environments are recalculated.
-The old option `recalcEnv = false` is deprecated and has no effect.
 """
-updateH!(engine::TDVPEngine, H::T;
-         recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
-    updateH!(engine.sysenv, H; recalcEnv)
+updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
+    updateH!(engine.sysenv, H)
 
 #################################################################################
 
 """
     function updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS};
-                      weight::Float64,
-                      recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+                      weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
 Update Hamiltonian `H` in `engine::TDVPEngine`. All the environments are recalculated.
 """
 updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS};
-         weight::Float64,
-         recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
-             updateH!(engine.sysenv, H, Ms; weight, recalcEnv)
+         weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
+             updateH!(engine.sysenv, H, Ms; weight)
 
 #################################################################################
 

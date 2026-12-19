@@ -10,7 +10,7 @@ StateEnvs
 getpsi(sysenv::StateEnvs)
 getenv(sysenv::StateEnvs)
 StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
-updateH!(sysenv::StateEnvs{<:ProjEnv}, H; recalcEnv::Bool = true)
+updateH!(sysenv::StateEnvs{<:ProjEnv}, H)
 move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)
 nsite(sysenv::StateEnvs{<:ProjEnv})
 set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)

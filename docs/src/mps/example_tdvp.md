@@ -80,7 +80,7 @@ end
 
 ## Time-evolution with time-dependent Hamiltonian
 
-For time-dependent Hamiltonian, [`updateH!`](@ref updateH!(engine::TDVPEngine, H::T; recalcEnv::Bool = true) where T <: Union{MPO, Vector{MPO}, CouplingModel}) can be used.
+For time-dependent Hamiltonian, [`updateH!`](@ref updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}) can be used.
 
 ```
 using ITensors
@@ -141,5 +141,4 @@ end
 **Note 1**: The above example for time-dependent Hamiltonian is very crude. In real situations,
 the update in the Hamiltonian should be done with proper care.
 
-**Note 2**: `updateH!` always recalculates all the environments. The old option `recalcEnv = false`
-is deprecated and has no effect.
+**Note 2**: `updateH!` always recalculates all the environments.

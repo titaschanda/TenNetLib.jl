@@ -4,8 +4,8 @@
 function _parity_sign(P::Vector{Int})::Int
     L = length(P)
     s = +1
-    for i in 1:L, j in (i + 1):L
-        (P[j] != P[i]) && (s *= sign(P[j] - P[i]))
+    for ii = 1 : L, jj = ii + 1 : L
+        (P[jj] != P[ii]) && (s *= sign(P[jj] - P[ii]))
     end
     return s
 end
@@ -14,16 +14,16 @@ end
 
 """
     function bosonize(oppair::Vector{Pair{String, Int}},
-                      sites::Vector{Index})
+                      sites::Vector{Index{T}}) where T
 
 Given a string of operator names with positions in the form of `Vector{Pair{String, Int}}`
 "bosonizes" the operator string by putting the Jordan-Wigner string "F" at appropriate places.
 
-#### Arguments
+#### Arguments:
  - `oppair::Vector{Pair{String, Int}}`: Input string of operator names with positions.
- - `sites::Vector{Index}`: The entire site `Index`s as per ITensors' convention.
+ - `sites::Vector{Index{T}}`: The entire site `Index`s as per ITensors' convention.
 
-#### Return values
+#### Return values:
  - `::Int`: Even (+1) or odd (-1) permutation.
  - `::Vector{Pair{String, Int}}`:  modified string of operator names and positions.
 """

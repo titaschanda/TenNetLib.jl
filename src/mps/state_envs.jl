@@ -114,22 +114,16 @@ _has_center(sysenv::StateEnvs{<:ProjEnv}, pos::Int)::Bool =
     function updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Float64)
 
 Update Hamiltonian `H` in `sysenv::StateEnvs`. All the environments are recalculated.
-
-**Note:** The old option `recalcEnv = false` is deprecated. It is accepted, but it prints a
-warning and has no effect.
 """
-updateH!(sysenv::StateEnvs{<:ProjEnv}, H; recalcEnv::Bool = true) =
-    _replace_env!(sysenv, _build_env(sysenv.psi, H), recalcEnv)
+updateH!(sysenv::StateEnvs{<:ProjEnv}, H) =
+    _replace_env!(sysenv, _build_env(sysenv.psi, H))
 
-updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Float64, recalcEnv::Bool = true) =
-    _replace_env!(sysenv, _build_env(sysenv.psi, H, Ms, weight), recalcEnv)
+updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Float64) =
+    _replace_env!(sysenv, _build_env(sysenv.psi, H, Ms, weight))
 
-function _replace_env!(sysenv::StateEnvs{<:ProjEnv}, PH::ProjEnv, recalcEnv::Bool)
-    if !recalcEnv
-        @warn "`updateH!()`: `recalcEnv=false` is deprecated, all the environments are recalculated !!" maxlog=1
-    end
+function _replace_env!(sysenv::StateEnvs{<:ProjEnv}, PH::ProjEnv)
     if typeof(PH) != typeof(sysenv.PH)
-        error("`updateH!()` :: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
+        error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
     end
     # An environment given by the user may already hold environments of another state
     invalidate_env!(PH, 1, length(sysenv))

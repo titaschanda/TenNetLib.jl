@@ -64,22 +64,8 @@ export
     contract,
     product,
 
-    # mps/projpenalty.jl: old name, alias of `ProjPenalty{ProjMPO}`
-    ProjMPO_MPS2,
-    nsite,
-    set_nsite!,
-    product,
-    position!,
-
     # mps/projmposum2.jl
     ProjMPOSum2,
-    nsite,
-    set_nsite!,
-    product,
-    position!,
-
-    # mps/projpenalty.jl: old name, alias of `ProjPenalty{ProjMPOSum2}`
-    ProjMPOSum_MPS,
     nsite,
     set_nsite!,
     product,
@@ -91,13 +77,6 @@ export
     set_nsite!,
     nsite,
     product,
-
-    # mps/projpenalty.jl: old name, alias of `ProjPenalty{ProjCouplingModel}`
-    ProjCouplingModel_MPS,
-    nsite,
-    set_nsite!,
-    product,
-    position!,
 
     # mps/projenv.jl
     ProjEnv,

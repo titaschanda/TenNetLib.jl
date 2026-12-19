@@ -34,9 +34,6 @@ ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M,
                                                         Vector{IDTensors}(undef, length(M)),
                                                         nothing)
 
-ProjCouplingModel(lpos::Int, rpos::Int, nsite::Int, M::CouplingModel,
-                  LR::Vector{IDTensors}) = ProjCouplingModel(lpos, rpos, nsite, M, LR, nothing)
-
 #################################################################################
 
 """
@@ -161,13 +158,6 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 uncommon_tensor = haskey(L, id) ? L[id] : P.M[ll+1][id]
                 ind1 = commonind(phi, uncommon_tensor)
                 ind2 = commonind(phi, psi[ll+2])
-
-                # Workaround for 0-site environment
-                if isnothing(ind2)
-                    ind2 = ll == 0 ? uniqueind(phi, uncommon_tensor, siteinds(P.M)) :
-                        uniqueind(phi, psi[ll], siteinds(P.M))
-                end
-                
                 phidag = dag(prime(phi, [ind1, ind2]))
                 phidag *= uncommon_tensor;
                 phidag *= phi;
@@ -252,13 +242,6 @@ function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 uncommon_tensor = haskey(R, id) ? R[id] : P.M[rl-1][id]
                 ind1 = commonind(phi, uncommon_tensor)
                 ind2 = commonind(phi, psi[rl-2])
-
-                # Workaround for 0-site environment
-                if isnothing(ind2)
-                    ind2 = rl == N+1 ? uniqueind(phi, uncommon_tensor, siteinds(P.M)) :
-                        uniqueind(phi, psi[rl], siteinds(P.M))
-                end
-                
                 phidag = dag(prime(phi, [ind1, ind2]))     
                 phidag *= uncommon_tensor;
                 phidag *= phi;
@@ -457,7 +440,7 @@ function product(P::ProjCouplingModel, v::ITensor)::ITensor
                 "(1) You are trying to multiply the ProjCouplingModel with the $(nsite(P))-site ",
                 "wave-function at the wrong position.\n",
                 "(2) `orthogonalize!` was called, changing the MPS without updating ",
-                "the ProjMPO.\n\n",
+                "the environment.\n\n",
                 "P*v inds: $(inds(Pv)) \n\n",
                 "v inds: $(inds(v))",
             ),
@@ -505,10 +488,10 @@ end
 
 function ITensorMPS.noiseterm(P::ProjCouplingModel, phi::ITensor, ortho::String)::ITensor
     if nsite(P) != 2
-        error("noise term only defined for 2-site ProjMPO")
+        error("`noiseterm()`: Only defined for `nsite = 2` !!")
     end
     if ortho != "left" && ortho != "right"
-        error("In noiseterm, got ortho = $ortho, only supports `left` and `right`")
+        error("`noiseterm()`: `ortho` must be \"left\" or \"right\", not \"$ortho\" !!")
     end
     
     site = ortho == "left" ? first(site_range(P)) : last(site_range(P))

@@ -100,7 +100,7 @@ const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :sv
                           :solver_which_eigenvalue])
 
 # All the options of the LFTN functions that are passed down through `kwargs...`
-const _lftn_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
+const _lftn_options = Set([:normalize, :maxdim, :mindim, :cutoff, :svd_alg,
                           :noise, :expand_dim, :max_expand_dim, :expand_numiter, :sweeppath,
                           :linkwise_maxdim, :outputlevel, :weight, :energyErrGoal,
                           :ishermitian, :solver_tol, :solver_krylovdim, :solver_maxiter,

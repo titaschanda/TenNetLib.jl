@@ -78,7 +78,7 @@ Base.length(opstr::OpString) = Base.length(opstr.ops)
     function Base.isless(opstr1::OpString{T1},
                          opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
 
-Comparisons between two `OpStrings` required for sorting.
+Comparison between two `OpString`s, used for sorting.
 """
 function Base.isless(opstr1::OpString{T1},
                      opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
@@ -218,10 +218,6 @@ Base.:+(os::OpStrings,
         term::Tuple{Vararg{Pair{String, Int}}}) = add!(copy(os), term)
 
 Base.:+(os::OpStrings, term::Pair{String, Int}) = add!(copy(os), term)
-
-Base.:+(os::OpStrings, 
-        coeff::Number, 
-        ops::Vector{Pair{String, Int}}) = add!(copy(os), coeff, ops)
 
 Base.:+(os::OpStrings, ops::Vector{Pair{String, Int}}) = add!(copy(os), ops)
 

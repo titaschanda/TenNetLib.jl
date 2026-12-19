@@ -16,10 +16,10 @@ Holds parameters to control DMRG sweeps of an MPS or a loop-free tensor network.
  - `nsweeps::Vector{Int}`: Number of sweeps to be performed at each stages of DMRG.
  - `cutoff::Vector{Float64}`: Cutoff for SVD truncation at each stages of DMRG.
  - `noise::Vector{Float64}`: Noise level at each stages of DMRG.
- - `noisedecay::Vector{Float64}`: Decay of noise level at each states of DMRG.
+ - `noisedecay::Vector{Float64}`: Decay of noise level at each stage of DMRG.
    Noise is divided by `noisedecay` after each sweep.
  - `disable_noise_after::Vector{Int}`: Switch off noise after this many sweeps at each
-states of DMRG.
+   stage of DMRG.
 
 All these `Vector`s must have same dimension.
 """
@@ -62,11 +62,11 @@ Constructor for `DMRGParams`. Takes only named arguments.
    at each stages of DMRG. If a number, `cutoff` remains same throughout the DMRG simulation.
  - `noise::Union{Real, Vector{<:Real}} = 0.0`: Noise level at each stages of DMRG.
    If a number, initial `noise` remains same throughout the DMRG simulation.
- - `noisedecay::Union{Real, Vector{<:Real}} = 1.0`: Decay of noise level at each states
+ - `noisedecay::Union{Real, Vector{<:Real}} = 1.0`: Decay of noise level at each stage
    of DMRG. Noise is divided by `noisedecay` after each sweep. If a number, `noisedecay`
    remains same throughout the DMRG simulation.
  - `disable_noise_after::Union{Int, Vector{Int}} = typemax(Int)`: Switch off noise after this
-   many sweeps at each states of DMRG. If `Int`, `disable_noise_after` remains same throughout the
+   many sweeps at each stage of DMRG. If `Int`, `disable_noise_after` remains same throughout the
    DMRG simulation.
 """
 function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int}, 
@@ -92,7 +92,7 @@ function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int},
         length(disable_noise_afterVec)
     
     if !sanitycheck
-        error(string("`DMRGParams()` :: Size mismatch in input vectors !! \n",
+        error(string("`DMRGParams()`: Size mismatch in input vectors !! \n",
                      "Lengths of `maxdim` and `nsweeps` must be same !!\n",            
                      "`cutoff`, `noise`, `noisedecay`, `disable_noise_after` ",
                      "can be either scalar or vector having length = `length(maxdim)` !!"))
@@ -180,7 +180,7 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
         end
 
         
-        for jj=1:params.nsweeps[ii]  
+        for jj = 1 : params.nsweeps[ii]
             
             enerr, enterr = fullsweep!(sysenv, eig_solver, nsite, swdata; 
                                        maxdim=maxdim,
@@ -226,7 +226,7 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                 noise = 0.0
             end
             noise /= noisedecay
-            noise < 100 * Float64_threshold() && (noise = 0)
+            noise < 100 * Float64_threshold() && (noise = 0.0)
         end
     end
     return swdata
