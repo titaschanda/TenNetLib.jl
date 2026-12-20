@@ -206,7 +206,8 @@ function _bond_spectrum(psi::AbstractLFTN, link::LFTNLink,
     _check_link(fname, psi, link)
     node, nextnode = link.first, link.second
 
-    orthogonalize!(psi, node)
+    # No truncation: zero weights, e.g. the states added by GSE, are kept
+    orthogonalize!(psi, node; normalize = false, cutoff = 0.0)
     _, _, _, spec = svd(psi[node], uniqueinds(psi[node], psi[nextnode]))
 
     return spec.eigs
@@ -221,7 +222,8 @@ function _bond_spectrum_by_charge(psi::AbstractLFTN,
     end
     node, nextnode = link.first, link.second
 
-    orthogonalize!(psi, node)
+    # No truncation: zero weights, e.g. the states added by GSE, are kept
+    orthogonalize!(psi, node; normalize = false, cutoff = 0.0)
     U, S, _ = svd(psi[node], uniqueinds(psi[node], psi[nextnode]))
     # The index between U and S, as it appears in U
     u = commonind(U, S)

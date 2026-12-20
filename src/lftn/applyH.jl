@@ -74,8 +74,13 @@ end
 function applyH(P::LFTNProjPenalty, phi::AbstractLFTN; kwargs...)::AbstractLFTN
     maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi) + 2)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
+    return _add_penalty(P, phi, _applyH(P.PH, phi; kwargs...), maxdim, cutoff)
+end
 
-    states = AbstractLFTN[_applyH(P.PH, phi; kwargs...)]
+# `Hphi` plus `weight * <M|phi> |M>` for each penalty state `M` of `P`
+function _add_penalty(P::LFTNProjPenalty, phi::AbstractLFTN, Hphi::AbstractLFTN,
+                      maxdim::Int, cutoff::Float64)::AbstractLFTN
+    states = AbstractLFTN[Hphi]
     for proj in P.projs
         overlap = inner(proj.M, phi)
         abs(overlap) > Float64_threshold() && push!(states, (P.weight * overlap) * proj.M)
@@ -129,10 +134,9 @@ function _operator_of(fname::String, phi::AbstractLFTN, P::LFTNProjCouplingModel
                       operator_cutoff::Float64; cache_operator::Bool = true)::LFTNO
     if cache_operator && !isnothing(P.opcache) && first(P.opcache) == operator_cutoff
         op = last(P.opcache)
-        if op.graph == phi.graph && op.nodesites == phi.nodesites && siteinds(op) == siteinds(phi)
-            return op
-        end
+        _same_structure(op, phi) && return op
     end
+    _check_env_structure(fname, P, phi)
     terms = IDTensors[get(P.tensors.tensors, LFTNLink((0, n), sitenode(phi, n)), IDTensors())
                       for n = 1 : numsites(phi)]
     op = _compress_lftno(_lftno_from_terms(phi, terms), operator_cutoff)

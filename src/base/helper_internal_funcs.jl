@@ -20,8 +20,8 @@ function _divide_by_chunksize(vec::Vector{T}, size::Int)::Vector2{T} where T
     n = length(vec)
     numchunks, leftover = divrem(n, size)
     subvectors = Vector{T}[]
-    for i in 1 : numchunks
-        push!(subvectors, vec[(i-1)*size + 1 : i * size])
+    for ii = 1 : numchunks
+        push!(subvectors, vec[(ii-1)*size + 1 : ii * size])
     end
 
     leftover == 1 && push!(subvectors, T[vec[end]])
@@ -106,17 +106,22 @@ end
 #################################################################################
 
 # Shrinks the QN blocks so that their total dimension is at most `maxdim`: in proportion to
-# their dimensions, each kept block at least 1. With more blocks than `maxdim`, the largest
-# `maxdim` blocks are kept.
-function _cap_blockdims(blocks::QNBlocks, maxdim::Int)::QNBlocks
+# their dimensions, each kept block at least 1. With more blocks than `maxdim`, only `maxdim`
+# blocks are kept, with one state each: the block with the QN `keep` (if given and present)
+# and the largest others.
+function _cap_blockdims(blocks::QNBlocks, maxdim::Int,
+                        keep::Union{Nothing, QN} = nothing)::QNBlocks
     blockdims = Int[x.second for x in blocks]
     total = sum(blockdims; init = 0)
     total <= maxdim && return blocks
     if length(blocks) > maxdim
-        keep = sort(sortperm(blockdims; rev = true)[1 : maxdim])
-        return QNBlocks([blocks[ii].first => 1 for ii in keep])
+        order = sortperm(blockdims; rev = true)
+        kref = isnothing(keep) ? nothing : findfirst(x -> x.first == keep, blocks)
+        !isnothing(kref) && (order = [kref; filter(!=(kref), order)])
+        return QNBlocks([blocks[ii].first => 1 for ii in sort(order[1 : maxdim])])
     end
-    blockdims = max.(1, Int.(floor.(maxdim .* blockdims ./ total)))
+    # In floating point, as `maxdim` times a dimension may not fit in an `Int`
+    blockdims = max.(1, floor.(Int, Float64(maxdim) .* blockdims ./ total))
     while sum(blockdims) > maxdim
         kk = argmax(blockdims)
         blockdims[kk] -= 1
@@ -227,6 +232,27 @@ function indexintersection(inds1::Vector{Index{QNBlocks}},
 
     !isnothing(maxdim) && (newblocks = _cap_blockdims(newblocks, maxdim))
     return Index(newblocks; dir = dir(combind1), kwargs...)
+end
+
+#################################################################################
+
+# Cutoff of Global Subspace Expansion at a bond with `numstates` candidate states: at least
+# the rounding errors of the projection out of the present basis, so that `cutoff = 0` does
+# not add directions made of rounding errors, which may lie in the present basis
+_gse_cutoff(extension_cutoff::Float64, numstates::Int)::Float64 =
+    max(extension_cutoff, numstates * Float64_threshold())
+
+#################################################################################
+
+# The end of the group of (nearly) degenerate weights that contains the `n`-th largest of
+# `eigs` (sorted, largest first), with the criterion of the truncation of NDTensors (relative
+# difference below 1e-3)
+function _degenerate_group_end(eigs::Vector{Float64}, n::Int)::Int
+    n = min(n, length(eigs))
+    while n >= 1 && n < length(eigs) && abs(eigs[n] - eigs[n + 1]) < 1e-3 * eigs[n]
+        n += 1
+    end
+    return n
 end
 
 #################################################################################

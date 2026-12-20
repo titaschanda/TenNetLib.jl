@@ -16,6 +16,8 @@ following methods:
  - `invalidate_env!(P, link::LFTNLink)`: Discard the environment of `link`, whose tensors
    have changed.
  - `invalidate_env!(P)`: Discard all the environments.
+ - `applyH(P, phi::AbstractLFTN; kwargs...)`: Optional, only for Global Subspace Expansion
+   (`krylov_extend!`); returns ``H|\\phi\\rangle`` as a network.
 
 #### Example:
     import ITensorMPS: position!
@@ -64,8 +66,6 @@ mutable struct LFTNProjCouplingModel <: AbstractLFTNProjEnv
     tensors::_LinkTensors
     opcache::Union{Nothing, Tuple{Float64, LFTNO}}
 end
-
-LFTNProjCouplingModel(tensors::_LinkTensors) = LFTNProjCouplingModel(tensors, nothing)
 
 LFTNProjCouplingModel(psi::AbstractLFTN, M::CouplingModel) =
     LFTNProjCouplingModel(_LinkTensors(psi, M), nothing)
@@ -122,6 +122,37 @@ product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor) =
 
 #################################################################################
 
+# Whether two networks (or a network and an operator) have the same graph, sites and nodes of
+# the sites
+_same_structure(x, y)::Bool =
+    x.graph == y.graph && x.nodesites == y.nodesites && siteinds(x) == siteinds(y)
+
+# Checks that the environment `P` was built for a network with the structure of `psi`. A
+# user-defined environment is not checked.
+_check_env_structure(fname::String, P::AbstractLFTNProjEnv, psi::AbstractLFTN)::Nothing =
+    nothing
+
+# The terms of a `CouplingModel` are kept on the links of the sites of the network that built
+# the environment
+function _check_env_structure(fname::String, P::LFTNProjCouplingModel,
+                              psi::AbstractLFTN)::Nothing
+    numfound = 0
+    for n = 1 : numsites(psi)
+        terms = get(P.tensors.tensors, LFTNLink((0, n), sitenode(psi, n)), nothing)
+        isnothing(terms) && continue
+        numfound += 1
+        if !all(t -> hasind(t, siteind(psi, n)), values(terms))
+            error("`$fname()`: The network and the environment have different sites !!")
+        end
+    end
+    if numfound != count(_issitelink, keys(P.tensors.tensors))
+        error("`$fname()`: The network does not have the structure of the environment !!")
+    end
+    return nothing
+end
+
+#################################################################################
+
 """
     mutable struct ProjLFTNO <: AbstractLFTNProjEnv
         tensors::_LinkOp
@@ -149,6 +180,13 @@ ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO) =
 Shallow copy of `ProjLFTNO`.
 """
 Base.copy(env::ProjLFTNO) = ProjLFTNO(Base.copy(env.tensors))
+
+function _check_env_structure(fname::String, P::ProjLFTNO, psi::AbstractLFTN)::Nothing
+    if !_same_structure(P.tensors.H, psi)
+        error("`$fname()`: The network does not have the structure of the operator !!")
+    end
+    return nothing
+end
 
 #################################################################################
 
@@ -213,6 +251,18 @@ end
 LFTNProjPenalty(psi::AbstractLFTN, PH::AbstractLFTNProjEnv, Ms::Vector{<:AbstractLFTN};
                 weight::Float64 = 1.0) =
                     LFTNProjPenalty(PH, _LinkProj[_LinkProj(psi, x) for x in Ms], weight)
+
+#################################################################################
+
+function _check_env_structure(fname::String, P::LFTNProjPenalty, psi::AbstractLFTN)::Nothing
+    _check_env_structure(fname, P.PH, psi)
+    for proj in P.projs
+        if !_same_structure(proj.M, psi)
+            error("`$fname()`: The network does not have the structure of the penalty states !!")
+        end
+    end
+    return nothing
+end
 
 #################################################################################
 

@@ -55,8 +55,8 @@ needs changes where it uses trees or the removed names below.
  - `TDVPEngine` holds an MPS or a loop-free network: `TDVPEngine{T, S}`, with the methods of
    MPS restricted to `TDVPEngine{<:ProjEnv}`.
  - New schedule of dynamic TDVP: Global Subspace Expansion at the first and at every
-   `extendat`-th sweep, and a choice between single-site and two-site updates at each bond
-   from the new option `dynamic_threshold`.
+   `extendat`-th sweep (never with `extendat = -1`), and a choice between single-site and
+   two-site updates at each bond from the new option `dynamic_threshold`.
  - `MPO(os, sites)` is built like `MPO(::OpSum, sites)` of ITensorMPS, and takes only `cutoff`
    and `maxdim`.
  - Removed: the `recalcEnv` keyword argument of `updateH!`, the 5-argument constructors of
@@ -74,3 +74,32 @@ needs changes where it uses trees or the removed names below.
    networks, and options that were not checked.
  - `random_bttn` and `random_lftn` with QNs and small `linkdims` could return a network of
    norm zero. The link dimensions with QNs are now at most `linkdims`.
+ - `entropy` and `bond_spectrum` of a network truncated it while moving its orthogonality
+   center, which removed most of the states added by `krylov_extend!`.
+ - `time_step` or `reverse_step` given to `dmrg!` (or to a sweep with `eig_solver`) failed
+   deep inside the solver; they now raise an error, as do `time_step` and `reverse_step`
+   given to `tdvpsweep!`, which sets them itself.
+ - `StateEnvs` built from an environment of another state reused its environments.
+ - The sweeps of an MPS of one site failed with an unclear error; they now raise a clear
+   one.
+ - `extendat = 0` failed with a division error; it now raises an error, and `extendat = -1`
+   turns the expansion off.
+ - A `CouplingModel` with `chunksize < 2` never finished; it now raises an error.
+ - A `CouplingModel` whose terms cancel only after the Jordan-Wigner strings are added is
+   rejected.
+ - The `LFTN` constructor checks the structure of the network.
+ - A gate that changes the QN sector of a network whose dummy QN index points out gave a
+   tensor with a nonzero flux.
+ - Penalty states with QNs work with a dense network.
+ - `random_lftn` with QNs could overflow on a node with three or more large subtrees.
+ - With `extension_cutoff = 0`, the Global Subspace Expansion could add directions made of
+   rounding errors.
+ - `inner` of two networks in the same sector whose dummy QN indices point in opposite
+   directions returned zero.
+ - A `sweeppath` with a repeated node is rejected; single-site TDVP evolved such a node twice.
+ - `StateEnvs` and `updateH!` reject an environment built for a network of another structure.
+ - The `BTTN` constructor checks the structure of the network, as the `LFTN` constructor does;
+   both reject a network with QNs but without its dummy QN index.
+ - The sum of a network with QNs and a dense one raises a clear error.
+ - `dmrg!` rejects the options of the dynamic sweeps (`extendat`, `eigthreshold`,
+   `dynamic_threshold`), which it ignored.

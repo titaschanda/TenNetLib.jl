@@ -124,7 +124,8 @@ engine = TDVPEngine(psi0, H)
 for step = 1 : 100
     if step == 1 || step % 5 == 0
         # expand, then evolve without truncation by cutoff
-        krylov_extend!(engine; extension_krylovdim = 3, extension_applyH_maxdim = 128)
+        krylov_extend!(engine; extension_krylovdim = 3, extension_applyH_maxdim = 128,
+                       extension_maxdim = 32)
         tdvpsweep!(engine, -im * dt; nsite = 1, maxdim = 128, cutoff = 0.0)
     else
         tdvpsweep!(engine, -im * dt; nsite = 1, maxdim = 128, cutoff = 1e-12)
@@ -146,14 +147,15 @@ default of `tdvpsweep!`, the update is chosen bond by bond (see [`dynamic_fullsw
 GSE is part of the dynamic sweeps. At the first sweep, and with `extendat = n` also at the
 sweeps $n$, $2n$, $3n$ and so on, `tdvpsweep!` performs a Global Subspace Expansion followed by a
 single-site sweep without truncation by `cutoff`, as in the example above. With the default,
-`extendat = nothing`, the expansion is done only at the first sweep. The options of `krylov_extend!`, such as
-`extension_krylovdim` and `extension_applyH_maxdim`, are given to `tdvpsweep!`:
+`extendat = nothing`, the expansion is done only at the first sweep; `extendat = -1` turns it
+off. The options of `krylov_extend!`, such as `extension_krylovdim`, `extension_applyH_maxdim`
+and `extension_maxdim`, are given to `tdvpsweep!`:
 
 ```julia
 engine = TDVPEngine(psi0, H)
 for step = 1 : 100
     tdvpsweep!(engine, -im * dt; nsite = "dynamic", maxdim = 128, cutoff = 1e-12,
-               extendat = 5, extension_krylovdim = 3)
+               extendat = 5, extension_krylovdim = 3, extension_maxdim = 32)
 end
 ```
 

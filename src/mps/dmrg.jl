@@ -204,6 +204,10 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
         haskey(kwargs, key) &&
             error("`dmrg!()`: `$key` must be given in `DMRGParams`, not as an option !!")
     end
+    for key in (:extendat, :eigthreshold, :dynamic_threshold)
+        haskey(kwargs, key) &&
+            error("`dmrg!()`: `$key` is an option of the dynamic sweeps only !!")
+    end
 
     outputlevel = get(kwargs, :outputlevel, 1)
     enerrgoal = get(kwargs, :energyErrGoal, nothing)

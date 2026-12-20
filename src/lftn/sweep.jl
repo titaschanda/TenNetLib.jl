@@ -14,19 +14,9 @@ the top node `(numlayers, 1)` of a `BTTN`.
 """
 function default_sweeppath(psi::AbstractLFTN)::Vector{LFTNNode}
     sweeppath = Vector{LFTNNode}()
-    _depth_first_path!(sweeppath, psi.graph, find_eccentric_central_node(psi.graph), LFTNNode())
+    _subtree_dfs!(sweeppath, psi.graph, Set(psi.graph.nodes),
+                  find_eccentric_central_node(psi.graph), LFTNNode())
     return sweeppath
-end
-
-#################################################################################
-
-function _depth_first_path!(path::Vector{LFTNNode}, graph::Graph{LFTNNode},
-                            node::LFTNNode, parent::LFTNNode)::Nothing
-    push!(path, node)
-    for nextnode in sort(collect(graph[node]))
-        nextnode != parent && _depth_first_path!(path, graph, nextnode, node)
-    end
-    return nothing
 end
 
 #################################################################################
@@ -48,7 +38,7 @@ or single-site TDVP with `exp_solver` and `time_step`.
 #### Named arguments and their default values:
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
    first half of the sweep; the second half follows the reverse order. Must contain every
-   node of the network and no other node.
+   node of the network once and no other node.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -64,7 +54,9 @@ or single-site TDVP with `exp_solver` and `time_step`.
  - `expand_numiter::Int = 4`: Number of alternate updates of the two nodes of an expanded
    link. Must be at least 2.
  - `linkwise_maxdim::Union{Nothing, Dict{LFTNLink, Int}} = nothing`: Maximum bond dimension
-   of particular links. Used only when `noise > 0`.
+   of particular links, below `maxdim`. Used only when `noise > 0`. A link is truncated to
+   `maxdim` whenever the orthogonality center moves over it, so a value above `maxdim` has
+   no lasting effect.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
  - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for single-site TDVP,
@@ -95,10 +87,12 @@ See the documentation of KrylovKit.jl.
 `swdata::SweepData` gets updated.
 
 #### Example:
+    # ten sweeps of DMRG, the first six with noise, as `dmrg!` does with `DMRGParams`
     sysenv = StateEnvs(psi0, H)
     swdata = SweepData()
     for sweep = 1 : 10
-        fullsweep!(sysenv, eig_solver, swdata; maxdim = 64, noise = sweep <= 6 ? 1e-4 : 0.0)
+        fullsweep!(sysenv, eig_solver, swdata; maxdim = 64, cutoff = 1e-12,
+                   noise = sweep <= 6 ? 1e-4 : 0.0)
     end
 """
 function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData;
@@ -106,8 +100,9 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
     _check_options("fullsweep!", solver, kwargs, _lftn_options)
     sweeppath::Vector{LFTNNode} = get(kwargs, :sweeppath, default_sweeppath(sysenv.psi))
-    if !issetequal(sysenv.psi.graph.nodes, Set(sweeppath))
-        error("`fullsweep!()`: `sweeppath` must contain every node of the network and no other node !!")
+    if !issetequal(sysenv.psi.graph.nodes, Set(sweeppath)) || !allunique(sweeppath)
+        error(string("`fullsweep!()`: `sweeppath` must contain every node of the network once ",
+                     "and no other node !!"))
     end
 
     # One-site TDVP

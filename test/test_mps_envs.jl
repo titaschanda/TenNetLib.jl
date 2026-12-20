@@ -1,0 +1,154 @@
+# MPS: the environments of every form of the Hamiltonian, measurements and applyH, against
+# the exact state vectors
+
+include("helpers.jl")
+
+import TenNetLib: nsite, set_nsite!
+
+# A user-defined environment: another environment shifted by a constant
+struct ShiftedEnv{E} <: AbstractProjEnv
+    PH::E
+    shift::Float64
+end
+Base.length(P::ShiftedEnv) = length(P.PH)
+Base.copy(P::ShiftedEnv) = ShiftedEnv(copy(P.PH), P.shift)
+nsite(P::ShiftedEnv) = nsite(P.PH)
+set_nsite!(P::ShiftedEnv, n::Int) = (set_nsite!(P.PH, n); P)
+position!(P::ShiftedEnv, psi::MPS, pos::Int) = (position!(P.PH, psi, pos); P)
+invalidate_env!(P::ShiftedEnv, first::Int, last::Int) = (invalidate_env!(P.PH, first, last); P)
+product(P::ShiftedEnv, v::ITensor) = product(P.PH, v) + P.shift * v
+
+# The energy of the effective Hamiltonian at every position, for one-site and two-site
+# environments: the largest difference from `eref`
+function worst_energy(sysenv, eref::Float64)::Float64
+    N = length(sysenv)
+    worst = 0.0
+    for ns in (1, 2), pos = 1 : N - ns + 1
+        set_nsite!(sysenv, ns)
+        move_center!(sysenv, pos)
+        position!(sysenv, pos)
+        phi = ns == 1 ? sysenv.psi[pos] : sysenv.psi[pos] * sysenv.psi[pos + 1]
+        e = real(scalar(dag(phi) * product(sysenv, phi))) / norm(phi)^2
+        worst = max(worst, abs(e - eref))
+    end
+    return worst
+end
+
+@testset "MPS: environments and measurements" begin
+    N = 8
+    neel = [isodd(n) ? "Up" : "Dn" for n = 1 : N]
+    half = [isodd(n) ? "Occ" : "Emp" for n = 1 : N]
+    # Site type, terms, sector of the ground state and a state in it
+    models = [("S=1/2", heisenberg(N; J2 = 0.3), [("Sz", 0.0)], neel),
+              ("Fermion", complex_fermions(N), [("N", N / 2)], half)]
+
+    @testset "Environments: energy at every position ($sitetype, qn = $qn)" for
+        (sitetype, terms, _, state) in models, qn in (true, false)
+
+        Random.seed!(1234)
+        s = siteinds(sitetype, N; conserve_qns = qn)
+        sd = removeqns.(s)
+        psi = random_mps(s, state; linkdims = 4)
+        v = statevector(psi)
+        E = real(expectation(v, terms, sd))
+        M = random_mps(s, state; linkdims = 2)
+        Epen = E + 2.0 * abs2(dot(statevector(M), v)) / norm(v)^2
+        k = length(terms) ÷ 2
+        forms = Any[("CouplingModel", coupling_model(terms, s)),
+                    ("MPO", MPO(opstrings(terms), s)),
+                    ("Vector{MPO}", MPO[MPO(opsum(terms[1 : k]), s),
+                                        MPO(opsum(terms[k + 1 : end]), s)])]
+        for (name, H) in forms
+            @test worst_energy(StateEnvs(psi, H), E) < 1e-10
+            @test worst_energy(StateEnvs(psi, H, [M]; weight = 2.0), Epen) < 1e-10
+        end
+        # A user-defined environment, alone and with a penalty state
+        P = ShiftedEnv(ProjMPO(MPO(opsum(terms), s)), 0.7)
+        @test worst_energy(StateEnvs(psi, P), E + 0.7) < 1e-10
+        @test worst_energy(StateEnvs(psi, P, [M]; weight = 2.0), Epen + 0.7) < 1e-10
+        # The environment of another state: its environments are not used
+        other = StateEnvs(random_mps(s, state; linkdims = 4), coupling_model(terms, s))
+        fullsweep!(other, eig_solver, 2, SweepData(); maxdim = 8, outputlevel = 0)
+        sysenv = StateEnvs(psi, getenv(other))
+        set_nsite!(sysenv, 2)
+        position!(sysenv, 1)
+        phi = sysenv.psi[1] * sysenv.psi[2]
+        @test abs(real(scalar(dag(phi) * product(sysenv, phi))) / norm(phi)^2 - E) < 1e-10
+        # updateH! with another Hamiltonian: twice the terms
+        updateH!(sysenv, coupling_model([(2c, o) for (c, o) in terms], s))
+        @test worst_energy(sysenv, 2E) < 1e-10
+        @test_throws ErrorException updateH!(sysenv, MPO(opsum(terms), s))
+    end
+
+    @testset "Measurements on random states (qn = $qn)" for qn in (true, false)
+        Random.seed!(1234)
+        s = siteinds("S=1/2", N; conserve_qns = qn)
+        sd = removeqns.(s)
+        psi = random_mps(s, neel; linkdims = 6)
+        v = statevector(psi)
+        ex(ops) = expectation(v, [(1.0, ops)], sd)
+        @test maximum(abs.(measure(psi, "Sz") - [ex([("Sz", jj)]) for jj = 1 : N])) < 1e-10
+        @test measure(Float64, psi, "Sz"; sites = 2 : 4) ≈ real([ex([("Sz", jj)]) for jj = 2 : 4])
+        @test abs(measure(psi, "Sz", 3) - ex([("Sz", 3)])) < 1e-10
+        @test abs(measure(psi, ["Sz" => 1, "Sz" => 5]) - ex([("Sz", 1), ("Sz", 5)])) < 1e-10
+        @test abs(measure(psi, ["S+" => 6, "S-" => 2]) - ex([("S+", 6), ("S-", 2)])) < 1e-10
+        @test abs(measure(psi, op("Sz", s[4])) - ex([("Sz", 4)])) < 1e-10
+        # Operators as ITensors without QNs on a state with QNs
+        @test abs(measure(psi, [op("Sx", sd[2]), op("Sx", sd[7])]) -
+                  ex([("Sx", 2), ("Sx", 7)])) < 1e-10
+        # Entropy and spectrum at every bond, from the Schmidt values of the vector
+        for b = 1 : N - 1
+            p = schmidt_weights(v, sd, collect(1 : b))
+            @test abs(entropy(copy(psi), b) - entropy_of(p)) < 1e-10
+            spec = sort(bond_spectrum(copy(psi), b); rev = true)
+            @test norm(spec - p[1 : length(spec)]) < 1e-10
+            if qn
+                w = charge_weights(v, sd, collect(1 : b), spin_charge)
+                wb = Dict{Int, Float64}()
+                for (q, e) in bond_spectrum(copy(psi), b; by_charge = true)
+                    wb[val(q, "Sz")] = get(wb, val(q, "Sz"), 0.0) + sum(e)
+                end
+                @test all(abs(get(wb, q, 0.0) - x) < 1e-10 for (q, x) in w)
+            end
+        end
+        @test length(entropy(psi)) == N - 1
+        @test length(bond_spectrum(psi; bonds = [2, 4])) == 2
+        @test_throws ErrorException entropy(psi, 0)
+        @test_throws ErrorException bond_spectrum(psi, N)
+        qn || @test_throws ErrorException bond_spectrum(psi, 2; by_charge = true)
+    end
+
+    @testset "Measurements of fermions" begin
+        Random.seed!(1234)
+        s = siteinds("Fermion", N; conserve_qns = true)
+        sd = removeqns.(s)
+        psi = random_mps(s, half; linkdims = 6)
+        v = statevector(psi)
+        ex(ops) = expectation(v, [(1.0, ops)], sd)
+        # Jordan-Wigner strings, operators in and out of order, two on one site
+        for ops in (["Cdag" => 2, "C" => 6], ["C" => 6, "Cdag" => 2],
+                    ["Cdag" => 1, "Cdag" => 3, "C" => 6, "C" => 8], ["Cdag" => 3, "N" => 3, "C" => 6])
+            @test abs(measure(psi, ops) - ex([(o.first, o.second) for o in ops])) < 1e-10
+        end
+        @test maximum(abs.(measure(psi, "N") - [ex([("N", jj)]) for jj = 1 : N])) < 1e-10
+    end
+
+    @testset "applyH" begin
+        Random.seed!(1234)
+        terms = heisenberg(N; J2 = 0.3)
+        for qn in (true, false)
+            s = siteinds("S=1/2", N; conserve_qns = qn)
+            sd = removeqns.(s)
+            psi = random_mps(s, neel; linkdims = 4)
+            ex = exact_matrix(terms, sd) * statevector(psi)
+            k = length(terms) ÷ 2
+            Hs = MPO[MPO(opsum(terms[1 : k]), s), MPO(opsum(terms[k + 1 : end]), s)]
+            # A CouplingModel, and the environments of a vector of MPOs and of one MPO
+            for H in (coupling_model(terms, s), StateEnvs(psi, Hs).PH,
+                      StateEnvs(psi, MPO(opsum(terms), s)).PH), maxdim in (64, typemax(Int))
+                @test relerr(statevector(applyH(H, psi; maxdim = maxdim)), ex) < 1e-8
+            end
+        end
+    end
+
+end

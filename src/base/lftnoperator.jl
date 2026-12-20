@@ -164,16 +164,17 @@ end
 
 #################################################################################
 
-# Returns the parent of every node except `root`, and the nodes ordered such that every
-# node comes before its parent
-function _rooted_graph(graph::Graph{N}, root::N)::Tuple{Dict{N, N}, Vector{N}} where N
+# Parent of each node of the connected subtree `sub` of `graph` rooted at `root`, and the
+# nodes of `sub`, children first (the root is last)
+function _rooted_subtree(graph::Graph{N}, sub::Set{N},
+                         root::N)::Tuple{Dict{N, N}, Vector{N}} where N
     parent = Dict{N, N}()
     order = N[root]
     ii = 1
     while ii <= length(order)
         node = order[ii]
         for x in graph[node]
-            if x != root && !haskey(parent, x)
+            if x in sub && x != root && !haskey(parent, x)
                 parent[x] = node
                 push!(order, x)
             end
@@ -181,6 +182,11 @@ function _rooted_graph(graph::Graph{N}, root::N)::Tuple{Dict{N, N}, Vector{N}} w
         ii += 1
     end
     return parent, reverse(order)
+end
+
+# The same for the whole graph
+function _rooted_graph(graph::Graph{N}, root::N)::Tuple{Dict{N, N}, Vector{N}} where N
+    return _rooted_subtree(graph, Set(graph.nodes), root)
 end
 
 #################################################################################

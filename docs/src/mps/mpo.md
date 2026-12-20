@@ -5,6 +5,8 @@
 [`LFTNO`](@ref) or a [`BTTNO`](@ref); see
 [Operators and their application](../advanced/operators.md).
 
+**On this page:** [`MPO`](@ref ITensorMPS.MPO(os::OpStrings{T1}, sites::Vector{Index{T2}}) where {T1 <: Number, T2}).
+
 ```@docs
 ITensorMPS.MPO(os::OpStrings{T1}, sites::Vector{Index{T2}}; cutoff::Float64 = Float64_threshold(), maxdim::Int = typemax(Int)) where {T1 <: Number, T2}
 ```

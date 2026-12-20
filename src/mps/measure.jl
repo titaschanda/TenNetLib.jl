@@ -21,9 +21,19 @@ end
 
 #################################################################################
 
-function _bond_spectrum(psi::MPS, bond::Int)::Vector{Float64}
+function _check_bond(fname::String, psi::MPS, bond::Int)::Nothing
+    if bond < 1 || bond >= length(psi)
+        error("`$fname()`: Bond $bond is outside of the bonds `1 : $(length(psi) - 1)` !!")
+    end
+    return nothing
+end
 
-    @assert bond > 0 && bond < length(psi)
+#################################################################################
+
+function _bond_spectrum(psi::MPS, bond::Int,
+                        fname::String = "bond_spectrum")::Vector{Float64}
+
+    _check_bond(fname, psi, bond)
 
     orthogonalize!(psi, bond)
     inds = uniqueinds(psi[bond], psi[bond+1])
@@ -32,9 +42,11 @@ function _bond_spectrum(psi::MPS, bond::Int)::Vector{Float64}
     return spec.eigs
 end
 
+#################################################################################
+
 function _bond_spectrum_by_charge(psi::MPS, bond::Int)::Vector{Pair{QN, Vector{Float64}}}
 
-    @assert bond > 0 && bond < length(psi)
+    _check_bond("bond_spectrum", psi, bond)
 
     orthogonalize!(psi, bond)
     inds = uniqueinds(psi[bond], psi[bond+1])
@@ -64,7 +76,7 @@ Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natura
 the MPS `psi` at `bond`, where ``\\lambda_k`` are the eigenvalues of the reduced density matrix.
 """
 function entropy(psi::MPS, bond::Int)::Float64
-    eigs = _bond_spectrum(psi, bond)
+    eigs = _bond_spectrum(psi, bond, "entropy")
     return _entropy(eigs)
 end
 

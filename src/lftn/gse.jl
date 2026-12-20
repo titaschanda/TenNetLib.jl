@@ -28,10 +28,13 @@ can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment that defines
    `CouplingModel`: whether the environment keeps that operator for the next expansions.
  - `extension_applyH_oversample::Int = 10`: Not used; accepted for compatibility with MPS.
  - `extension_cutoff::Float64 = 1E-7`: The largest total weight of the Krylov vectors that may
-   be left out at each link.
- - `extension_maxdim::Int = typemax(Int)`: The largest number of states added to each link,
-   whatever their QN sector. With QNs, a group of (nearly) degenerate states is never split,
-   so a few more states can be added.
+   be left out at each link. It is at least the rounding level, `Float64_threshold()` times
+   the number of candidate states.
+ - `extension_maxdim::Int = typemax(Int)`: The largest number of states added to each link.
+   The states with the largest weights are kept, whatever their QN sector. With QNs, states
+   (nearly) degenerate with the last one kept are left out together with it, so that a
+   multiplet is never split. If this would leave out every state, the whole degenerate group
+   is added: a few states more than `extension_maxdim`.
 
 #### Example:
     # psi: a network of small bond dimension; H: its Hamiltonian
@@ -61,8 +64,8 @@ function krylov_extend!(psi::AbstractLFTN, H; kwargs...)
                        extension_applyH_cache_operator)
     phis = AbstractLFTN[]
 
-    for k in 1 : extension_krylovdim
-        prev = k == 1 ? psi : phis[k - 1]
+    for ii = 1 : extension_krylovdim
+        prev = ii == 1 ? psi : phis[ii - 1]
         phi = _gse_apply(op, prev;
                          maxdim = extension_applyH_maxdim,
                          cutoff = extension_applyH_cutoff,
@@ -176,32 +179,10 @@ _gse_apply(H::AbstractLFTNO, phi::AbstractLFTN; kwargs...)::AbstractLFTN =
 _gse_apply(P::AbstractLFTNProjEnv, phi::AbstractLFTN; kwargs...)::AbstractLFTN =
     _applyH(P, phi; kwargs...)
 
-# Penalty: the inner operator, plus `weight * <M|phi> |M>` for each penalty state, as
-# `applyH(P::LFTNProjPenalty, phi)`
-function _gse_apply(op::NamedTuple{(:inner, :penalty)}, phi::AbstractLFTN;
-                    kwargs...)::AbstractLFTN
-    P = op.penalty
-    states = AbstractLFTN[_gse_apply(op.inner, phi; kwargs...)]
-    for proj in P.projs
-        overlap = inner(proj.M, phi)
-        abs(overlap) > Float64_threshold() && push!(states, (P.weight * overlap) * proj.M)
-    end
-    return length(states) == 1 ? states[1] :
-        +(states...; maxdim = kwargs[:maxdim], cutoff = kwargs[:cutoff])
-end
-
-#################################################################################
-
-# The end of the group of (nearly) degenerate weights that contains the `n`-th largest of
-# `eigs` (sorted, largest first), with the criterion of the truncation of NDTensors (relative
-# difference below 1e-3)
-function _degenerate_group_end(eigs::Vector{Float64}, n::Int)::Int
-    n = min(n, length(eigs))
-    while n >= 1 && n < length(eigs) && abs(eigs[n] - eigs[n + 1]) < 1e-3 * eigs[n]
-        n += 1
-    end
-    return n
-end
+# Penalty: the inner operator, plus `weight * <M|phi> |M>` for each penalty state
+_gse_apply(op::NamedTuple{(:inner, :penalty)}, phi::AbstractLFTN; kwargs...)::AbstractLFTN =
+    _add_penalty(op.penalty, phi, _gse_apply(op.inner, phi; kwargs...),
+                 kwargs[:maxdim], kwargs[:cutoff])
 
 #################################################################################
 
@@ -264,7 +245,7 @@ function _krylov_addbasis!(psi::AbstractLFTN, phis::Vector{<:AbstractLFTN},
             phi.nodesites != psi.nodesites
             error("`krylov_extend!()`: The Krylov vectors must have the structure of the network !!")
         end
-        _match_qnind!(phi, psi)
+        _match_qnind!(phi, psi, "krylov_extend!")
     end
 
     for node in order[1 : end - 1]
@@ -279,6 +260,8 @@ function _krylov_addbasis!(psi::AbstractLFTN, phis::Vector{<:AbstractLFTN},
         ltags = tags(lind)
         _, S, B = svd(psi[node], lind; righttags = ltags)
         rinds = uniqueinds(B, S)
+        # Weights below the rounding errors of the projection are left out
+        cutoff = _gse_cutoff(extension_cutoff, prod(dim, rinds))
 
         # The Krylov vectors outside the basis B, and their weight relative to tr rho
         cols = ITensor[]
@@ -291,7 +274,7 @@ function _krylov_addbasis!(psi::AbstractLFTN, phis::Vector{<:AbstractLFTN},
         weight = sum(x -> norm(x)^2, cols) / trrho
 
         Bx = B
-        if extension_maxdim > 0 && weight > extension_cutoff
+        if extension_maxdim > 0 && weight > cutoff
             # A: the projected Krylov tensors side by side, on the indices `rinds` and the
             # parent links of the Krylov vectors (given the same arrow, for directsum)
             pairs = Pair{ITensor, Index}[]
@@ -308,7 +291,7 @@ function _krylov_addbasis!(psi::AbstractLFTN, phis::Vector{<:AbstractLFTN},
             A /= sqrt(trrho)
 
             # The new states with the largest weights, over all QN sectors together
-            Bphi, bϕ = _gse_new_states(A, rinds, extension_cutoff, extension_maxdim, ltags)
+            Bphi, bϕ = _gse_new_states(A, rinds, cutoff, extension_maxdim, ltags)
 
             # Direct sum of B and Bphi over their link indices, with the same arrow
             bψ = commonind(B, S)

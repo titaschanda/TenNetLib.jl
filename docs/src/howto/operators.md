@@ -17,12 +17,10 @@ ITensors defines for the site type.
 
 ```julia
 os = OpStrings()
-os += 0.5, "S+" => 1, "S-" => 2                     # two sites
-os += -0.1, "Sz" => 3, "Sz" => 4, "Sz" => 5         # three sites
-os += 0.3, "S+" => 4, "S-" => 3                     # sites in any order
-os += 0.2im, "S+" => 2, "S-" => 3                   # complex coefficient
-os += 2.0, "S+ * S-" => 6                           # product of operators on one site
-os += "Sz" => 7                                     # coefficient 1
+os += 0.5, "S+" => 1, "S-" => 2       # a term of the Heisenberg chain
+os += 0.5, "S+" => 3, "S-" => 2       # sites in any order
+os += "Sz" => 1, "Sz" => 2            # coefficient 1
+os += 0.5, "S+ * S-" => 4             # product of operators on one site
 ```
 
 `OpStrings()` stores complex coefficients, and `OpStrings{Float64}()` real ones; adding a

@@ -176,7 +176,8 @@ end
 ```
 
 `update_position!` returns the energy and the largest truncation error of the moves of the
-center. Unlike `fullsweep!`, it truncates these moves with `maxdim` and `cutoff`.
+center. It truncates these moves with `maxdim` and `cutoff`; `fullsweep!` without noise
+truncates them with `maxdim` only.
 
 ## Enlarging one link
 
@@ -234,10 +235,5 @@ krylov_extend!(phi, H; extension_applyH_maxdim = 64, extension_maxdim = 16)
 `krylov_extend!(sysenv)` and `krylov_extend!(engine)` do the same inside a `StateEnvs` and a
 `TDVPEngine`, and recompute the environments; see
 [DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion) and
-[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).
-
-!!! warning "Set extension_maxdim"
-    Without `extension_maxdim`, a link can grow by up to about
-    `extension_krylovdim * extension_applyH_maxdim` states. In a binary tree, the cost of an
-    update grows as $m^4$ with the bond dimension $m$: the next sweeps can become far slower
-    or run out of memory.
+[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md). Always give
+`extension_maxdim` (see [Choosing the parameters](parameters.md#Global-Subspace-Expansion)).

@@ -36,7 +36,7 @@ end
 
 function BTTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
               tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
-    nodesites = _nodesites(sites, graph, tensors)
+    nodesites = _checked_nodesites("BTTN", sites, graph, tensors, orthocenter)
     numlayers = _bttn_numlayers("BTTN", graph, nodesites, length(sites))
     return BTTN(sites, graph, tensors, orthocenter, nodesites, numlayers)
 end
@@ -289,7 +289,7 @@ end
 
 function default_sweeppath(psi::BTTN)::Vector{LFTNNode}
     sweeppath = Vector{LFTNNode}()
-    _depth_first_path!(sweeppath, psi.graph, (psi.numlayers, 1), LFTNNode())
+    _subtree_dfs!(sweeppath, psi.graph, Set(psi.graph.nodes), (psi.numlayers, 1), LFTNNode())
     return sweeppath
 end
 

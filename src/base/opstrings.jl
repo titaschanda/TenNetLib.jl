@@ -136,7 +136,8 @@ end
                       sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 
 Returns an `OpString` after "bosonizing" the original with Jordan-Wigner strings
-as needed. See [`bosonize`](@ref).
+as needed. See
+[`bosonize`](@ref bosonize(oppair::Vector{Pair{String, Int}}, sites::Vector{Index{T}}) where T).
 """
 function bosonize(opstr::OpString{T1},
                   sites::Vector{Index{T2}}
@@ -196,8 +197,8 @@ of terms, `add!` is much faster.
 #### Example:
     os = OpStrings()
     add!(os, 0.5, "S+" => 1, "S-" => 2)
-    add!(os, "Sz" => 3)                       # coefficient 1
-    add!(os, -0.2, ["Sz" => 1, "Sz" => 4])    # operators as a vector
+    add!(os, "Sz" => 1, "Sz" => 2)            # coefficient 1
+    add!(os, 0.5, ["S-" => 1, "S+" => 2])     # operators as a vector
 """
 function ITensorMPS.add!(os::OpStrings{T},
                          coeff::Number,
@@ -254,7 +255,8 @@ end
                       sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 
 Returns an `OpStrings` after "bosonizing" the original with Jordan-Wigner strings
-as needed. See [`bosonize`](@ref).
+as needed. See
+[`bosonize`](@ref bosonize(oppair::Vector{Pair{String, Int}}, sites::Vector{Index{T}}) where T).
 """
 function bosonize(os::OpStrings{T1},
                   sites::Vector{Index{T2}}

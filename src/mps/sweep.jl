@@ -59,7 +59,8 @@ Performs a full sweep (left-to-right and right-to-left) with `solver`.
 
 #### Arguments:
  - `sysenv::StateEnvs`.
- - `solver`: Solver for update. Available ones: `eig_solver` and `exp_solver`.
+ - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
+   user-defined solver with the same signature (see `eig_solver`).
  - `nsite::Int` of the environment. Either `1` or `2` for one-site or two-site update
     respectively.
  - `swdata::SweepData`.
@@ -99,6 +100,7 @@ See the documentation of KrylovKit.jl.
 `swdata::SweepData` gets updated.
 
 #### Example:
+    # ten sweeps of two-site DMRG, as `dmrg!` does with `DMRGParams`
     sysenv = StateEnvs(psi0, H)
     swdata = SweepData()
     for sweep = 1 : 10
@@ -109,6 +111,7 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
                     kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
 
     _check_options("fullsweep!", solver, kwargs)
+    length(sysenv) < 2 && error("`fullsweep!()`: The MPS must have at least two sites !!")
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
     noise = get(kwargs, :noise, 0.0)
@@ -220,7 +223,7 @@ At the very first sweep (`swdata.sweepcount == 0`) and at every `extendat`-th sw
 Subspace Expansion (see below) is performed, followed by a one-site sweep with `cutoff = 0`
 (`maxdim` is kept), so that the added basis is not truncated before it is used. The
 truncation happens in the next sweep. If the environment does not define `applyH`, a
-two-site sweep is performed instead.
+two-site sweep is performed instead. With `extendat = -1`, no expansion is performed.
 
 In the other sweeps, the update at each bond is chosen as follows. If the bond dimension
 has reached `maxdim`, a one-site update is performed. Otherwise, with a `time_step`, a
@@ -232,11 +235,12 @@ that had a two-site update in the left-to-right half sweep keeps it only if that
 grew the bond by a weight larger than `dynamic_threshold`. Without a `time_step`
 (e.g., `eig_solver`), a one-site update is performed if the smallest eigenvalue of the reduced
 density matrix at that bond (the smallest squared Schmidt value) in the previous half sweep is
-below `eigthreshold`.
+below `eigthreshold`; without a previous sweep, a two-site sweep is performed.
 
 #### Arguments:
  - `sysenv::StateEnvs`.
- - `solver`: Solver for update. Available ones: `eig_solver` and `exp_solver`.
+ - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
+   user-defined solver with the same signature (see `eig_solver`).
  - `swdata::SweepData`.
 
 #### Named arguments and their default values:
@@ -255,10 +259,11 @@ below `eigthreshold`.
    two-site updates when `time_step` is given.
  - `eigthreshold::Float64 = 1E-12`: Threshold for the choice between one-site and
    two-site updates when `time_step = nothing`.
- - `extendat::Union{Nothing, Int} = nothing`: If specified, at every `extendat`-th sweep,
-   Global Subspace Expansion is performed, followed by a one-site sweep with `cutoff = 0`.
-   The maximum truncation error of that sweep is zero, and its bond dimensions can be
-   larger than with the given `cutoff`.
+ - `extendat::Union{Nothing, Int} = nothing`: With `nothing`, Global Subspace Expansion is
+   performed only at the first sweep; with a positive integer, also at every `extendat`-th
+   sweep; with `-1`, never. Each expansion is followed by a one-site sweep with
+   `cutoff = 0`, which truncates only with `maxdim`, so its bond dimensions can be larger
+   than with the given `cutoff`. Any other value raises an error.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
@@ -284,7 +289,8 @@ See the documentation of KrylovKit.jl.
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
-   largest total weight of the Krylov vectors that may be left out at each bond.
+   largest total weight of the Krylov vectors that may be left out at each bond. It is
+   at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
    GSE.
 
@@ -297,7 +303,8 @@ See the documentation of KrylovKit.jl.
 `swdata::SweepData` gets updated.
 
 #### Example:
-    # real-time evolution by dt per sweep: half of the step in each direction
+    # real-time evolution by dt per sweep: half of the step in each direction, as
+    # `tdvpsweep!(engine, -im * dt; extendat = 5)` does
     sysenv = StateEnvs(psi0, H)
     swdata = SweepData()
     for step = 1 : 100
@@ -311,6 +318,11 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
                             kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
 
     _check_options("dynamic_fullsweep!", solver, kwargs)
+    length(sysenv) < 2 &&
+        error("`dynamic_fullsweep!()`: The MPS must have at least two sites !!")
+    if !isnothing(extendat) && extendat != -1 && extendat < 1
+        error("`dynamic_fullsweep!()`: `extendat` must be `nothing`, `-1` or positive !!")
+    end
 
     time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
@@ -324,8 +336,8 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
     end
 
     # Global Subspace Expansion followed by a one-site sweep without cutoff
-    if (swdata.sweepcount == 0 ||
-        (!isnothing(extendat) && (swdata.sweepcount+1) % extendat == 0))
+    if extendat != -1 && (swdata.sweepcount == 0 ||
+                          (!isnothing(extendat) && (swdata.sweepcount+1) % extendat == 0))
         if _has_applyH(sysenv.PH)
             # Options of a user-defined solver are not options of `krylov_extend!`
             krylov_extend!(sysenv; filter(x -> first(x) in _mps_options, collect(kwargs))...)
@@ -333,6 +345,11 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
         else
             return fullsweep!(sysenv, solver, 2, swdata; kwargs...)
         end
+    end
+
+    # Without a time step, the updates are chosen from the spectra of the previous sweep
+    if isnothing(time_step) && length(swdata.lasteigs) != length(sysenv) - 1
+        return fullsweep!(sysenv, solver, 2, swdata; kwargs...)
     end
 
     !_has_center(sysenv, 1) && move_center!(sysenv, 1)
@@ -538,7 +555,8 @@ any environment that defines `applyH`.
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
-   largest total weight of the Krylov vectors that may be left out at each bond.
+   largest total weight of the Krylov vectors that may be left out at each bond. It is
+   at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond. The
    states with the largest weights are kept, whatever their QN sector. With QNs, states
    (nearly) degenerate with the last one kept are left out together with it, so that a
@@ -571,8 +589,8 @@ function krylov_extend!(psi::MPS, H; kwargs...)
     P = _projenv(H)
     phis = MPS[]
 
-    for k in 1 : extension_krylovdim
-        prev = k == 1 ? psi : phis[k - 1]
+    for ii = 1 : extension_krylovdim
+        prev = ii == 1 ? psi : phis[ii - 1]
         phi = _applyH(P, prev;
                       maxdim = extension_applyH_maxdim,
                       cutoff = extension_applyH_cutoff,
@@ -604,7 +622,8 @@ updates (`nsite = 2`).
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
-   largest total weight of the Krylov vectors that may be left out at each bond.
+   largest total weight of the Krylov vectors that may be left out at each bond. It is
+   at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
    GSE.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints the options, the largest bond
@@ -683,6 +702,8 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
         linds = (linkind(psi, j - 1),)
         _, S, B = svd(psi[j], linds...; righttags="Link,l=$(j-1)")
         rinds = uniqueinds(B, S)
+        # Weights below the rounding errors of the projection are left out
+        cutoff = _gse_cutoff(extension_cutoff, prod(dim, rinds))
 
         # Make projector
         Id = ITensor(1.0)
@@ -702,14 +723,14 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
         PrhoP = apply(apply(P, rho), P)
 
         # Weight of the Krylov vectors outside the right basis of psi
-        if extension_maxdim > 0 && real(tr(PrhoP)) > extension_cutoff
+        if extension_maxdim > 0 && real(tr(PrhoP)) > cutoff
             # Diagonalize projected density matrix PrhoP
             # to compute Bphi, which spans part of right basis
             # of phis which is orthogonal to right basis of psi.
             # The eigenvalues of all the QN blocks are sorted together; with QNs, ITensors
             # drops a (nearly) degenerate pair at the cut together.
             D, Bphi = eigen(PrhoP;
-                            cutoff = extension_cutoff,
+                            cutoff = cutoff,
                             maxdim = extension_maxdim,
                             use_relative_cutoff = false,
                             ishermitian = true,
@@ -725,13 +746,11 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
                 eigs = sort(abs.(spec.eigs); rev = true)
                 n = min(extension_maxdim, length(eigs))
                 truncerr = sum(eigs[n + 1 : end]; init = 0.0)
-                while n > 1 && truncerr + eigs[n] <= extension_cutoff
+                while n > 1 && truncerr + eigs[n] <= cutoff
                     truncerr += eigs[n]
                     n -= 1
                 end
-                while n < length(eigs) && abs(eigs[n] - eigs[n + 1]) < 1e-3 * eigs[n]
-                    n += 1
-                end
+                n = _degenerate_group_end(eigs, n)
                 D, Bphi = eigen(PrhoP;
                                 maxdim = n,
                                 ishermitian = true,

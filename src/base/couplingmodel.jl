@@ -165,7 +165,7 @@ Internal helper function for the construction of `CouplingModel`.
  - `cutoff::Float64 = Float64_threshold()`.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `chunksize::Int = 12`: Terms on the same sites are summed and compressed in chunks of
-   this size.
+   this size (at least `2`).
 """
 function _initCouplingModel(os::OpStrings{T1},
                             sites::Vector{Index{T2}};
@@ -176,6 +176,9 @@ function _initCouplingModel(os::OpStrings{T1},
                             svd_alg::String = "divide_and_conquer",
                             chunksize::Int = 12
                             )::Vector{IDTensors} where {T1 <: Number, T2}
+
+    # With one term per chunk, the sums in chunks would never end
+    chunksize < 2 && error("`CouplingModel()`: `chunksize` must be at least 2 !!")
 
     numsites::Int = length(sites)
     collected_tensors = Dict{Vector{Int}, Vector2{ITensor}}()
@@ -285,7 +288,7 @@ Constructor of the `CouplingModel` from `os::OpStrings` and `sites::Vector{Index
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `chunksize::Int = 12`: Terms on the same sites are summed and compressed in chunks of
-   this size.
+   this size (at least `2`).
 
 #### Example:
     os = OpStrings()
@@ -306,9 +309,6 @@ function CouplingModel(os::OpStrings{T1},
                        chunksize::Int = 12
                        )::CouplingModel{T2} where {T1 <: Number, T2}
 
-    if isempty(mergeterms(removeIdsZeros(os)))
-        error("`CouplingModel()`: No non-zero term in OpStrings !!")
-    end
     terms = _initCouplingModel(os, sites;
                                merge,
                                maxdim,
@@ -317,6 +317,10 @@ function CouplingModel(os::OpStrings{T1},
                                svd_alg,
                                chunksize
                                )
+    # Checked after the Jordan-Wigner strings, with which terms may cancel each other
+    if all(isempty, terms)
+        error("`CouplingModel()`: No non-zero term in OpStrings !!")
+    end
     return CouplingModel(sites, terms)
 end
 
@@ -343,7 +347,7 @@ Resultant `CouplingModel` is the sum of `os` and the `mpo`.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `chunksize::Int = 12`: Terms on the same sites are summed and compressed in chunks of
-   this size.
+   this size (at least `2`).
 
 #### Example:
     # os_flip: OpStrings of the spin-flip terms; H_zz: MPO of the Sz Sz terms

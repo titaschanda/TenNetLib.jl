@@ -10,13 +10,18 @@
 Holds the state `psi` and its environments `PH`. The state is an `MPS`, with an environment
 of type `ProjEnv`, or an `AbstractLFTN`, with an environment of type `AbstractLFTNProjEnv`. The
 constructors store a (shallow) copy of `psi`, so the sweeps do not modify the state given by
-the user.
+the user. An environment given to the constructor may hold the environments of another state,
+so they are all discarded.
 """
 mutable struct StateEnvs{T, S}
     psi::S
     PH::T
-    StateEnvs(psi::S, PH::T) where {T, S} = new{T, S}(copy(psi), PH)
+    StateEnvs(psi::S, PH::T) where {T, S} = new{T, S}(copy(psi), _discard_envs!(PH, psi))
+    # For `copy`: `PH` holds the environments of `psi`
+    StateEnvs(psi::S, PH::T, ::Val{:keep}) where {T, S} = new{T, S}(copy(psi), PH)
 end
+
+_discard_envs!(P::ProjEnv, psi::MPS) = (invalidate_env!(P, 1, length(psi)); P)
 
 #################################################################################
 
@@ -48,7 +53,9 @@ _build_env(psi::MPS, Hs::Vector{MPO})::ProjMPOSum2 =
     ProjMPOSum2(ProjMPO[_build_env(psi, H) for H in Hs])
 
 function _build_env(psi::MPS, H::CouplingModel)::ProjCouplingModel
-    @assert siteinds(psi) == siteinds(H)
+    if siteinds(psi) != siteinds(H)
+        error("`StateEnvs()`: The MPS and the `CouplingModel` have different site indices !!")
+    end
     return ProjCouplingModel(H)
 end
 
@@ -59,9 +66,8 @@ function _build_env(psi::MPS, H, Ms::Vector{MPS}, weight::Float64)::ProjPenalty
         ITensorMPS.check_hascommoninds(siteinds, M, psi)
     end
     if weight <= 0.0
-        error(string("`weight` parameter should be > 0.0",
-                     " (value passed was `weight=$weight`)")
-              )
+        error(string("`StateEnvs()`: `weight` parameter should be > 0.0",
+                     " (value passed was `weight=$weight`) !!"))
     end
     Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
     return ProjPenalty(_build_env(psi, H), Ms; weight=weight)
@@ -203,7 +209,7 @@ product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)::ITensor = sysenv.PH(v)
 
 Shallow copy of `StateEnvs`.
 """
-Base.copy(sysenv::StateEnvs) = StateEnvs(sysenv.psi, Base.copy(sysenv.PH))
+Base.copy(sysenv::StateEnvs) = StateEnvs(sysenv.psi, Base.copy(sysenv.PH), Val(:keep))
 
 #################################################################################
 

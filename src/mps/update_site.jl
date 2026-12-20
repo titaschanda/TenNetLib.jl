@@ -252,7 +252,8 @@ Updates the `StateEnvs` at position `pos` with `solver`.
 
 #### Arguments:
  - `sysenv::StateEnvs`.
- - `solver`: Solver for update. Available ones: `eig_solver` and `exp_solver`.
+ - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
+   user-defined solver with the same signature (see `eig_solver`).
  - `pos::Int`: Position of the bond (`nsite=2`) or site (`nsite=1`).
  - `nsite` of the environment. Either `1` or `2` for one-site or two-site update respectively.
  - `ortho::String`: Direction of the sweep. Either `"left"` or `"right"`.
@@ -288,7 +289,7 @@ See the documentation of KrylovKit.jl.
    singular values).
 
 #### Example:
-    # a two-site sweep, from left to right and back
+    # a two-site sweep, from left to right and back, as `fullsweep!` does
     sysenv = StateEnvs(psi0, H)
     for j = 1 : N - 1
         update_position!(sysenv, eig_solver, j, 2, "left"; maxdim = 64, cutoff = 1e-12)

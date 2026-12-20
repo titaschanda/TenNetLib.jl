@@ -5,6 +5,8 @@ network, and returns a new network with the same structure. As in ITensors, `app
 name for `product`, so the
 headers of the docstrings below show `ITensors.product`.
 
+**On this page:** [`apply` of a gate](@ref ITensors.product(o::ITensor, psi::AbstractLFTN)), [`apply` of an operator](@ref ITensors.product(H::AbstractLFTNO, psi::AbstractLFTN)).
+
 ```@docs
 ITensors.product(o::ITensor, psi::AbstractLFTN)
 ```

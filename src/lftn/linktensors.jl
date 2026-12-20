@@ -39,13 +39,21 @@ end
 # Computes the link from `node` toward the neighboring `nextnode`
 function _compute_link!(env::_LinkTensors, psi::AbstractLFTN,
                         node::LFTNNode, nextnode::LFTNNode)::Nothing
+    phi = psi[node]
+    env.tensors[LFTNLink(node, nextnode)] =
+        _link_tensor(env, psi, node, nextnode, phi, commonind(phi, psi[nextnode]))
+    return nothing
+end
 
-    next_link, prev_links = _get_links(psi, node, nextnode)
+# The terms of the side of `node`, toward `nextnode`, with the tensor `phi` at `node` and its
+# index `nextind` toward `nextnode`
+function _link_tensor(env::_LinkTensors, psi::AbstractLFTN, node::LFTNNode,
+                      nextnode::LFTNNode, phi::ITensor, nextind::Index)::IDTensors
+
+    _, prev_links = _get_links(psi, node, nextnode)
     idtens = _collect_link_tensors(env, prev_links)
 
     terms = IDTensors()
-    phi = psi[node]
-    nextind = commonind(phi, psi[nextnode])
     local_tensor = ITensor()
     idkeys = collect(keys(idtens))
 
@@ -80,8 +88,7 @@ function _compute_link!(env::_LinkTensors, psi::AbstractLFTN,
     if order(local_tensor) != 0
         terms[gen_rand_id()] = local_tensor
     end
-    env.tensors[next_link] = terms
-    return nothing
+    return terms
 end
 
 #################################################################################

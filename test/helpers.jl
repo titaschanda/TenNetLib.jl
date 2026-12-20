@@ -1,0 +1,299 @@
+# Models, exact references and small utilities shared by the test files.
+#
+# A model is a vector of terms `(coefficient, [("Op", site), ...])`. The exact references
+# are built from these terms with `OpSum` and `MPO` of ITensorMPS, independently of the code
+# under test, and compared in the basis of `combiner(sd...)` on the dense sites `sd`.
+
+using ITensors
+using ITensorMPS
+using TenNetLib
+using LinearAlgebra
+using Random
+using Test
+
+import TenNetLib: position!, product, invalidate_env!
+
+ITensors.disable_warn_order()
+
+const T = TenNetLib
+
+# Tolerance of energies of converged calculations
+const ETOL = 1e-8
+
+#################################################################################
+# Models
+
+function heisenberg(N::Int; J2::Float64 = 0.0)
+    t = Any[]
+    for jj = 1 : N - 1
+        push!(t, (1.0, [("Sz", jj), ("Sz", jj + 1)]),
+              (0.5, [("S+", jj), ("S-", jj + 1)]), (0.5, [("S-", jj), ("S+", jj + 1)]))
+    end
+    if J2 != 0.0
+        for jj = 1 : N - 2
+            push!(t, (J2, [("Sz", jj), ("Sz", jj + 2)]),
+                  (J2 / 2, [("S+", jj), ("S-", jj + 2)]), (J2 / 2, [("S-", jj), ("S+", jj + 2)]))
+        end
+    end
+    return t
+end
+
+# Heisenberg chain with a field on site 1, which removes the degeneracies
+heisenberg_field(N::Int; h::Float64 = 0.7) =
+    push!(heisenberg(N; J2 = 0.2), (h, [("Sz", 1)]))
+
+# Spin-1/2 couplings decaying as 1/r^alpha, and a uniform field
+function long_range(N::Int; alpha = 2.0, field = 0.3)
+    t = Any[]
+    for ii = 1 : N - 1, jj = ii + 1 : N
+        J = 1.0 / (jj - ii)^alpha
+        push!(t, (J, [("Sz", ii), ("Sz", jj)]), (J / 2, [("S+", ii), ("S-", jj)]),
+              (J / 2, [("S-", ii), ("S+", jj)]))
+    end
+    for ii = 1 : N
+        push!(t, (field, [("Sz", ii)]))
+    end
+    return t
+end
+
+# Spinless fermions with complex hopping to the nearest and the third neighbors
+function complex_fermions(N::Int; theta = 0.7)
+    t = Any[]
+    for jj = 1 : N - 1
+        push!(t, (-exp(im * theta), [("Cdag", jj), ("C", jj + 1)]),
+              (-exp(-im * theta), [("Cdag", jj + 1), ("C", jj)]),
+              (0.5, [("N", jj), ("N", jj + 1)]))
+    end
+    for jj = 1 : N - 3
+        push!(t, (-0.3im, [("Cdag", jj), ("C", jj + 3)]), (0.3im, [("Cdag", jj + 3), ("C", jj)]))
+    end
+    return t
+end
+
+# Hubbard chain. With `longrange = true`, hopping to every neighbor, decaying with the
+# distance and with the complex phase `phase`, and pair hopping to the second neighbor.
+function hubbard(N::Int; U = 4.0, phase = 0.0, longrange::Bool = false)
+    t = Any[]
+    for ii = 1 : N - 1, jj = ii + 1 : N, (a, b) in (("Cdagup", "Cup"), ("Cdagdn", "Cdn"))
+        (longrange || jj == ii + 1) || continue
+        c = longrange ? -0.7 / (jj - ii) * exp(im * phase * (ii + jj)) : -exp(im * phase)
+        push!(t, (c, [(a, ii), (b, jj)]), (conj(c), [(a, jj), (b, ii)]))
+    end
+    for ii = 1 : N
+        push!(t, (U, [("Nupdn", ii)]))
+    end
+    if longrange
+        for ii = 1 : N - 2
+            push!(t, (0.3, [("Cdagup", ii), ("Cdagdn", ii), ("Cdn", ii + 2), ("Cup", ii + 2)]),
+                  (0.3, [("Cdagup", ii + 2), ("Cdagdn", ii + 2), ("Cdn", ii), ("Cup", ii)]))
+        end
+    end
+    return t
+end
+
+function bose_hubbard(N::Int)
+    t = Any[]
+    for jj = 1 : N - 1
+        push!(t, (-1.0, [("Adag", jj), ("A", jj + 1)]), (-1.0, [("Adag", jj + 1), ("A", jj)]))
+    end
+    for jj = 1 : N
+        push!(t, (1.0, [("N", jj), ("N", jj)]), (-1.0, [("N", jj)]))
+    end
+    return t
+end
+
+# Transverse-field Ising chain: no conserved QN
+ising(N::Int; J = 1.0, h = 0.45) =
+    vcat(Any[(-J, [("Sz", jj), ("Sz", jj + 1)]) for jj = 1 : N - 1],
+         Any[(-h, [("Sx", jj)]) for jj = 1 : N])
+
+#################################################################################
+# Conversions
+
+function opstrings(terms)::OpStrings
+    os = OpStrings()
+    for (c, ops) in terms
+        os += (c, [o[1] => o[2] for o in ops]...)
+    end
+    return os
+end
+
+function opsum(terms)::OpSum
+    q = OpSum()
+    for (c, ops) in terms
+        args = Any[c]
+        for o in ops
+            push!(args, o[1], o[2])
+        end
+        q += Tuple(args)
+    end
+    return q
+end
+
+coupling_model(terms, sites; kwargs...)::CouplingModel =
+    CouplingModel(opstrings(terms), sites; kwargs...)
+
+#################################################################################
+# Exact references
+
+# Dense matrix of the terms, from the MPO of ITensorMPS, on the dense sites `sd`
+function exact_matrix(terms, sd::Vector{<:Index})::Matrix
+    W = prod(MPO(opsum(terms), sd))
+    C = combiner(sd...)
+    Cp = combiner(prime.(sd)...)
+    return Matrix(matrix(W * C * Cp, combinedind(Cp), combinedind(C)))
+end
+
+# The basis states in which the total of each one-site operator of `sector`, a vector of
+# `("Op", value)` with diagonal operators, is `value`
+function sector_indices(sd::Vector{<:Index}, sector)::Vector{Int}
+    idx = collect(1 : prod(dim, sd))
+    for (o, q) in sector
+        d = real(diag(exact_matrix([(1.0, [(o, jj)]) for jj = 1 : length(sd)], sd)))
+        filter!(i -> abs(d[i] - q) < 1e-8, idx)
+    end
+    return idx
+end
+
+# The `nev` lowest eigenpairs of the terms in a sector, the vectors in the whole space
+function exact_lowest(terms, sd::Vector{<:Index}; sector = [], nev::Int = 1)
+    H = exact_matrix(terms, sd)
+    idx = sector_indices(sd, sector)
+    F = eigen(Hermitian(H[idx, idx]))
+    vecs = zeros(ComplexF64, size(H, 1), nev)
+    vecs[idx, :] = F.vectors[:, 1 : nev]
+    return F.values[1 : nev], vecs
+end
+
+expectation(v::Vector, terms, sd::Vector{<:Index}) =
+    dot(v, exact_matrix(terms, sd) * v) / dot(v, v)
+
+# The state as a vector, in the order of its sites, without QNs
+function statevector(psi::MPS)::Vector
+    X = ITensor(1.0)
+    for n = 1 : length(psi)
+        X *= removeqns(psi[n])
+    end
+    sd = removeqns.(siteinds(psi))
+    C = combiner(sd...)
+    return Vector(array(X * C, combinedind(C)))
+end
+
+function statevector(psi::AbstractLFTN)::Vector
+    X = ITensor(1.0)
+    for node in nodes_from_bfs(psi.graph, minimum(psi.graph.nodes))
+        X *= removeqns(psi[node])
+    end
+    for q in filter(hastags("QN"), inds(X))
+        X *= onehot(q => 1)
+    end
+    sd = removeqns.(siteinds(psi))
+    C = combiner(sd...)
+    return Vector(array(X * C, combinedind(C)))
+end
+
+# |<a|b>| / (|a| |b|)
+fidelity(a::Vector, b::Vector) = abs(dot(a, b)) / (norm(a) * norm(b))
+
+relerr(a, b) = norm(a - b) / norm(b)
+
+# Von Neumann entropy of the probabilities `p`
+entropy_of(p) = -sum(x -> x > 0 ? x * log(x) : 0.0, p)
+
+# Squared Schmidt values of the vector `v` between the sites `A` and the others
+function schmidt_weights(v::Vector, sd::Vector{<:Index}, A::Vector{Int})::Vector{Float64}
+    X = itensor(v, sd...)       # `combiner(sd...)` runs fastest over the first site
+    _, S, _ = svd(X, sd[A]...)
+    return sort(diag(array(S)) .^ 2; rev = true)
+end
+
+#################################################################################
+# Graphs
+
+function graph_from_edges(edges)::Graph{LFTNNode}
+    g = Graph{LFTNNode}()
+    for (a, b) in edges
+        addnode!(g, a)
+        addnode!(g, b)
+    end
+    for (a, b) in edges
+        addedge!(g, a, b)
+    end
+    return g
+end
+
+# The sites on the side of `link.first` of a link of a network
+function side_sites(psi::AbstractLFTN, link::LFTNLink)::Vector{Int}
+    seen = Set([link.first])
+    stack = [link.first]
+    while !isempty(stack)
+        n = pop!(stack)
+        for x in psi.graph[n]
+            (x == link.second || x in seen) && continue
+            push!(seen, x)
+            push!(stack, x)
+        end
+    end
+    return sort(vcat([psi.nodesites[n] for n in seen]...))
+end
+
+#################################################################################
+# A user-defined environment of a network: another environment shifted by a constant
+
+struct ShiftEnv{E} <: AbstractLFTNProjEnv
+    PH::E
+    shift::Float64
+end
+Base.copy(P::ShiftEnv) = ShiftEnv(copy(P.PH), P.shift)
+position!(P::ShiftEnv, psi::AbstractLFTN, node::LFTNNode) = (position!(P.PH, psi, node); P)
+product(P::ShiftEnv, psi::AbstractLFTN, v::ITensor) = product(P.PH, psi, v) + P.shift * v
+invalidate_env!(P::ShiftEnv, link::LFTNLink) = (invalidate_env!(P.PH, link); P)
+invalidate_env!(P::ShiftEnv) = (invalidate_env!(P.PH); P)
+
+#################################################################################
+# Small calculations
+
+# A state of the sites `s` with full bond dimensions (in the sector `flux` for QN sites),
+# for which one-site TDVP is exact
+function full_mps(s::Vector{<:Index}; flux = QN("Sz", 0))::MPS
+    A = hasqns(s) ? random_itensor(flux, s...) : random_itensor(s...)
+    return MPS(A / norm(A), s; cutoff = 0.0)
+end
+
+# DMRG in three stages, with noise, which converges for the small systems of the tests
+dmrg_params() = DMRGParams(; maxdim = [16, 32, 64], nsweeps = [4, 4, 6], cutoff = 1e-14,
+                           noise = [1e-3, 1e-4, 1e-5], noisedecay = 2.0,
+                           disable_noise_after = [4, 4, 3])
+
+# The ground state of a network, with single-site DMRG
+ground_state(psi0, H; kwargs...) = dmrg1(psi0, H, dmrg_params(); outputlevel = 0, kwargs...)
+
+# Energy at the orthogonality center of a `StateEnvs` of a network
+function center_energy(sysenv::StateEnvs)::Float64
+    phi = sysenv.psi[orthocenter(sysenv.psi)]
+    return real(scalar(dag(phi) * product(sysenv, phi))) / norm(phi)^2
+end
+
+# What `f()` prints
+function printed(f::Function)::String
+    return mktemp() do path, io
+        redirect_stdout(f, io)
+        flush(io)
+        read(path, String)
+    end
+end
+
+# Total weight of `v` for each value of the charge of the sites `A`, where `charge(n, k)` is
+# the charge of the `k`-th state of site `n`
+function charge_weights(v::Vector, sd::Vector{<:Index}, A::Vector{Int},
+                        charge::Function)::Dict{Int, Float64}
+    w = Dict{Int, Float64}()
+    for (i, I) in enumerate(CartesianIndices(Tuple(dim.(sd))))
+        q = sum(n -> charge(n, I[n]), A; init = 0)
+        w[q] = get(w, q, 0.0) + abs2(v[i])
+    end
+    return w
+end
+
+# Twice the Sz of the states "Up" and "Dn" of a spin 1/2
+spin_charge(n::Int, k::Int) = k == 1 ? 1 : -1

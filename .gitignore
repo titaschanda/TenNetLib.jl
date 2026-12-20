@@ -37,3 +37,6 @@ build
 # Claude instructions and notes (kept local)
 CLAUDE.md
 claude/
+
+# Drafts of new code, before they are merged into src (kept local)
+devel/

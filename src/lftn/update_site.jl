@@ -49,6 +49,7 @@ See the documentation of KrylovKit.jl.
    none was truncated).
 
 #### Example:
+    # one update of the node (1, 2); `fullsweep!` updates every node in turn
     sysenv = StateEnvs(psi0, H)
     energy, truncerr = update_position!(sysenv, eig_solver, (1, 2); maxdim = 64)
 """

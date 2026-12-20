@@ -14,12 +14,13 @@ cannot grow; with noise they grow by subspace expansion.
 
 #### Named arguments and their default values:
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The path to be followed during a
-   (half)sweep. Must contain every node of the network.
+   (half)sweep. Must contain every node of the network once.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
- - The options of the subspace expansion, see [`fullsweep!`](@ref).
+ - The options of the subspace expansion, see
+   [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData)).
 
 `maxdim`, `cutoff` and `noise` are set by `params`; giving them as named arguments is an
 error.
@@ -44,7 +45,8 @@ See the documentation of KrylovKit.jl.
    `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
- - `::SweepData`: The data of all sweeps. Only `sweepcount`, `maxchi` and `energy` are filled.
+ - `::SweepData`: The data of all sweeps. Only `sweepcount`, `maxchi`, `energy` and `maxtruncerr`
+   are filled.
 
 #### Example:
     # psi0: an LFTN or a BTTN; H: an LFTNO, a BTTNO or a CouplingModel

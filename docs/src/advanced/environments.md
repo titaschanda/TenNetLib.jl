@@ -163,8 +163,9 @@ replaces the Hamiltonian and recomputes all environments.
 
 The environment object of a `StateEnvs` stores the environments and applies the effective
 Hamiltonian. The algorithms use it only through a few functions. Any new type that defines
-these functions can therefore take the place of the built-in environments, and works with all
-algorithms: `dmrg!`, `fullsweep!`, `update_position!`, `krylov_extend!` and `TDVPEngine`. This
+these functions can therefore take the place of the built-in environments, and works with
+`dmrg!`, `fullsweep!`, `update_position!` and `TDVPEngine`; `krylov_extend!` also needs the
+optional `applyH`. This
 allows, for example, a Hamiltonian that is neither an MPO nor a sum of terms, or a faster
 contraction for a Hamiltonian with a special structure.
 
@@ -181,7 +182,7 @@ following functions on it:
 | `nsite(P)`, `set_nsite!(P, n)` | when switching between one- and two-site updates | give or set the number of sites of an update |
 | `length(P)`, `copy(P)` | when a `StateEnvs` is built or copied | give the number of sites, and copy |
 | `noiseterm(P, phi, ortho)` | in DMRG with noise | return the noise term (optional) |
-| [`applyH(P, phi)`](@ref applyH(::CouplingModel, ::MPS)) | in Global Subspace Expansion | return $H\vert\phi\rangle$ for a whole MPS (optional) |
+| [`applyH(P, phi)`](@ref applyH(::ProjMPO, ::MPS)) | in Global Subspace Expansion | return $H\vert\phi\rangle$ for a whole MPS (optional) |
 
 These functions belong to ITensors, ITensorMPS and TenNetLib.jl. A new environment imports
 them and adds methods for its own type. The example below is an environment for $H + c$,

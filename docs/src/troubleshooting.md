@@ -32,7 +32,8 @@ For a loop-free network, also start from links of dimension at least 2 (`linkdim
 expansion of the sweeps; `krylov_extend!` can enlarge them.
 
 With QNs, `random_bttn` and `random_lftn` can give links smaller than `linkdims`: a link
-carries only the symmetry sectors that the sites on each side of it can form.
+carries only the symmetry sectors that the sites on each side of it can form. `linkdims = 2`
+can then give links of dimension 1; ask for `linkdims` of 4 or more.
 
 ### Single-site TDVP does not evolve the state
 
@@ -46,17 +47,18 @@ steps (see [Time evolution on loop-free networks](tutorials/lftn_tdvp.md#Enlargi
 ### Sweeps are very slow after a Global Subspace Expansion
 
 Without `extension_maxdim`, `krylov_extend!` can enlarge a bond by up to about
-`extension_krylovdim * extension_applyH_maxdim` states. For a loop-free network, the cost of
-an update grows as $m^4$ with the bond dimension $m$ in a binary tree, and a sweep without noise
-brings a link back only to its `maxdim`. Give `extension_maxdim`, the number of states that the
-next sweeps can afford.
+`extension_krylovdim * extension_applyH_maxdim` states. Give `extension_maxdim`, the number of
+states that the next sweeps can afford (see
+[Choosing the parameters](howto/parameters.md#Global-Subspace-Expansion)).
 
 ### Results change after a measurement
 
 `measure`, `entropy` and `bond_spectrum` move the orthogonality center of the state they are
 given. Measuring `sysenv.psi` of a `StateEnvs` therefore leaves its environments out of date.
 Measure a copy, `getpsi(sysenv)`, instead (see
-[Environments](advanced/environments.md#Keeping-the-environments-valid)).
+[Environments](advanced/environments.md#Keeping-the-environments-valid)). Measure a copy also
+right after `krylov_extend!`: moving the orthogonality center drops the added states of the QN
+sectors that do not have any weight yet.
 
 ### Fermionic signs are wrong after `apply`
 
@@ -98,12 +100,40 @@ The backward steps of TDVP cannot be combined with noise. When a `time_step` is 
 ### Automatic expansion with `nsite = 1` or `2`
 
 ```text
-tdvpsweep!(): extendat must be nothing for nsite == 2 or nsite == 1.
+tdvpsweep!(): extendat must be nothing or -1 for nsite == 2 or nsite == 1. ... !!
 ```
 
 The automatic Global Subspace Expansion is part of the dynamic sweeps only. With `nsite = 1`
 or `nsite = 2`, call `krylov_extend!(engine)` yourself, as in
 [Time evolution with TDVP](tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion).
+
+### Values of extendat
+
+```text
+dynamic_fullsweep!(): extendat must be nothing, -1 or positive !!
+```
+
+`extendat = nothing` expands only at the first sweep, `extendat = n` also at every $n$-th
+sweep, and `extendat = -1` never.
+
+### Options of time evolution
+
+```text
+dmrg!(): time_step needs exp_solver, not eig_solver !!
+tdvpsweep!(): time_step is set by tdvpsweep! and cannot be given !!
+```
+
+`time_step` and `reverse_step` belong to the sweeps of TDVP, with `exp_solver`. `tdvpsweep!`
+sets both itself: give the time step as its second argument.
+
+### Chunks of a CouplingModel
+
+```text
+CouplingModel(): chunksize must be at least 2 !!
+```
+
+The terms on the same sites are summed and compressed in chunks of `chunksize` terms; a chunk
+of one term would never shrink the sum.
 
 ### TDVP of loop-free networks
 

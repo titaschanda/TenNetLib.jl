@@ -168,7 +168,8 @@ lists its options `extension_applyH_operator_cutoff` and `extension_applyH_cache
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
-   largest total weight of the Krylov vectors that may be left out at each bond.
+   largest total weight of the Krylov vectors that may be left out at each bond. It is
+   at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
    GSE.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints the options, the largest bond
@@ -243,9 +244,9 @@ updateH!(engine::TDVPEngine{<:ProjEnv}, H::T, Ms::Vector{MPS};
 Performs one TDVP sweep of an `MPS`, which applies ``e^{\\tau H}`` to the state, where
 ``\\tau`` is `time_step`. For real-time dynamics with step `dt`, `time_step` is therefore `-im * dt`.
 
-With the default `nsite = "dynamic"`, the first sweep of an engine always performs a Global
-Subspace Expansion, followed by a one-site sweep with `cutoff = 0`; see
-[`dynamic_fullsweep!`](@ref).
+With the default `nsite = "dynamic"`, the first sweep of an engine performs a Global
+Subspace Expansion, followed by a one-site sweep with `cutoff = 0`, unless `extendat = -1`;
+see [`dynamic_fullsweep!`](@ref).
 
 #### Arguments:
  - `engine::TDVPEngine`.
@@ -263,11 +264,13 @@ Subspace Expansion, followed by a one-site sweep with `cutoff = 0`; see
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
  - `dynamic_threshold::Float64 = cutoff`: Threshold for the choice between one-site and
-   two-site updates. Only for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
+   two-site updates. Only for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref), whose
+   time step is that of a half sweep, `time_step / 2`).
  - `extendat::Union{Nothing, Int} = nothing`: If given, a Global Subspace Expansion is also
-   performed at every `extendat`-th sweep, followed by a one-site sweep with `cutoff = 0`.
-   Without `applyH` for the environment, a two-site sweep is performed instead. Only for
-   `nsite = "dynamic"`; with `nsite = 1` or `2`, giving it raises an error.
+   performed at every `extendat`-th sweep, followed by a one-site sweep with `cutoff = 0`;
+   `-1` turns off the expansion, also at the first sweep. Without `applyH` for the
+   environment, a two-site sweep is performed instead. Only for `nsite = "dynamic"`; with
+   `nsite = 1` or `2`, any value but `nothing` and `-1` raises an error.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
@@ -291,7 +294,8 @@ Only for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
-   largest total weight of the Krylov vectors that may be left out at each bond.
+   largest total weight of the Krylov vectors that may be left out at each bond. It is
+   at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
    GSE.
 
@@ -314,6 +318,7 @@ function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
     end
 
     _check_options("tdvpsweep!", solver, kwargs)
+    _check_tdvp_options(kwargs)
 
     if nsite == "dynamic"
         dynamic_fullsweep!(engine.sysenv, solver, engine.swdata;
@@ -323,8 +328,10 @@ function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
     elseif nsite == 2 || nsite == 1
         extendat = get(kwargs, :extendat, nothing)
 
-        if !isnothing(extendat)
-            error("`tdvpsweep!()`: `extendat` must be `nothing` for `nsite == 2` or `nsite == 1`. \n Manually call `krylov_extend!(engine.sysenv; kwargs...)` for global subspace expansion.")
+        if !isnothing(extendat) && extendat != -1
+            error(string("`tdvpsweep!()`: `extendat` must be `nothing` or `-1` for `nsite == 2` ",
+                         "or `nsite == 1`. Call `krylov_extend!(engine)` for a Global Subspace ",
+                         "Expansion !!"))
         end
 
         fullsweep!(engine.sysenv, solver, nsite, engine.swdata;

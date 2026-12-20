@@ -1,30 +1,6 @@
 
 #################################################################################
 
-# Caps the dimensions of the QN blocks to `maxdim` in total, in proportion to their sizes and
-# with at least one state each. With more blocks than `maxdim`, only `maxdim` blocks are kept,
-# with one state each: the block with the QN `keep` (if present) and the largest others.
-function _cap_blockdims_keep(blocks::QNBlocks, maxdim::Int, keep::QN)::QNBlocks
-    blockdims = Int[x.second for x in blocks]
-    total = sum(blockdims; init = 0)
-    total <= maxdim && return blocks
-    if length(blocks) > maxdim
-        order = sortperm(blockdims; rev = true)
-        kref = findfirst(x -> x.first == keep, blocks)
-        !isnothing(kref) && (order = [kref; filter(!=(kref), order)])
-        keepset = sort(order[1 : maxdim])
-        return QNBlocks([blocks[ii].first => 1 for ii in keepset])
-    end
-    blockdims = max.(1, Int.(floor.(maxdim .* blockdims ./ total)))
-    while sum(blockdims) > maxdim
-        kk = argmax(blockdims)
-        blockdims[kk] -= 1
-    end
-    return QNBlocks([blocks[ii].first => blockdims[ii] for ii = 1 : length(blocks)])
-end
-
-#################################################################################
-
 # A reference QN sector for every link, consistent at every node: from `center_node` to the
 # leaves, each node splits its target charge (`qn` at the center, the chosen charge of the
 # link to its parent elsewhere) among its legs (sites and links to its children), one random
@@ -32,7 +8,8 @@ end
 # with all their sectors, already hold the charges that each subtree can form, so only the
 # legs of one node are combined at a time (as the construction of the links did). Returns,
 # for each link, its child node and the charge of the subtree below the link.
-function _reference_charges(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
+function _reference_charges(fname::String, graph::Graph{LFTNNode},
+                            inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
                             center_node::LFTNNode, qn::QN)::Dict{LFTNLink, Tuple{LFTNNode, QN}}
     # The charge that an index puts on its node, for each block
     contrib(i::Index, q::QN) = dir(i) == ITensors.Out ? q : QN() - q
@@ -57,7 +34,7 @@ function _reference_charges(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{
                 options = filter(x -> (T - x) in restcharges, charges(leg))
             end
             if isempty(options)
-                error("`_reference_charges()`: No QN sector of the links fits at node $node !!")
+                error("`$fname()`: No QN sector of the links fits at node $node !!")
             end
             c = rand(unique(options))
             T = T - c
@@ -74,8 +51,26 @@ end
 
 #################################################################################
 
+# Largest dimension of the links before the reduction to `linkdims`. A combiner multiplies the
+# dimensions of the blocks of the legs it combines: the links of a node but one (all of them
+# if the node has sites, one of which can be left out instead) and its sites. The cap keeps
+# these products within an `Int` at every node. At most 2^30.
+function _qn_link_cap(sites::Vector{<:Index}, graph::Graph{LFTNNode},
+                      site_to_node::Dict{Int, LFTNNode})::Int
+    bits = 30
+    for node in graph.nodes
+        nodesites = [n for (n, x) in site_to_node if x == node]
+        sitebits = sum(n -> log2(dim(sites[n])), nodesites; init = 0.0)
+        numlinks = isempty(nodesites) ? max(1, length(graph[node]) - 1) : length(graph[node])
+        bits = min(bits, floor(Int, (62 - sitebits) / max(1, numlinks)))
+    end
+    return 1 << max(bits, 0)
+end
+
+#################################################################################
+
 function _lftn_ind_reducedim!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
-                              maxdim::Int, refs::Dict{LFTNLink, Tuple{LFTNNode, QN}})
+                              maxdim::Int, refs::Dict{LFTNLink, Tuple{LFTNNode, QN}})::Nothing
     for node in graph.nodes
         indlocs = findall(x -> dim(x) > maxdim && hastags(x, "Link"), inds[node])
         for indloc in indlocs
@@ -89,17 +84,18 @@ function _lftn_ind_reducedim!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vecto
             s = node == child ? QN() - subq : subq
             keep = dir(ind) == ITensors.Out ? s : QN() - s
 
-            qnblocks = _cap_blockdims_keep(copy(space(ind)), maxdim, keep)
+            qnblocks = _cap_blockdims(copy(space(ind)), maxdim, keep)
             inds[node][indloc] = Index(qnblocks; dir = dir(ind), tags = tags(ind))
             inds[othernode][otherindloc] = dag(inds[node][indloc])
         end
     end
+    return nothing
 end
 
 #################################################################################
 
 function _lftn_ind_cleanup_one!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
-                               node::LFTNNode, fixedind::Index{QNBlocks})
+                               node::LFTNNode, fixedind::Index{QNBlocks})::Nothing
 
     indlocs = findall(x -> x != fixedind && hastags(x, "Link"), inds[node])
     for loc in indlocs
@@ -113,6 +109,7 @@ function _lftn_ind_cleanup_one!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vec
         otherloc = findfirst(x -> x == indold, inds[othernode])
         inds[othernode][otherloc] = dag(inds[node][loc])
     end
+    return nothing
 end
 
 #################################################################################
@@ -123,8 +120,9 @@ _lftn_ind_spaces(inds::Dict{LFTNNode, Vector{Index{QNBlocks}}}) =
 #################################################################################
 
 function _lftn_ind_cleanup!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
-                           center_node::LFTNNode, firstind::Index{QNBlocks})
+                           center_node::LFTNNode, firstind::Index{QNBlocks})::Nothing
 
+    # Internal invariant: the clean-up starts from an index of the central node
     @assert firstind in inds[center_node]
     bfs_path = nodes_from_bfs(graph, center_node; reverse=false)
 
@@ -135,8 +133,8 @@ function _lftn_ind_cleanup!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{
         fixedind = commonind(inds[node], inds[prevnode])
         _lftn_ind_cleanup_one!(graph, inds, node, fixedind)
     end
+    return nothing
 end
-
 
 #################################################################################
 
@@ -228,11 +226,12 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
     center_node = find_eccentric_central_node(graph, collect(values(site_to_node)))
     bfs_path = nodes_from_bfs(graph, center_node; reverse=true)
 
+    qncap = hasqns(sites) ? _qn_link_cap(sites, graph, site_to_node) : linkdims
     for node in bfs_path[begin:end-1]
         nextnode = nextnode_in_path(graph, node, center_node)
-        # for QN give initial linkdims 2^30
+        # With QNs, the links start with all the sectors, and are reduced to `linkdims` below
         nextind = combineinds(inds[node];
-                              maxdim = hasqns(sites) ? (1 << 30) : linkdims,
+                              maxdim = qncap,
                               tags = "Link,n=$(node[1])_$(node[2])")
         push!(inds[node], dag(nextind))
         push!(inds[nextnode], nextind)
@@ -240,7 +239,7 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
 
     if hasqns(sites)
         # One sector on each link that fits at every node: kept by every reduction below
-        refs = _reference_charges(graph, inds, center_node, qn)
+        refs = _reference_charges(fname, graph, inds, center_node, qn)
         qnindex = Index(qn => 1; tags = "QN", dir = ITensors.In)
         push!(inds[center_node], qnindex)
         # Once a pass changes no `Index`, the clean-up changes nothing either, so it is

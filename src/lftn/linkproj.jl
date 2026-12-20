@@ -21,8 +21,14 @@ _reset_cache!(env::_LinkProj) = (env.centervec = nothing)
 # Computes the link from `node` toward the neighboring `nextnode`
 function _compute_link!(env::_LinkProj, psi::AbstractLFTN,
                         node::LFTNNode, nextnode::LFTNNode)::Nothing
+    env.tensors[LFTNLink(node, nextnode)] = _link_tensor(env, psi, node, nextnode, psi[node])
+    return nothing
+end
 
-    next_link, prev_links = _get_links(psi, node, nextnode)
+# The environment of the link from `node` to `nextnode`, with the tensor `phi` at `node`
+function _link_tensor(env::_LinkProj, psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
+                      phi::ITensor)::ITensor
+    _, prev_links = _get_links(psi, node, nextnode)
     tens = ITensor[env.tensors[x] for x in prev_links if haskey(env.tensors, x)]
 
     linktensor = dag(prime(env.M[node]; tags = "Link"))
@@ -31,8 +37,7 @@ function _compute_link!(env::_LinkProj, psi::AbstractLFTN,
                                        tens...;
                                        sequence = ITensors.default_sequence())
     end
-    env.tensors[next_link] = linktensor * psi[node]
-    return nothing
+    return linktensor * phi
 end
 
 #################################################################################
@@ -70,33 +75,32 @@ end
 
 #################################################################################
 
-# Projector onto `M` for the network `psi`
-function _LinkProj(psi::AbstractLFTN{T}, M::AbstractLFTN{T})::_LinkProj where T
+# Projector onto `M` for the network `psi`. A penalty state with QNs is made dense for a
+# dense network.
+function _LinkProj(psi::AbstractLFTN, M::AbstractLFTN)::_LinkProj
 
     if siteinds(psi) != siteinds(M)
         error("`LFTNProjPenalty()`: The networks have different site indices !!")
     end
-    if psi.graph != M.graph
-        error("`LFTNProjPenalty()`: The networks have different graphs !!")
+    if psi.graph != M.graph || psi.nodesites != M.nodesites
+        error("`LFTNProjPenalty()`: The networks have different structures !!")
     end
     if !hasnode(psi, orthocenter(psi))
         error("`LFTNProjPenalty()`: The network does not have an orthogonality center !!")
     end
 
     if hasqns(psi)
-        qnnode_psi = qnnode(psi)
-        qnind_psi = only(filter(hastags("QN"), inds(psi[qnnode_psi])))
-
-        qnnode_M = qnnode(M)
-        qnind_M = only(filter(hastags("QN"), inds(M[qnnode_M])))
-
-        if (space(qnind_psi) != space(qnind_M))
-            error("`LFTNProjPenalty()`: The networks do not have the same global QN !!")
-        end
-
-        # Give M the dummy QN index of psi, without changing psi or the input M
+        !hasqns(M) &&
+            error("`LFTNProjPenalty()`: The network has QNs, but a penalty state does not !!")
+        # Give M the dummy QN index of psi, on the same node, without changing the input M
         M = copy(M)
-        M.tensors[qnnode_M] = replaceind(M[qnnode_M], qnind_M, qnind_psi)
+        _match_qnind!(M, psi, "LFTNProjPenalty")
+    elseif hasqns(M)
+        # Dense, without the dummy QN index, which a dense network does not have
+        qn_node = qnnode(M)
+        M = _dense(M)
+        qind = only(filter(hastags("QN"), inds(M[qn_node])))
+        M.tensors[qn_node] = M[qn_node] * onehot(qind => 1)
     end
 
     return _LinkProj(Dict{LFTNLink, ITensor}(), orthocenter(psi), M, nothing)

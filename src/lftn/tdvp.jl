@@ -67,11 +67,7 @@ end
 function _bond_product(env::_LinkOp, psi::AbstractLFTN, node::LFTNNode,
                        nextnode::LFTNNode, Q::ITensor, r::Index)
     _ensure_center!(env, psi)
-    tens = ITensor[Q, env.H[node], dag(prime(Q, filter(!hastags("QN"), inds(Q))...))]
-    for x in psi.graph[node]
-        x != nextnode && push!(tens, env.tensors[LFTNLink(x, node)])
-    end
-    Enode = ITensors.contract(tens; sequence = _contraction_sequence(tens))
+    Enode = _link_tensor(env, psi, node, nextnode, Q)
     Enext = env.tensors[LFTNLink(nextnode, node)]
     return (C::ITensor -> noprime((Enode * C) * Enext),
             () -> (env.tensors[LFTNLink(node, nextnode)] = Enode; nothing))
@@ -79,58 +75,12 @@ end
 
 #################################################################################
 
-# Terms of a `CouplingModel` on the side of `node`, contracted with Q and conj(Q), toward the
-# index `r`, as `_compute_link!` does toward a neighboring node
-function _bond_terms(env::_LinkTensors, psi::AbstractLFTN, node::LFTNNode,
-                     nextnode::LFTNNode, Q::ITensor, r::Index)::IDTensors
-
-    _, prev_links = _get_links(psi, node, nextnode)
-    idtens = _collect_link_tensors(env, prev_links)
-
-    terms = IDTensors()
-    local_tensor = ITensor()
-    idkeys = collect(keys(idtens))
-
-    using_threaded_loop() && (mutex = Threads.SpinLock())
-    @threaded_loop for id in idkeys
-        inds_to_prime = typeof(r)[commonind(Q, x) for x in idtens[id]]
-        push!(inds_to_prime, r)
-        Qdag = dag(prime(Q, inds_to_prime))
-
-        Qdag = ITensors.contract(Qdag,
-                                 idtens[id]...;
-                                 sequence = ITensors.default_sequence())
-        Qdag *= Q
-
-        if using_threaded_loop()
-            lock(mutex) do
-                if order(Qdag) > 2
-                    terms[id] = Qdag
-                else
-                    local_tensor += Qdag
-                end
-            end
-        else
-            if order(Qdag) > 2
-                terms[id] = Qdag
-            else
-                local_tensor += Qdag
-            end
-        end
-    end
-
-    if order(local_tensor) != 0
-        terms[gen_rand_id()] = local_tensor
-    end
-    return terms
-end
-
 # CouplingModel: the terms of both sides with the same id act together on C; a term on one
 # side only acts as the identity on the other
 function _bond_product(env::_LinkTensors, psi::AbstractLFTN, node::LFTNNode,
                        nextnode::LFTNNode, Q::ITensor, r::Index)
     _ensure_center!(env, psi)
-    Enode = _bond_terms(env, psi, node, nextnode, Q, r)
+    Enode = _link_tensor(env, psi, node, nextnode, Q, r)
     Enext = env.tensors[LFTNLink(nextnode, node)]
 
     idtens = Dict{IDType, Vector{ITensor}}()
@@ -157,16 +107,7 @@ end
 function _bond_product(env::_LinkProj, psi::AbstractLFTN, node::LFTNNode,
                        nextnode::LFTNNode, Q::ITensor, r::Index)
     _ensure_center!(env, psi)
-    _, prev_links = _get_links(psi, node, nextnode)
-    tens = ITensor[env.tensors[x] for x in prev_links if haskey(env.tensors, x)]
-
-    linktensor = dag(prime(env.M[node]; tags = "Link"))
-    if length(tens) > 0
-        linktensor = ITensors.contract(linktensor,
-                                       tens...;
-                                       sequence = ITensors.default_sequence())
-    end
-    Enode = linktensor * Q
+    Enode = _link_tensor(env, psi, node, nextnode, Q)
     bondvec = Enode * env.tensors[LFTNLink(nextnode, node)]
     return (C::ITensor -> noprime((bondvec * C) * dag(bondvec)),
             () -> (env.tensors[LFTNLink(node, nextnode)] = Enode; nothing))
@@ -386,7 +327,7 @@ evolved backward. The bond dimensions do not change.
    value raises an error.
  - `solver = exp_solver`: Only `exp_solver` is supported.
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
-   first half sweep. Must contain every node, and every node after the first must be a
+   first half sweep. Must contain every node once, and every node after the first must be a
    neighbor of an earlier one (as in a depth-first or breadth-first order).
  - `normalize::Bool = true`: Whether to normalize after each update.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
@@ -421,10 +362,12 @@ function tdvpsweep!(engine::TDVPEngine{<:AbstractLFTNProjEnv},
         error("`tdvpsweep!()`: `solver` must be `exp_solver` !!")
     end
     if nsite != 1
-        error("`tdvpsweep!()`: Only `nsite = 1` is available for loop-free networks (`nsite = $nsite` was given) !!")
+        error(string("`tdvpsweep!()`: Only `nsite = 1` is available for loop-free networks ",
+                     "(`nsite = $nsite` was given) !!"))
     end
 
     _check_options("tdvpsweep!", solver, kwargs, _lftn_options)
+    _check_tdvp_options(kwargs)
 
     fullsweep!(engine.sysenv, solver, engine.swdata;
                kwargs...,

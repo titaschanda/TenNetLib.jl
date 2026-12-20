@@ -113,7 +113,8 @@ frequent expansions (see
 With `nsite = "dynamic"`, a bond gets a two-site update only if that update would add a weight
 larger than `dynamic_threshold` to new basis states. Its default is `cutoff`. A larger value
 uses more single-site updates, which is cheaper and less accurate. With `extendat = n`, a
-Global Subspace Expansion is added at every $n$-th sweep.
+Global Subspace Expansion is added at every $n$-th sweep; with `extendat = -1`, not even at the
+first sweep.
 
 ## Global Subspace Expansion
 
@@ -125,11 +126,14 @@ Global Subspace Expansion is added at every $n$-th sweep.
  - `extension_cutoff` (default `1e-7`): the largest total weight of the Krylov vectors that
    may be left out at each bond;
  - `extension_maxdim` (default: no limit): the largest number of states added to each bond.
-   With QNs, a group of degenerate states is not split, so a few more states can be added.
+   With QNs, a group of degenerate states is never split.
 
 Without `extension_maxdim`, a bond can grow by up to about `extension_krylovdim` times
-`extension_applyH_maxdim` states. Give it for an MPS, and always for a loop-free network,
-where an update costs $m^4$ in a binary tree. When to expand:
+`extension_applyH_maxdim` states before the next truncation, and the next sweeps become
+expensive. Always give it. This matters most for a loop-free network: an update costs
+$m^{k+1}$ at a node with $k$ links of dimension $m$ ($m^4$ in a binary tree, $m^3$ in an MPS),
+the sweeps without noise bring a link back only to their `maxdim`, and the sweeps of TDVP never
+truncate. When to expand:
  - in DMRG, once, after DMRG at a small bond dimension, to leave a local minimum (see
    [DMRG with MPS](../tutorials/dmrg.md#Global-Subspace-Expansion) and
    [DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion));

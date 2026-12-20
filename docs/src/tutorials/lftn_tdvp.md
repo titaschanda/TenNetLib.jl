@@ -142,17 +142,16 @@ krylov_extend!(engine; extension_applyH_maxdim = 64, extension_maxdim = 4)
 
 `extension_applyH_maxdim` is the largest bond dimension of the Krylov vectors, and
 `extension_maxdim` the largest number of states added to each link. Unlike two-site TDVP of
-an MPS, the sweeps of a network never truncate: the bond dimensions only grow, by up to
-`extension_maxdim` at each expansion, and stay as they are between expansions. The energy and
+an MPS, the sweeps of a network never truncate: the bond dimensions only grow, by about
+`extension_maxdim` at each expansion (a group of degenerate states is never split), and stay
+as they are between expansions. The energy and
 the norm are conserved.
 
 !!! warning "Set extension_maxdim"
-    The cost of an update grows as $m^{k+1}$ at a node with $k$ links of dimension $m$, as
-    $m^4$ in a binary tree. Without `extension_maxdim`, a link can grow by up to about
-    `extension_krylovdim * extension_applyH_maxdim` states at each expansion, and the time
-    steps that follow can become far slower or run out of memory. Choose `extension_maxdim`
+    The bond dimensions grow at every expansion and never shrink. Choose `extension_maxdim`
     and the interval between expansions so that the bond dimension reached at the last step
-    is still affordable.
+    is still affordable (see
+    [Choosing the parameters](../howto/parameters.md#Global-Subspace-Expansion)).
 
 There is no dynamic sweep, like `nsite = "dynamic"` of an MPS, for loop-free networks: the
 expansions are always called by hand. A network of small bond dimension can also be enlarged

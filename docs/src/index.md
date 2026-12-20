@@ -50,8 +50,8 @@ TenNetLib.jl requires Julia 1.10 or later. Its source code is on
    Expectation values of products of operators, correlation functions, entanglement entropies
    and entanglement spectra resolved by symmetry sector.
  - **[Every level open](advanced/layers.md)**
-   From one call of `dmrg2` down to a single local update, with your own environments and
-   solvers at every level.
+   From one call of `dmrg2` down to a single local update, with your own environments at
+   every level and your own solvers in the sweeps and local updates.
 
 ## Example
 

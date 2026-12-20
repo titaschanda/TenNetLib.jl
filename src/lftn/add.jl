@@ -18,22 +18,22 @@ Base.:*(psi::AbstractLFTN, c::Number)::AbstractLFTN = c * psi
 
 #################################################################################
 
-# Global QN sector of a network with QNs: the QN that its dummy QN index (tagged "QN") puts
-# on the network, with the arrow of the index taken into account
+# Global QN sector of a network with QNs: the total charge of the sites, fixed by the dummy
+# QN index (tagged "QN"), with the arrow of the index taken into account
 function _global_qn(psi::AbstractLFTN)::QN
     qind = only(filter(hastags("QN"), inds(psi[qnnode(psi)])))
     qn = first(space(qind)[1])
-    return dir(qind) == ITensors.Out ? qn : QN() - qn
+    return dir(qind) == ITensors.In ? qn : QN() - qn
 end
 
 #################################################################################
 
 # Gives `phi` the dummy QN index of `ref`, on the same node. Both must be in the same global
 # QN sector. The state of `phi` does not change.
-function _match_qnind!(phi::AbstractLFTN, ref::AbstractLFTN)::Nothing
+function _match_qnind!(phi::AbstractLFTN, ref::AbstractLFTN, fname::String = "+")::Nothing
     hasqns(ref) || return nothing
     if _global_qn(phi) != _global_qn(ref)
-        error("`_match_qnind!()`: The networks are in different global QN sectors !!")
+        error("`$fname()`: The networks are in different global QN sectors !!")
     end
     qn_node = qnnode(ref)
     qind1 = only(filter(hastags("QN"), inds(ref[qn_node])))
@@ -47,6 +47,27 @@ function _match_qnind!(phi::AbstractLFTN, ref::AbstractLFTN)::Nothing
         qind = combinedind(C)
     end
     phi.tensors[qn_node] = replaceind(phi[qn_node], qind, qind1)
+    return nothing
+end
+
+#################################################################################
+
+# `y` with the dummy QN index of `x`, on the same node, for an overlap with `x`; `nothing` if
+# the networks are in different QN sectors
+function _bra_network(fname::String, y::AbstractLFTN,
+                      x::AbstractLFTN)::Union{Nothing, AbstractLFTN}
+    _check_same_qns(fname, x, y)
+    hasqns(x) || return y
+    _global_qn(x) != _global_qn(y) && return nothing
+    y = copy(y)
+    _match_qnind!(y, x, fname)
+    return y
+end
+
+function _check_same_qns(fname::String, x::AbstractLFTN, y::AbstractLFTN)::Nothing
+    if hasqns(x) != hasqns(y)
+        error("`$fname()`: The networks must both have QNs or both be dense !!")
+    end
     return nothing
 end
 
@@ -110,6 +131,7 @@ function Base.:+(psi1::AbstractLFTN, psi2::AbstractLFTN, psis::AbstractLFTN...;
             psi.nodesites != psi1.nodesites
             error("`+()`: The networks must have the same structure and sites !!")
         end
+        _check_same_qns("+", psi1, psi)
         if hasqns(psi1) && _global_qn(psi) != _global_qn(psi1)
             error(string("`+()`: The networks are in different global QN sectors ",
                          "($(_global_qn(psi1)) and $(_global_qn(psi))) !!"))

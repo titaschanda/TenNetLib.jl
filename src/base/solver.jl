@@ -125,6 +125,24 @@ function _check_options(fname::String, solver, kwargs,
     for key in keys(kwargs)
         !(key in options) && error("`$fname()`: Unknown option `$key` !!")
     end
+    # The options of time evolution would send `eig_solver` into the TDVP updates
+    if solver == eig_solver
+        !isnothing(get(kwargs, :time_step, nothing)) &&
+            error("`$fname()`: `time_step` needs `exp_solver`, not `eig_solver` !!")
+        get(kwargs, :reverse_step, false) &&
+            error("`$fname()`: `reverse_step` needs `exp_solver`, not `eig_solver` !!")
+    end
+    return nothing
+end
+
+#################################################################################
+
+# `tdvpsweep!` sets the time step of each half sweep and always evolves backward
+function _check_tdvp_options(kwargs)::Nothing
+    for key in (:time_step, :reverse_step)
+        haskey(kwargs, key) &&
+            error("`tdvpsweep!()`: `$key` is set by `tdvpsweep!` and cannot be given !!")
+    end
     return nothing
 end
 

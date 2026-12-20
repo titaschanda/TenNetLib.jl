@@ -20,9 +20,8 @@ _reset_cache!(env::_LinkOp) = (env.centertensors = nothing)
 
 #################################################################################
 
-# Bra tensor of `psi` at `node`: all indices primed except the dummy QN index
-function _bra(psi::AbstractLFTN, node::LFTNNode)::ITensor
-    T = psi[node]
+# Bra of the tensor `T` of a node: all indices primed except the dummy QN index
+function _bra(T::ITensor)::ITensor
     return dag(prime(T, filter(!hastags("QN"), inds(T))...))
 end
 
@@ -31,13 +30,18 @@ end
 # Computes the link from `node` toward the neighboring `nextnode`
 function _compute_link!(env::_LinkOp, psi::AbstractLFTN,
                         node::LFTNNode, nextnode::LFTNNode)::Nothing
-    tens = ITensor[psi[node], env.H[node], _bra(psi, node)]
+    env.tensors[LFTNLink(node, nextnode)] = _link_tensor(env, psi, node, nextnode, psi[node])
+    return nothing
+end
+
+# The environment of the link from `node` to `nextnode`, with the tensor `phi` at `node`
+function _link_tensor(env::_LinkOp, psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
+                      phi::ITensor)::ITensor
+    tens = ITensor[phi, env.H[node], _bra(phi)]
     for x in psi.graph[node]
         x != nextnode && push!(tens, env.tensors[LFTNLink(x, node)])
     end
-    env.tensors[LFTNLink(node, nextnode)] =
-        ITensors.contract(tens; sequence = _contraction_sequence(tens))
-    return nothing
+    return ITensors.contract(tens; sequence = _contraction_sequence(tens))
 end
 
 #################################################################################

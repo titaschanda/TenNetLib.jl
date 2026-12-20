@@ -219,17 +219,11 @@ function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)::Num
         end
     end
 
-    # Bra: the QN index of y is replaced by that of x
+    ybra = _bra_network("inner", y, x)
+    isnothing(ybra) && return zero(promote_type(eltype(x[qnnode(x)]), eltype(y[qnnode(y)])))
     bra = Dict{LFTNNode, ITensor}()
-    for (node, T) in y.tensors
+    for (node, T) in ybra.tensors
         bra[node] = dag(prime(T, filter(!hastags("QN"), inds(T))...))
-    end
-    if hasqns(x)
-        qx = only(filter(hastags("QN"), inds(x[qnnode(x)])))
-        qy = only(filter(hastags("QN"), inds(y[qnnode(y)])))
-        space(qx) != space(qy) && return zero(promote_type(eltype(x[qnnode(x)]),
-                                                           eltype(y[qnnode(y)])))
-        bra[qnnode(y)] = replaceind(bra[qnnode(y)], dag(qy), dag(qx))
     end
 
     parent, order = _rooted_graph(H.graph, H.root)

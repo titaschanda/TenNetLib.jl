@@ -20,7 +20,10 @@ Loop-free tensor network (LFTN) on any graph without loops. Each tensor is index
  - `tensors::Dict{LFTNNode, ITensor}`: Tensors in the network.
  - `orthocenter::LFTNNode`: Orthogonality center. `LFTNNode()` if there is none.
  - `nodesites::Dict{LFTNNode, Vector{Int}}`: The sites at each node. The constructor without
-   it finds them from the tensors.
+   it finds them from the tensors, and checks the structure: a connected graph without loops,
+   whose leaves have sites; a tensor on each node and a node for each site (an `Index` tagged
+   `"Site"`); one shared index between neighboring tensors; and, with QNs, one dummy index
+   tagged `"QN"`.
 """
 mutable struct LFTN{T} <: AbstractLFTN{T}
     sites::Vector{Index{T}}
@@ -30,9 +33,45 @@ mutable struct LFTN{T} <: AbstractLFTN{T}
     nodesites::Dict{LFTNNode, Vector{Int}}
 end
 
-LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
-     tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T =
-         LFTN(sites, graph, tensors, orthocenter, _nodesites(sites, graph, tensors))
+function LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+              tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
+    nodesites = _checked_nodesites("LFTN", sites, graph, tensors, orthocenter)
+    return LFTN(sites, graph, tensors, orthocenter, nodesites)
+end
+
+# The sites of each node of a network given by its parts, after checking its structure
+function _checked_nodesites(fname::String, sites::Vector{<:Index}, graph::Graph{LFTNNode},
+                            tensors::Dict{LFTNNode, ITensor},
+                            orthocenter::LFTNNode)::Dict{LFTNNode, Vector{Int}}
+    if Set(keys(tensors)) != Set(graph.nodes)
+        error("`$fname()`: The nodes of the tensors and of `graph` are not the same !!")
+    end
+    nodesites = _nodesites(sites, graph, tensors)
+    site_to_node = Dict{Int, LFTNNode}(n => node for (node, ns) in nodesites for n in ns)
+    for n = 1 : length(sites)
+        !haskey(site_to_node, n) && error("`$fname()`: No tensor has the site $n !!")
+    end
+    _check_lftn_structure(fname, sites, graph, site_to_node)
+
+    for node in graph.nodes
+        for neighbor in graph[node]
+            if length(commoninds(tensors[node], tensors[neighbor])) != 1
+                error(string("`$fname()`: The tensors of the neighbors $node and $neighbor ",
+                             "do not share exactly one index !!"))
+            end
+        end
+    end
+    if orthocenter != LFTNNode() && !(orthocenter in graph.nodes)
+        error("`$fname()`: The orthogonality center $orthocenter is not a node of `graph` !!")
+    end
+    # The dummy index that fixes the QN sector
+    numqn = count(t -> any(hastags("QN"), inds(t)), values(tensors))
+    if numqn != (hasqns(sites) ? 1 : 0)
+        error(string("`$fname()`: A network with QNs needs one dummy index tagged \"QN\", ",
+                     "and a dense network none !!"))
+    end
+    return nodesites
+end
 
 #################################################################################
 
@@ -287,17 +326,11 @@ function ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)::Number
         error("`inner()`: The networks must have the same structure and sites !!")
     end
 
-    # Bra: the QN index of y is replaced by that of x
+    ybra = _bra_network("inner", y, x)
+    isnothing(ybra) && return zero(promote_type(eltype(x[qnnode(x)]), eltype(y[qnnode(y)])))
     bra = Dict{LFTNNode, ITensor}()
-    for (node, T) in y.tensors
+    for (node, T) in ybra.tensors
         bra[node] = dag(prime(T, filter(i -> !hastags(i, "QN") && !(i in y.sites), inds(T))))
-    end
-    if hasqns(x)
-        qx = only(filter(hastags("QN"), inds(x[qnnode(x)])))
-        qy = only(filter(hastags("QN"), inds(y[qnnode(y)])))
-        space(qx) != space(qy) && return zero(promote_type(eltype(x[qnnode(x)]),
-                                                           eltype(y[qnnode(y)])))
-        bra[qnnode(y)] = replaceind(bra[qnnode(y)], dag(qy), dag(qx))
     end
 
     parent, order = _rooted_graph(x.graph, minimum(x.graph.nodes))
@@ -520,8 +553,6 @@ end
 
 #################################################################################
 
-#################################################################################
-
 """
     function Base.show(io::IO, psi::AbstractLFTN)
 
@@ -539,8 +570,7 @@ function Base.show(io::IO, ::MIME"text/plain", psi::AbstractLFTN)
     oc = orthocenter(psi)
     print(io, "\n  orthogonality center: ", hasnode(psi, oc) ? oc : "none")
     if hasqns(psi)
-        q = only(filter(hastags("QN"), inds(psi[qnnode(psi)])))
-        print(io, "\n  QN sector: ", space(q)[1].first, " (on node ", qnnode(psi), ")")
+        print(io, "\n  QN sector: ", _global_qn(psi), " (on node ", qnnode(psi), ")")
     end
     if length(psi.graph.nodes) <= 20
         print(io, "\n  sites of each node:")

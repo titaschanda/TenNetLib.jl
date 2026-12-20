@@ -1,28 +1,6 @@
 
 #################################################################################
 
-# Parent of each node of the connected subtree `sub` of `graph` rooted at `root`, and the
-# nodes of `sub`, children first (the root is last)
-function _rooted_subtree(graph::Graph{LFTNNode}, sub::Set{LFTNNode},
-                         root::LFTNNode)::Tuple{Dict{LFTNNode, LFTNNode}, Vector{LFTNNode}}
-    parent = Dict{LFTNNode, LFTNNode}()
-    order = LFTNNode[root]
-    ii = 1
-    while ii <= length(order)
-        node = order[ii]
-        for x in graph[node]
-            if x in sub && x != root && !haskey(parent, x)
-                parent[x] = node
-                push!(order, x)
-            end
-        end
-        ii += 1
-    end
-    return parent, reverse(order)
-end
-
-#################################################################################
-
 # Nodes of `sub` in depth-first order from `node`
 function _subtree_dfs!(path::Vector{LFTNNode}, graph::Graph{LFTNNode}, sub::Set{LFTNNode},
                        node::LFTNNode, parent::LFTNNode)::Nothing
@@ -166,7 +144,10 @@ function _apply_gate!(psi::AbstractLFTN, o::ITensor; kwargs...)::Nothing
         if fl != QN()
             qnode = qnnode(psi)
             qold = only(filter(hastags("QN"), inds(psi.tensors[qnode])))
-            qnew = Index((space(qold)[1].first + fl) => 1; tags = "QN", dir = dir(qold))
+            # The new tensor has zero flux: the charge of an `In` index grows with the flux
+            # of the gate, that of an `Out` index falls
+            qn = dir(qold) == ITensors.In ? space(qold)[1].first + fl : space(qold)[1].first - fl
+            qnew = Index(qn => 1; tags = "QN", dir = dir(qold))
             G = o * onehot(dag(qold) => 1, qnew => 1)
             append!(get!(gateinds, qnode, Index[]), [dag(qold), qnew])
         end
@@ -217,7 +198,7 @@ the result as a new network of the same type and structure. As in ITensors, `app
 same function as `product`.
 
 A gate is an `ITensor` with the indices `s'` and `s` of each site it acts on, e.g.,
-`op("CX", sites, 2, 6)` or `op("Sz", sites, 1) * op("Sz", sites, 9)`. Its sites can be on any
+`op("S+", sites, 2) * op("S-", sites, 6)` or `op("Sz", sites, 1) * op("Sz", sites, 9)`. Its sites can be on any
 nodes. The gate is applied to the smallest subtree that holds all its sites:
  1. The orthogonality center is moved to the node of the subtree nearest to it.
  2. The gate is split by SVDs into one small tensor on each node of the subtree, as an `MPO`

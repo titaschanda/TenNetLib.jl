@@ -268,12 +268,9 @@ dmrg!(sysenv, DMRGParams(; maxdim = [64, 128], nsweeps = [4, 4], cutoff = 1e-12)
 `extension_krylovdim`, is 3 by default), and `extension_maxdim` the largest number of states
 added to each bond: those that carry the largest weight of the Krylov vectors outside the
 present basis. `extension_cutoff` (default `1e-7`) is the largest weight that may be left out
-at a bond; see [`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})).
-
-!!! warning
-    Without `extension_maxdim`, a bond can grow by up to about `extension_krylovdim` times
-    `extension_applyH_maxdim` states before the next truncation, which makes the next sweep
-    expensive. Give `extension_maxdim`.
+at a bond; see [`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})). Always give
+`extension_maxdim`: without it, the next sweeps can become expensive (see
+[Choosing the parameters](../howto/parameters.md#Global-Subspace-Expansion)).
 
 ## Changing the Hamiltonian
 

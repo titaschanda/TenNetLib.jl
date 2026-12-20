@@ -80,8 +80,8 @@ new basis states, after which the two nodes are updated alternately. Therefore a
 raises `maxdim` needs noise, and `cutoff` truncates the links only during the expansion.
 
 In the expansion, the tensors of both nodes are padded with random tensors whose norm,
-relative to the norm of the tensor, is `noise`. This is a different meaning from the noise of
-MPS DMRG, which perturbs the reduced density matrix, so the useful values differ as well.
+relative to the norm of the tensor, is `noise`, which is not the noise of MPS DMRG (see
+[Choosing the parameters](../howto/parameters.md#Noise)).
 
 Four keyword arguments of `dmrg1` control the expansion:
  - `expand_dim` (default `20` when the noise is on): the updates after the first keep up to
@@ -89,14 +89,15 @@ Four keyword arguments of `dmrg1` control the expansion:
  - `max_expand_dim` (default `2 * expand_dim`): at most this many states are added to the link;
    the first update after the expansion keeps up to `maxdim + max_expand_dim` states;
  - `expand_numiter` (default `4`): the number of alternate updates of the two nodes;
- - `linkwise_maxdim`: a different `maxdim` for some links, e.g.,
-   `Dict(LFTNLink((2, 1), (3, 1)) => 128)`, used only while the noise is on (see
+ - `linkwise_maxdim`: a smaller `maxdim` for some links, e.g.,
+   `Dict(LFTNLink((2, 1), (3, 1)) => 16)`, used only while the noise is on (see
    [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData))).
 
 !!! warning
-    Start from a network with `linkdims` of at least 2. The subspace expansion of the sweeps
-    cannot enlarge links of dimension 1; the
-    [Global Subspace Expansion](#Global-Subspace-Expansion) can.
+    Start from a network whose links have dimension at least 2. The subspace expansion of the
+    sweeps cannot enlarge links of dimension 1; the
+    [Global Subspace Expansion](#Global-Subspace-Expansion) can. With QNs, `linkdims = 2` can
+    still give links of dimension 1; ask for `linkdims` of 4 or more.
 
 ## Other graphs
 
@@ -212,17 +213,14 @@ psi = getpsi(sysenv)
 
 `extension_applyH_maxdim` is the largest bond dimension of the Krylov vectors, and
 `extension_maxdim` the largest number of states added to each link: those that carry the
-largest weight of the Krylov vectors outside the present basis. With QNs, a group of
-degenerate states is not split, so a few more can be added. The last stage still has noise:
-the expansion added at most 16 states, and the links grow further to `maxdim` only by the
-subspace expansion of the sweeps.
+largest weight of the Krylov vectors outside the present basis. The last stage still has
+noise: the expansion added at most 16 states, and the links grow further to `maxdim` only by
+the subspace expansion of the sweeps.
 
 !!! warning "Set extension_maxdim"
-    In a binary tree, the cost of an update grows as $m^4$ with the bond dimension $m$ (as
-    $m^3$ in an MPS). Without `extension_maxdim`, a link can grow by up to about
-    `extension_krylovdim * extension_applyH_maxdim` states, and the next sweeps can become
-    far slower or run out of memory. Sweeps without noise bring a link back only to their
-    `maxdim`.
+    Without it, a link can grow by up to about `extension_krylovdim * extension_applyH_maxdim`
+    states, and the next sweeps can become far slower or run out of memory (see
+    [Choosing the parameters](../howto/parameters.md#Global-Subspace-Expansion)).
 
 For a `CouplingModel`, the expansion first joins the terms into an operator network with the
 structure of the state; the environment keeps it for the next expansions. With
