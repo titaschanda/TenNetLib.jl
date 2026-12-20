@@ -102,6 +102,12 @@ of the truncation errors so far, [`totalerror(engine)`](@ref totalerror), shows 
 Imaginary-time evolution towards a ground state needs no accuracy in time, and works with
 larger steps.
 
+The single-site TDVP of a loop-free network does not truncate: `totalerror` stays zero, and the
+error comes instead from the bond dimensions that the state is confined to. Check the results
+against a run with larger bond dimensions, i.e., with a larger `extension_maxdim` or more
+frequent expansions (see
+[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md#Enlarging-the-bonds)).
+
 ## Dynamic TDVP
 
 With `nsite = "dynamic"`, a bond gets a two-site update only if that update would add a weight
@@ -122,12 +128,13 @@ Global Subspace Expansion is added at every $n$-th sweep.
    With QNs, a group of degenerate states is not split, so a few more states can be added.
 
 Without `extension_maxdim`, a bond can grow by up to about `extension_krylovdim` times
-`extension_applyH_maxdim` states before the next truncation, so the expansion is expensive for
-large bond dimensions. For a loop-free network, always give `extension_maxdim`: the cost of
-an update grows as $m^4$ in a binary tree, and a sweep without noise brings a link back only
-to its `maxdim` (see
-[DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion)). In
-DMRG, run it once, after DMRG at a small bond dimension, to leave a local minimum (see
-[DMRG with MPS](../tutorials/dmrg.md#Global-Subspace-Expansion)). In single-site TDVP, run it
-every few time steps, followed by one sweep with `cutoff = 0.0` (see
-[Time evolution with TDVP](../tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion)).
+`extension_applyH_maxdim` states. Give it for an MPS, and always for a loop-free network,
+where an update costs $m^4$ in a binary tree. When to expand:
+ - in DMRG, once, after DMRG at a small bond dimension, to leave a local minimum (see
+   [DMRG with MPS](../tutorials/dmrg.md#Global-Subspace-Expansion) and
+   [DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion));
+ - in single-site TDVP of an MPS, every few time steps, followed by one sweep with
+   `cutoff = 0.0` (see
+   [Time evolution with TDVP](../tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion));
+ - in TDVP of a loop-free network, every few time steps, as the bond dimensions only grow by
+   it (see [Time evolution on loop-free networks](../tutorials/lftn_tdvp.md#Enlarging-the-bonds)).

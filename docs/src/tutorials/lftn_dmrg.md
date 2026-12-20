@@ -94,8 +94,9 @@ Four keyword arguments of `dmrg1` control the expansion:
    [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData))).
 
 !!! warning
-    Start from a network with `linkdims` of at least 2. Links of dimension 1 cannot be
-    enlarged by the subspace expansion.
+    Start from a network with `linkdims` of at least 2. The subspace expansion of the sweeps
+    cannot enlarge links of dimension 1; the
+    [Global Subspace Expansion](#Global-Subspace-Expansion) can.
 
 ## Other graphs
 
@@ -163,18 +164,37 @@ spec = bond_spectrum(psi, LFTNLink((top, 1), (top, 2)); by_charge = true)
 ```
 
 `measure`, `entropy` and `bond_spectrum` move the orthogonality center of the network that
-they are given. Gates and
-operators are applied to a network with `apply`; see
+they are given. Gates and operators are applied to a network with `apply`; see
 [Tasks with loop-free networks](../howto/lftn.md#Applying-a-Trotter-step).
+
+## Continuing a calculation: `StateEnvs` and `dmrg!`
+
+As for an MPS, `dmrg1` builds a [`StateEnvs`](@ref), which holds the network and its
+environments, and calls
+[`dmrg!`](@ref dmrg!(::StateEnvs{<:AbstractLFTNProjEnv}, ::DMRGParams)) on it. Called
+directly, `dmrg!` can continue a calculation with other parameters, and
+[`getpsi`](@ref getpsi(::StateEnvs)) returns a copy of the network:
+
+```julia
+sysenv = StateEnvs(psi0, H)
+dmrg!(sysenv, params)
+dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12))
+psi = getpsi(sysenv)
+```
 
 ## Global Subspace Expansion
 
 With few states per link, the sweeps can stop in a local minimum, as for an MPS. The noise of
-the sweeps helps; [`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:AbstractLFTNProjEnv}))
-also enlarges every link at once with the directions of $H|\psi\rangle$, $H^2|\psi\rangle$
-and so on. It does not change the state: the sweeps that follow use the new directions. A
-calculation can therefore run DMRG at a small bond dimension, expand, and run DMRG again at the
-final bond dimension:
+the sweeps enlarges one link at a time, with directions found at that link only.
+[`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:AbstractLFTNProjEnv})), the Global
+Subspace Expansion (GSE) of
+[Phys. Rev. B **102**, 094315 (2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315),
+enlarges every link at once, with the directions of the Krylov vectors $H|\psi\rangle$,
+$H^2|\psi\rangle$ and so on, computed for the whole network. It does not change the state:
+the new basis states have zero weight until the sweeps that follow use them.
+
+A calculation can therefore run DMRG at a small bond dimension, expand, and run DMRG again at
+the final bond dimension. `dmrg1` does not expand by itself:
 
 ```julia
 sysenv = StateEnvs(psi0, H)
@@ -185,9 +205,17 @@ dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [5, 5], cutoff = 1e-12,
 # at most 16 new states on each link
 krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 16)
 
-dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [5], cutoff = 1e-12))
+dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [5], cutoff = 1e-12,
+                         noise = [1e-5], disable_noise_after = [3]))
 psi = getpsi(sysenv)
 ```
+
+`extension_applyH_maxdim` is the largest bond dimension of the Krylov vectors, and
+`extension_maxdim` the largest number of states added to each link: those that carry the
+largest weight of the Krylov vectors outside the present basis. With QNs, a group of
+degenerate states is not split, so a few more can be added. The last stage still has noise:
+the expansion added at most 16 states, and the links grow further to `maxdim` only by the
+subspace expansion of the sweeps.
 
 !!! warning "Set extension_maxdim"
     In a binary tree, the cost of an update grows as $m^4$ with the bond dimension $m$ (as
@@ -196,21 +224,33 @@ psi = getpsi(sysenv)
     far slower or run out of memory. Sweeps without noise bring a link back only to their
     `maxdim`.
 
-`dmrg1` does not expand by itself.
+For a `CouplingModel`, the expansion first joins the terms into an operator network with the
+structure of the state; the environment keeps it for the next expansions. With
+`extension_applyH_cache_operator = false`, it is not kept.
 
-## Lower levels
+## Changing the Hamiltonian
 
-As for an MPS, `dmrg1` builds a [`StateEnvs`](@ref), which holds the network and its
-environments, and calls
-[`dmrg!`](@ref dmrg!(::StateEnvs{<:AbstractLFTNProjEnv}, ::DMRGParams)) on it. Called
-directly, `dmrg!` can continue a calculation with other parameters:
+[`updateH!`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)) replaces the
+Hamiltonian of a `StateEnvs` by one of the same form, e.g., a `BTTNO` by a `BTTNO`, and
+recomputes the environments. To follow the ground state while a parameter of the Hamiltonian
+changes, each DMRG run then starts from the ground state of the previous parameter, which
+usually needs only a few sweeps:
 
 ```julia
-sysenv = StateEnvs(psi0, H)
-dmrg!(sysenv, params)
-dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12))
-psi = getpsi(sysenv)
+# Hs: a vector of BTTNOs, one for each value of the parameter
+params_follow = DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12)
+
+sysenv = StateEnvs(psi0, Hs[1])
+dmrg!(sysenv, params)                   # full DMRG for the first value
+for Hp in Hs[2 : end]
+    updateH!(sysenv, Hp)
+    dmrg!(sysenv, params_follow)        # a few sweeps from the previous ground state
+    psi = getpsi(sysenv)
+    # measure psi here
+end
 ```
+
+## Sweeps and local updates
 
 `dmrg!` is a loop over
 [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData)). A
@@ -242,11 +282,7 @@ sysenv = StateEnvs(psi0, H)
 swdata = SweepData()
 path = default_sweeppath(psi0)
 for sweep = 1 : 15
-    if sweep <= 10
-        noiselevel = 1e-4
-    else
-        noiselevel = 0.0
-    end
+    noiselevel = sweep <= 10 ? 1e-4 : 0.0
     fullsweep!(sysenv, eig_solver, swdata; sweeppath = path, maxdim = 64, cutoff = 1e-12,
                noise = noiselevel)
 end

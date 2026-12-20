@@ -13,7 +13,8 @@ H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
   = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right] ,
 ```
 and follow the decay of the staggered magnetization
-$m_s = \frac{1}{N} \sum_j (-1)^{j+1} \langle S^z_j \rangle$.
+$m_s = \frac{1}{N} \sum_j (-1)^{j+1} \langle S^z_j \rangle$. TDVP of loop-free networks is
+the subject of [Time evolution on loop-free networks](lftn_tdvp.md).
 
 ## The code
 
@@ -232,9 +233,3 @@ engine = TDVPEngine(sysenv)
 
 The options of `exp_solver` start with `solver_` and are passed to `exponentiate` of
 [KrylovKit.jl](https://jutho.github.io/KrylovKit.jl/stable/).
-
-## Loop-free networks
-
-`TDVPEngine` and `tdvpsweep!` also evolve a loop-free network, with single-site updates only;
-see [Tasks with loop-free networks](../howto/lftn.md#Evolving-in-time) and
-[TDVP for loop-free networks](../lftn/tdvp.md).

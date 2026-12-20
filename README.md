@@ -120,7 +120,8 @@ end
  - **Tutorials**: [DMRG with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/dmrg/),
    [time evolution with TDVP](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/tdvp/),
    [building loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_networks/),
-   [DMRG on loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_dmrg/) and
+   [DMRG on loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_dmrg/),
+   [time evolution on loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_tdvp/) and
    [fermions](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/fermions/).
  - **How-to guides**: [choosing the parameters](https://titaschanda.github.io/TenNetLib.jl/dev/howto/parameters/),
    [writing Hamiltonians](https://titaschanda.github.io/TenNetLib.jl/dev/howto/operators/),

@@ -35,7 +35,8 @@ column works for both `LFTN` and `BTTN`.
 | DMRG on it | `dmrg!(sysenv, params, nsite)` | `dmrg!(sysenv, params)` |
 | One sweep | `fullsweep!(sysenv, solver, nsite, swdata)` | `fullsweep!(sysenv, solver, swdata)` |
 | One local update | `update_position!(sysenv, solver, pos, nsite, ortho)` | `update_position!(sysenv, solver, node)` |
-| Enlarging bonds | `krylov_extend!(sysenv)` | `krylov_extend!(sysenv)`, `subspace_expand!(sysenv.psi, node, nextnode, maxadd, noise)` |
+| Enlarging all bonds | `krylov_extend!(sysenv)` | `krylov_extend!(sysenv)` |
+| Enlarging one link | not needed | `subspace_expand!(sysenv.psi, node, nextnode, maxadd, noise)` |
 | Moving the center | `move_center!(sysenv, pos)` | `move_center!(sysenv, node)` |
 | Moving the center of a state without environments | `orthogonalize!(psi, j)` (ITensorMPS) | `orthogonalize!(psi, node)` |
 | Environments at a place | `position!(sysenv, pos)`, without moving the center | `position!(sysenv, node)`, which moves the center |
@@ -45,7 +46,8 @@ column works for both `LFTN` and `BTTN`.
 
 | Task | MPS | Loop-free network |
 |:-----|:----|:------------------|
-| Time evolution | `TDVPEngine(psi0, H)`, `tdvpsweep!(engine, time_step)` | `TDVPEngine(psi0, H)`, `tdvpsweep!(engine, time_step)` (single-site only), Trotter gates with `apply(gates, psi)` |
+| Time evolution with TDVP | `TDVPEngine(psi0, H)`, `tdvpsweep!(engine, time_step)` | the same, single-site only |
+| Time evolution with gates | `apply(gates, psi)` (ITensorMPS) | `apply(gates, psi)` |
 | Applying a gate | `apply(gate, psi)` (ITensorMPS) | `apply(gate, psi)` |
 | Applying an operator | `apply(H, psi)` (ITensorMPS), `applyH(model, psi)` | `apply(H, psi)`, `applyH(model, psi)` |
 | Sum of states | `+(psi, phi; maxdim, cutoff)` (ITensorMPS) | `+(psi, phi; maxdim, cutoff)`, `add!(psi, phi; maxdim, cutoff)` |

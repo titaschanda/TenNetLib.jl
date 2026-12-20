@@ -1,0 +1,18 @@
+% The bond Hamiltonian K of the link between the nodes a and b, applied to the bond matrix C
+% (on top) of the backward step of single-site TDVP. E_a holds the side of a: the isometry Q
+% of node a, its conjugate, the operator tensor of a and the environments of the other links
+% of a. E_b is the environment of the side of b. The open legs at the bottom are the indices
+% of K C.
+\begin{tikzpicture}[x = 1.1cm, y = 1.1cm]
+  \node[env, minimum height = 26mm, minimum width = 12mm] (A) at (0, 1) {$E_a$};
+  \node[env, minimum height = 26mm, minimum width = 12mm] (B) at (3, 1) {$E_b$};
+  \node[ctensor, minimum size = 8mm, font = \small] (C) at (1.5, 2) {$C$};
+  % C joined to both sides
+  \draw[bond] (C) -- (C -| A.east);
+  \draw[bond] (C) -- (C -| B.west);
+  % operator link
+  \draw[bond, tnpurple] (A.east |- 0, 1) -- (B.west |- 0, 1);
+  % open legs (conjugate side)
+  \draw[bond] (A.east |- 0, 0) -- (1.1, 0) -- (1.1, -0.6);
+  \draw[bond] (B.west |- 0, 0) -- (1.9, 0) -- (1.9, -0.6);
+\end{tikzpicture}

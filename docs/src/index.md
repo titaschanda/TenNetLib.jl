@@ -22,14 +22,13 @@ TenNetLib.jl requires Julia 1.10 or later. Its source code is on
  - **[Getting started](getting_started.md)**
    A first calculation, step by step, and the conventions of the library.
  - **[Tutorials](tutorials/dmrg.md)**
-   Complete calculations: DMRG and TDVP with MPS, loop-free networks, fermions.
+   Complete calculations: DMRG and TDVP with MPS and with loop-free networks, fermions.
  - **[How-to guides](howto/parameters.md)**
    Single tasks, from choosing the parameters to measuring correlation functions.
  - **[Advanced topics](advanced/layers.md)**
    How the library works inside, and how to extend it.
  - **[Troubleshooting](troubleshooting.md)**
-   Common problems, error messages and their solutions. Terms are explained in the
-   [Glossary](glossary.md).
+   Common problems, error messages and their solutions.
  - **[API reference](base/opstrings.md)**
    Every public function, with all its options.
 
@@ -39,8 +38,8 @@ TenNetLib.jl requires Julia 1.10 or later. Its source code is on
    Two-site and single-site DMRG, with noise and Global Subspace Expansion to leave local
    minima, and penalty states for excited states.
  - **[Time evolution](tutorials/tdvp.md)**
-   TDVP in real and imaginary time, with two-site, single-site and dynamic updates, and
-   time-dependent Hamiltonians.
+   TDVP in real and imaginary time, with two-site, single-site and dynamic updates for MPS,
+   single-site updates for loop-free networks, and time-dependent Hamiltonians.
  - **[Loop-free tensor networks](tutorials/lftn_networks.md)**
    Binary trees, fork tensor networks, stars and networks on any graph without loops, with
    their own DMRG, single-site TDVP, Global Subspace Expansion, operators and gates.
@@ -103,8 +102,6 @@ The same ground state on a binary tree tensor network is computed in the tutoria
 | Applying an operator | `apply` of ITensorMPS, `applyH` for a `CouplingModel` | `apply`, `applyH` for a `CouplingModel` |
 | Expectation values | `measure` | `measure` |
 | Entanglement | `entropy`, `bond_spectrum` | `entropy`, `bond_spectrum` |
-| Sums of states | `+` of ITensorMPS | `+`, `add!` |
-| Changing the Hamiltonian | `updateH!` | `updateH!` |
 
 Both work with quantum numbers, add the Jordan-Wigner strings of fermionic operators
 automatically, accept user-defined environments and solvers, and can apply the terms of a

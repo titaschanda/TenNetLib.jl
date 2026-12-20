@@ -79,10 +79,8 @@ Returns the sum of the networks, as a network of the type of `psi1` (`LFTN` or `
 networks must have the same structure and the same site indices. With QNs, they must be in
 the same global QN sector; otherwise an error is raised.
 
-The tensors of each node are joined in a block-diagonal tensor (direct sum over the links),
-which is exact. The result is then orthogonalized toward the central node of the graph with
-QR decompositions, and every link is truncated with `cutoff` and `maxdim` by SVDs from there.
-The result is not normalized.
+The tensors of each node are joined block-diagonally (a direct sum over the links), which is
+exact; every link is then truncated with `maxdim` and `cutoff`. The result is not normalized.
 
 `psi += phi` works as well, with the default truncation; [`add!`](@ref
 ITensorMPS.add!(psi::AbstractLFTN, phi::AbstractLFTN, phis::AbstractLFTN...; kwargs...)) is

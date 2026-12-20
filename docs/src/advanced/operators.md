@@ -174,15 +174,24 @@ H = CouplingModel(os, sites)
 Hpsi = applyH(H, psi_mps; maxdim = 64)
 ```
 
-For a loop-free network, [`applyH`](@ref applyH(::CouplingModel, ::AbstractLFTN)) joins the
-terms into an operator network with the structure of the state, compresses it with
-`operator_cutoff`, and applies it with `apply`. The random method of the MPS would need
-tensors too large for a node with three or more links. Every tensor of a term must have zero
-flux, as the tensors that `CouplingModel` builds have:
+### A CouplingModel and a loop-free network
+
+For a loop-free network, the randomized method would need tensors too large: at a node with
+$k$ links, its tensors grow as a power $k + 1$ of the number of random states.
+[`applyH`](@ref applyH(::CouplingModel, ::AbstractLFTN)) instead joins the terms into an
+`LFTNO` with the structure of the state, with the same channels as `LFTNO(os, psi)` on each
+link: the identity, a completed term, and the parts of the terms that cross the link. It
+compresses this operator by SVDs with `operator_cutoff`, as `MPO(os, sites)` compresses an
+MPO, and applies it with `apply`. Every tensor of a term must have zero flux, as the tensors
+that `CouplingModel` builds have:
 
 ```julia
-Hpsi = applyH(CouplingModel(os, sites), psi; maxdim = 64, cutoff = 1e-12)
+H = CouplingModel(os, sites)
+Hpsi = applyH(H, psi; maxdim = 64, cutoff = 1e-12, operator_cutoff = 1e-12)
 ```
+
+The environment of a `CouplingModel` in a `StateEnvs` keeps the operator that `applyH`
+builds, so that the Global Subspace Expansion does not build it again at every call.
 
 ### Gates
 

@@ -338,7 +338,7 @@ Constructors of the `TDVPEngine` of a loop-free network (`LFTN` or `BTTN`). `H` 
 `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment of type `AbstractLFTNProjEnv`.
 `Ms` are penalty states with the weight `weight`, as in `StateEnvs`.
 
-Only one-site TDVP is available for loop-free networks: the bond dimensions do not change
+Only single-site TDVP is available for loop-free networks: the bond dimensions do not change
 during the time evolution. Start from a state with large enough bond dimensions, or enlarge
 them with [`krylov_extend!(engine)`](@ref krylov_extend!(engine::TDVPEngine; kwargs...)) from
 time to time.
@@ -371,7 +371,7 @@ Performs one TDVP sweep of a loop-free network, which applies ``e^{\\tau H}`` to
 where ``\\tau`` is `time_step`. For real-time dynamics with step `dt`, `time_step` is
 therefore `-im * dt`.
 
-The sweep is the one-site TDVP of Bauernfeind and Aichhorn (SciPost Phys. 8, 024 (2020)),
+The sweep is the single-site TDVP of Bauernfeind and Aichhorn (SciPost Phys. 8, 024 (2020)),
 second order: the nodes are evolved along `sweeppath` and then along its reverse, each half
 with ``\\tau/2``. Each node is evolved forward; when the orthogonality center leaves an
 evolved node toward one not yet evolved in this half sweep, the bond matrix of the link is

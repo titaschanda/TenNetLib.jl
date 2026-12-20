@@ -37,7 +37,7 @@ end
                         kwargs...)
 
 Performs a full sweep of the loop-free tensor network with `solver`: DMRG with `eig_solver`,
-or one-site TDVP with `exp_solver` and `time_step`.
+or single-site TDVP with `exp_solver` and `time_step`.
 
 #### Arguments:
  - `sysenv::StateEnvs` holding an `AbstractLFTN`.
@@ -67,7 +67,7 @@ or one-site TDVP with `exp_solver` and `time_step`.
    of particular links. Used only when `noise > 0`.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for one-site TDVP,
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for single-site TDVP,
    with `solver = exp_solver`: the sweep applies ``e^{2\\tau H}``, each half sweep
    ``e^{\\tau H}`` (``\\tau`` = `time_step`). With a time step, the truncation and noise
    options are not used (noise raises an error), and every node of `sweeppath` after the

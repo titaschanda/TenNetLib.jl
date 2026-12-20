@@ -124,7 +124,9 @@ middle, and $\langle\psi|$ at the bottom.
  - The tutorials go through complete calculations: [DMRG with MPS](tutorials/dmrg.md),
    [time evolution with TDVP](tutorials/tdvp.md),
    [building loop-free networks](tutorials/lftn_networks.md),
-   [DMRG on loop-free networks](tutorials/lftn_dmrg.md) and [fermions](tutorials/fermions.md).
+   [DMRG on loop-free networks](tutorials/lftn_dmrg.md),
+   [time evolution on loop-free networks](tutorials/lftn_tdvp.md) and
+   [fermions](tutorials/fermions.md).
  - The how-to guides answer single questions: [choosing the parameters](howto/parameters.md),
    [writing Hamiltonians](howto/operators.md), [tasks with MPS](howto/mps.md) and
    [tasks with loop-free networks](howto/lftn.md).

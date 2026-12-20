@@ -1,13 +1,16 @@
 # Tasks with loop-free networks
 
-Each section shows one task.
+Each section shows one task. Time evolution with TDVP, the Global Subspace Expansion in DMRG
+and changing the Hamiltonian are in the tutorials
+[DMRG on loop-free networks](../tutorials/lftn_dmrg.md) and
+[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).
 
 !!! info "Assumes"
     The binary tree tensor network of the tutorial
     [DMRG on loop-free networks](../tutorials/lftn_dmrg.md): `N`, the number of sites;
-    `sites`, the site indices; `os`, the `OpStrings` of the Hamiltonian; `params`, the
-    `DMRGParams`; `H`, the Hamiltonian as a `BTTNO`; `psi0`, an initial network; `psi`, a
-    converged ground state; `psi1`, the first excited state.
+    `sites`, the site indices; `os`, the `OpStrings` of the Hamiltonian; `H`, the
+    Hamiltonian as a `BTTNO`; `psi0`, an initial network; `psi`, a converged ground state;
+    `psi1`, the first excited state.
 
 ## Inspecting a network
 
@@ -50,42 +53,22 @@ change.
 move_qnnode!(psi, (1, 1))
 ```
 
-## Applying a Trotter step
+## Computing the entanglement across a link
 
-[`apply`](@ref ITensors.product(::ITensor, ::AbstractLFTN)) applies a gate, an `ITensor` on any
-number of sites, or a list of gates to a network, and returns a new network with the same
-structure. The gate acts on the nodes on the paths between its sites; moving the orthogonality
-center there also changes the tensors on its way. One second-order Trotter step
-$e^{-i H \delta t}$ of the Heisenberg chain is made of the two-site gates
-$e^{-i h_j \delta t / 2}$, with
-```math
-h_j = \vec{S}_j \cdot \vec{S}_{j+1}
-    = S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) .
-```
-The gates are built with `op` and `exp` of ITensors:
+A link is given by its two nodes. To cut the chain between the groups of sites of two nodes,
+for instance between the node of site 5 and the node of site 12, take the first link on the
+path between them, found with `nextnode_in_path`:
 
 ```julia
-dt = 0.05
-gates = ITensor[]
-for j = 1 : N - 1
-    hj = op("Sz", sites, j) * op("Sz", sites, j + 1) +
-         0.5 * op("S+", sites, j) * op("S-", sites, j + 1) +
-         0.5 * op("S-", sites, j) * op("S+", sites, j + 1)
-    push!(gates, exp(-0.5im * dt * hj))
-end
-append!(gates, reverse(gates))    # forward and backward: second order
-
-psi_t = apply(gates, psi; maxdim = 64, cutoff = 1e-12)
+node = sitenode(psi, 5)
+toward = nextnode_in_path(getgraph(psi), node, sitenode(psi, 12))
+S = entropy(psi, LFTNLink(node, toward))
+spec = bond_spectrum(psi, LFTNLink(node, toward); by_charge = true)
 ```
 
-## Applying a gate that changes the symmetry sector
-
-A gate with a QN flux, such as $S^+$, moves the network to another symmetry sector. The result
-is not normalized unless `normalize = true` is given:
-
-```julia
-psi_up = apply(op("S+", sites, 5), psi; normalize = true)
-```
+With `by_charge = true`, each eigenvalue is labelled by the QN of the sites on the side of the
+first node of the link. `entropy(psi)` and `bond_spectrum(psi)` return a `Dict` with every
+link; a link can be looked up with its nodes in either order.
 
 ## Computing the energy variance
 
@@ -133,67 +116,43 @@ normalize!(phi)
 Without truncation, the bond dimensions of the sum are the sums of those of the terms.
 Networks in different sectors raise an error.
 
-## Computing the entanglement across a link
+## Applying a Trotter step
 
-A link is given by its two nodes. To cut the chain between the groups of sites of two nodes,
-for instance between the node of site 5 and the node of site 12, take the first link on the
-path between them, found with `nextnode_in_path`:
-
-```julia
-node = sitenode(psi, 5)
-toward = nextnode_in_path(getgraph(psi), node, sitenode(psi, 12))
-S = entropy(psi, LFTNLink(node, toward))
-spec = bond_spectrum(psi, LFTNLink(node, toward); by_charge = true)
+[`apply`](@ref ITensors.product(::ITensor, ::AbstractLFTN)) applies a gate, an `ITensor` on any
+number of sites, or a list of gates to a network, and returns a new network with the same
+structure. A gate acts on the nodes on the paths between its sites, so a gate on sites that are
+far apart in the tree costs more than one on sites of the same node. (TDVP needs no gates; see
+[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).) One second-order Trotter step
+$e^{-i H \delta t}$ of the Heisenberg chain is made of the two-site gates
+$e^{-i h_j \delta t / 2}$, with
+```math
+h_j = \vec{S}_j \cdot \vec{S}_{j+1}
+    = S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) .
 ```
-
-With `by_charge = true`, each eigenvalue is labelled by the QN of the sites on the side of the
-first node of the link.
-
-## Changing the Hamiltonian
-
-[`updateH!`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)) replaces the
-Hamiltonian of a `StateEnvs` by one of the same form, e.g., a `BTTNO` by a `BTTNO`, and
-recomputes the environments. To follow the ground state while a parameter of the Hamiltonian
-changes, each DMRG run then starts from the ground state of the previous parameter, which
-usually needs only a few sweeps:
+The gates are built with `op` and `exp` of ITensors:
 
 ```julia
-# Hs: a vector of BTTNOs, one for each value of the parameter
-params_follow = DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12)
-
-sysenv = StateEnvs(psi0, Hs[1])
-dmrg!(sysenv, params)                   # full DMRG for the first value
-for Hp in Hs[2 : end]
-    updateH!(sysenv, Hp)
-    dmrg!(sysenv, params_follow)        # a few sweeps from the previous ground state
-    # measure getpsi(sysenv) here
-end
-```
-
-## Evolving in time
-
-[`TDVPEngine`](@ref TDVPEngine(::AbstractLFTN, ::Any)) and
-[`tdvpsweep!`](@ref tdvpsweep!(::TDVPEngine{<:AbstractLFTNProjEnv}, ::Union{Float64, ComplexF64}))
-evolve a network with single-site TDVP, as for an MPS. A sweep applies $e^{\tau H}$, where
-$\tau$ is `time_step`, so real time needs `-im * dt`. Here the state after $S^+$ acts on the
-middle site of the ground state:
-
-```julia
-phi0 = apply(op("S+", sites, N ÷ 2), psi; normalize = true)
-engine = TDVPEngine(phi0, H)
 dt = 0.05
-for step = 1 : 100
-    tdvpsweep!(engine, -im * dt)
-    # enlarge the links every 10 steps, by at most 8 states each
-    step % 10 == 0 && krylov_extend!(engine; extension_applyH_maxdim = 128,
-                                     extension_maxdim = 8)
-    sz = measure(Float64, getpsi(engine), "Sz")
+gates = ITensor[]
+for j = 1 : N - 1
+    hj = op("Sz", sites, j) * op("Sz", sites, j + 1) +
+         0.5 * op("S+", sites, j) * op("S-", sites, j + 1) +
+         0.5 * op("S-", sites, j) * op("S+", sites, j + 1)
+    push!(gates, exp(-0.5im * dt * hj))
 end
+append!(gates, reverse(gates))    # forward and backward: second order
+
+psi_t = apply(gates, psi; maxdim = 64, cutoff = 1e-12)
 ```
 
-Single-site TDVP does not change the bond dimensions: without `krylov_extend!`, the state
-keeps those of `phi0`. Only `nsite = 1` is available for loop-free networks, and `getentropy`
-raises an error; use `entropy(getpsi(engine), link)`.
+## Applying a gate that changes the symmetry sector
+
+A gate with a QN flux, such as $S^+$, moves the network to another symmetry sector. The result
+is not normalized unless `normalize = true` is given:
+
+```julia
+psi_up = apply(op("S+", sites, 5), psi; normalize = true)
+```
 
 ## Writing a sweep by hand
 
@@ -216,9 +175,8 @@ for node in reverse(path)        # second half
 end
 ```
 
-Here `update_position!` also truncates the moves of the center between updates, with
-`maxdim` and `cutoff`, and returns the largest truncation error of these moves with the
-energy; `fullsweep!` moves the center without truncation.
+`update_position!` returns the energy and the largest truncation error of the moves of the
+center. Unlike `fullsweep!`, it truncates these moves with `maxdim` and `cutoff`.
 
 ## Enlarging one link
 
@@ -261,26 +219,25 @@ update_position!(sysenv, eig_solver, nextnode; maxdim = chi, cutoff = 1e-12)
 
 ## Enlarging every link at once
 
-[`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:AbstractLFTNProjEnv})), the Global
-Subspace Expansion, enlarges all the links in one call with the directions of the Krylov
-vectors $H|\psi\rangle$, $H^2|\psi\rangle$ and so on, without changing the state. Neither
-`dmrg1` nor `dmrg!` calls it: call it between two DMRG stages (see
-[DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion)), or between
-TDVP sweeps. It acts on a `StateEnvs`, or on a network alone with a Hamiltonian:
+[`krylov_extend!(psi, H)`](@ref krylov_extend!(::AbstractLFTN, ::Any)), the Global Subspace
+Expansion, enlarges every link of a network without environments, with the directions of the
+Krylov vectors $H|\psi\rangle$, $H^2|\psi\rangle$ and so on. The state does not change, and
+its orthogonality center ends at the first node of the default sweep path. `H` can be a
+`BTTNO`, an `LFTNO` or a `CouplingModel`. This prepares, for instance, a network of small bond
+dimension for single-site TDVP, which cannot enlarge the links by itself:
 
 ```julia
-krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 16)
-
 phi = copy(psi)
 krylov_extend!(phi, H; extension_applyH_maxdim = 64, extension_maxdim = 16)
 ```
+
+`krylov_extend!(sysenv)` and `krylov_extend!(engine)` do the same inside a `StateEnvs` and a
+`TDVPEngine`, and recompute the environments; see
+[DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion) and
+[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).
 
 !!! warning "Set extension_maxdim"
     Without `extension_maxdim`, a link can grow by up to about
     `extension_krylovdim * extension_applyH_maxdim` states. In a binary tree, the cost of an
     update grows as $m^4$ with the bond dimension $m$: the next sweeps can become far slower
     or run out of memory.
-
-For a `CouplingModel`, the expansion first joins the terms into an operator network, which
-the environment of the `StateEnvs` keeps for the next expansions. With
-`extension_applyH_cache_operator = false`, it is not kept.

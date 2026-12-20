@@ -12,8 +12,8 @@ needs changes where it uses trees or the removed names below.
    subtypes of [`AbstractLFTN`](@ref). The functions are renamed accordingly, without aliases,
    e.g., `random_lftn`, `random_bttn`, `binary_tree_graph`, `sitenode`, `nodesites`,
    `qnnode`, `move_center!`, `LFTNNode` and `LFTNLink`.
- - `StateEnvs`, `SweepData`, `DMRGParams`, `dmrg!` and `dmrg1` are shared by MPS and loop-free
-   networks.
+ - `StateEnvs`, `SweepData`, `DMRGParams`, `dmrg!`, `dmrg1`, `TDVPEngine` and `tdvpsweep!`
+   are shared by MPS and loop-free networks.
  - New operators with the structure of a network: [`LFTNO`](@ref) and [`BTTNO`](@ref), built
    from an `OpStrings`.
  - New functions to build graphs: [`chain_graph`](@ref), [`fork_graph`](@ref),
@@ -21,11 +21,9 @@ needs changes where it uses trees or the removed names below.
    [`attach_chain!`](@ref); `binary_tree_graph` takes the keyword argument `topsites`.
  - New: `apply` of gates and of operators to a network, [`inner`](@ref ITensors.inner(::AbstractLFTN, ::AbstractLFTN))
    and `norm`.
- - User-defined environments for networks, as subtypes of [`AbstractLFTNProjEnv`](@ref).
- - The default sweep path goes depth-first through the network.
  - New: single-site TDVP for networks, with `TDVPEngine` and `tdvpsweep!` (see
-   [TDVP for loop-free networks](lftn/tdvp.md)); `fullsweep!` and `update_position!` take
-   `time_step`.
+   [Time evolution on loop-free networks](tutorials/lftn_tdvp.md)); `fullsweep!` and
+   `update_position!` take `time_step`.
  - New: the Global Subspace Expansion for networks,
    [`krylov_extend!`](@ref krylov_extend!(::AbstractLFTN, ::Any)), and
    [`applyH`](@ref applyH(::CouplingModel, ::AbstractLFTN)). The environment of a
@@ -34,6 +32,8 @@ needs changes where it uses trees or the removed names below.
    [`bond_spectrum`](@ref bond_spectrum(::AbstractLFTN, ::LFTNLink)) at a link,
    [`updateH!`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)), sums of networks
    (`+`, `-`, `*`, `add!`) and [`move_qnnode!`](@ref move_qnnode!(::AbstractLFTN, ::LFTNNode)).
+ - User-defined environments for networks, as subtypes of [`AbstractLFTNProjEnv`](@ref).
+ - The default sweep path goes depth-first through the network.
  - The sweeps fill `maxtruncerr` of `SweepData`. `update_position!` returns the energy and the
    largest truncation error; `position!` returns the largest truncation error.
 

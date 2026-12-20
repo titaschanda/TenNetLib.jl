@@ -41,7 +41,7 @@ have dimension one, does not evolve at all. Use the default `nsite = "dynamic"`,
 or expand the state with `krylov_extend!` before single-site sweeps (see
 [Time evolution with TDVP](tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion)).
 For a loop-free network, TDVP is always single-site: call `krylov_extend!(engine)` every few
-steps (see [Tasks with loop-free networks](howto/lftn.md#Evolving-in-time)).
+steps (see [Time evolution on loop-free networks](tutorials/lftn_tdvp.md#Enlarging-the-bonds)).
 
 ### Sweeps are very slow after a Global Subspace Expansion
 
@@ -161,27 +161,6 @@ needs an orthogonality center, which every sweep leaves:
 updateH!(): The network does not have an orthogonality center !!
 ```
 
-### Networks that cannot be added
-
-```text
-+(): The networks must have the same structure and sites !!
-+(): The networks are in different global QN sectors (... and ...) !!
-```
-
-Loop-free networks can be added only if they have the same graph, the same sites on each node
-and, with QNs, the same symmetry sector. The node of the index that fixes the sector may
-differ.
-
-### A link that is not a link
-
-```text
-entropy(): Nodes ... and ... are not neighbors (the neighbors of a node are getgraph(psi)[node]) !!
-entropy(): ... stands for site ..., not for a node: use the node of the site, sitenode(psi, ...) !!
-```
-
-`entropy` and `bond_spectrum` of a loop-free network take a link between two neighboring
-nodes. Find the node of a site with `sitenode`, and its neighbors with `getgraph(psi)[node]`.
-
 ### The sector cannot be reached
 
 ```text
@@ -229,6 +208,27 @@ random_lftn(): graph has loops in it !!
 A valid structure has no loops, is connected, puts every site on exactly one node, and has at
 least one site on every leaf. The labels `(0, n)` are reserved for internal use. See
 [Building loop-free networks](tutorials/lftn_networks.md#The-structure-of-a-network).
+
+### Networks that cannot be added
+
+```text
++(): The networks must have the same structure and sites !!
++(): The networks are in different global QN sectors (... and ...) !!
+```
+
+Loop-free networks can be added only if they have the same graph, the same sites on each node
+and, with QNs, the same symmetry sector. The node of the index that fixes the sector may
+differ.
+
+### A link that is not a link
+
+```text
+entropy(): Nodes ... and ... are not neighbors (the neighbors of a node are getgraph(psi)[node]) !!
+entropy(): ... stands for site ..., not for a node: use the node of the site, sitenode(psi, ...) !!
+```
+
+`entropy` and `bond_spectrum` of a loop-free network take a link between two neighboring
+nodes. Find the node of a site with `sitenode`, and its neighbors with `getgraph(psi)[node]`.
 
 ## Warnings
 

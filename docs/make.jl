@@ -15,6 +15,7 @@ settings = Dict(
                 "Time evolution with TDVP" => "tutorials/tdvp.md",
                 "Building loop-free networks" => "tutorials/lftn_networks.md",
                 "DMRG on loop-free networks" => "tutorials/lftn_dmrg.md",
+                "Time evolution on loop-free networks" => "tutorials/lftn_tdvp.md",
                 "Fermions: the Hubbard chain" => "tutorials/fermions.md"
             ]
             "How-to guides" => [
@@ -32,7 +33,6 @@ settings = Dict(
                 "Threads and global settings" => "advanced/threads.md"
             ]
             "Troubleshooting" => "troubleshooting.md"
-            "Glossary" => "glossary.md"
             "API reference" => [
                 "Operators" => [
                     "OpStrings" => "base/opstrings.md",

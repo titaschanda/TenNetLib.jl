@@ -3,51 +3,38 @@
 """
     function krylov_extend!(psi::AbstractLFTN, H; kwargs...)
 
-Performs Global Subspace Expansion (GSE) of the loop-free tensor network `psi`. `H` can be a
-`CouplingModel`, an `LFTNO` or `BTTNO`, or any environment that defines `applyH`.
-
-The Krylov vectors ``H|\\psi\\rangle, H^2|\\psi\\rangle, \\ldots`` are computed as networks
-with the structure of `psi`. Then, from the leaves to the root (the first node of
-`default_sweeppath(psi)`), the basis of every link is extended by the states of the subtree
-below the link that carry the largest weight of the Krylov vectors outside the present basis.
-The state does not change; `psi` ends up with its orthogonality center at the root.
+Performs Global Subspace Expansion (GSE) of the loop-free tensor network `psi`: enlarges the
+basis of every link with the states that carry the largest weight of the Krylov vectors
+``H|\\psi\\rangle, H^2|\\psi\\rangle, \\ldots`` outside the present basis. The state does
+not change; its orthogonality center ends at the first node of `default_sweeppath(psi)`. `H`
+can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment that defines `applyH`.
 
 !!! warning "Bond dimension"
-    GSE enlarges the bond dimension of every link, by up to `extension_maxdim` states. With
-    the default `extension_maxdim = typemax(Int)`, a link can grow by up to about
-    `extension_krylovdim * extension_applyH_maxdim` states, i.e., to several times its
-    present dimension. On a loop-free network, the cost of an update grows as ``m^{k+1}`` for
-    a node with ``k`` links of dimension ``m`` (``m^4`` in a binary tree), so the sweeps after
-    an unbounded GSE can be orders of magnitude slower, or run out of memory. Always set
-    `extension_maxdim` (``\\Delta``) to the number of states that the next sweeps can afford.
-    Without noise, the sweeps of loop-free networks do not reduce a bond dimension unless it
-    is larger than their `maxdim`: give the next sweep the `maxdim` to come back to.
+    Without `extension_maxdim`, a link can grow by up to about
+    `extension_krylovdim * extension_applyH_maxdim` states. The cost of an update grows as
+    ``m^{k+1}`` at a node with ``k`` links of dimension ``m`` (``m^4`` in a binary tree), so
+    the sweeps that follow can become far slower or run out of memory. Sweeps without noise
+    do not reduce a bond dimension unless it is larger than their `maxdim`.
 
 #### Named arguments and their default values:
- - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
- - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application of
-   `H` to the network.
- - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond dimension of the
-   networks ``H|\\phi\\rangle``.
+ - `extension_krylovdim::Int = 3`: Number of Krylov vectors.
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond dimension of the Krylov
+   vectors.
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the Krylov vectors.
  - `extension_applyH_operator_cutoff::Float64 = Float64_threshold()`: Only for a
-   `CouplingModel` (or its environment): cutoff for the compression of the operator built
-   from its terms (see [`applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)`](@ref)).
+   `CouplingModel`: cutoff for the compression of the operator built from its terms (see
+   [`applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)`](@ref)).
  - `extension_applyH_cache_operator::Bool = true`: Only for the environment of a
-   `CouplingModel`: whether it keeps the operator network built from the terms, so that the
-   next GSE does not build it again. It costs the memory of the operator for as long as the
-   environment lives; `false` does not keep it, and drops one already kept.
+   `CouplingModel`: whether the environment keeps that operator for the next expansions.
  - `extension_applyH_oversample::Int = 10`: Not used; accepted for compatibility with MPS.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
-   largest total weight of the Krylov vectors that may be left out at each link.
- - `extension_maxdim::Int = typemax(Int)`: ``\\Delta``, the largest number of states added
-   to each link. The states with the largest weights are kept, whatever their QN sector.
-   With QNs, states (nearly) degenerate with the last one kept are left out together with
-   it, so that a multiplet is never split. If this would leave out every state (the largest
-   weights are degenerate and more than ``\\Delta``), the whole degenerate group is added: a
-   few states more than ``\\Delta``.
+ - `extension_cutoff::Float64 = 1E-7`: The largest total weight of the Krylov vectors that may
+   be left out at each link.
+ - `extension_maxdim::Int = typemax(Int)`: The largest number of states added to each link,
+   whatever their QN sector. With QNs, a group of (nearly) degenerate states is never split,
+   so a few more states can be added.
 
 #### Example:
-    # psi: a network of small bond dimension, e.g., a product state; H: a CouplingModel
+    # psi: a network of small bond dimension; H: its Hamiltonian
     krylov_extend!(psi, H; extension_applyH_maxdim = 32, extension_maxdim = 16)
 """
 function krylov_extend!(psi::AbstractLFTN, H; kwargs...)
@@ -95,15 +82,8 @@ end
 
 Performs Global Subspace Expansion of the network in `sysenv`, as
 [`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref), with the Hamiltonian of the
-environment, which must define `applyH` (all the inbuilt ones do). All the environments are
-recalculated. The orthogonality center ends up at the first node of `default_sweeppath(psi)`.
-
-!!! warning "Bond dimension"
-    GSE enlarges the bond dimension of every link, by up to `extension_maxdim` states, and
-    without it by up to about `extension_krylovdim * extension_applyH_maxdim` states. The
-    cost of the sweeps grows as ``m^{k+1}`` for a node with ``k`` links (``m^4`` in a binary
-    tree): always set `extension_maxdim` (``\\Delta``), and give the next sweep the `maxdim`
-    to come back to. See [`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref).
+environment, which must define `applyH` (all the inbuilt ones do), and recomputes all the
+environments. Always give `extension_maxdim`: see the warning there.
 
 #### Named arguments and their default values:
 The options of [`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref), and
@@ -111,12 +91,12 @@ The options of [`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref), and
 
 #### Example:
     sysenv = StateEnvs(psi0, H)
-    # DMRG up to a small bond dimension
-    dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12))
-    # expansion, to leave a local minimum: at most 16 more states on each link
+    dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12,
+                             noise = [1e-3, 1e-5], disable_noise_after = [3, 3]))
+    # at most 16 more states on each link
     krylov_extend!(sysenv; extension_applyH_maxdim = 32, extension_maxdim = 16)
-    # DMRG with the final bond dimension
-    dmrg!(sysenv, DMRGParams(; maxdim = [32, 64], nsweeps = [4, 4], cutoff = 1e-12))
+    dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12,
+                             noise = [1e-5], disable_noise_after = [2]))
 """
 function krylov_extend!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}; kwargs...)::Nothing
 

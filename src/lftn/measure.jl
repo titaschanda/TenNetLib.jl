@@ -256,10 +256,9 @@ the network `psi` at `link`, where ``\\lambda_k`` are the eigenvalues of the red
 matrix of either side of the link. Moves the orthogonality center of `psi` to `link.first`.
 
 `link = LFTNLink(node1, node2)` must join two neighboring nodes of the network (the
-neighbors of `node1` are `getgraph(psi)[node1]`). Cutting this link splits the sites into two
-parts; the order of the two nodes does not matter. Raises an error if a node is not in the
-network, if the nodes are not neighbors, or for a node `(0, n)`, which stands for site `n` in
-the links of the environments: use the node of the site, `sitenode(psi, n)`.
+neighbors of `node1` are `getgraph(psi)[node1]`); their order does not matter. Cutting the
+link splits the sites into two parts. The node of site `n` is `sitenode(psi, n)`; the label
+`(0, n)` is not a node and raises an error.
 
 #### Example:
     # psi: a BTTN of 16 sites (binary_tree_graph(16)). The node (1, 1) holds
@@ -278,8 +277,6 @@ the links of the environments: use the node of the site, `sitenode(psi, n)`.
     # j + 1 of an MPS
     S = entropy(psi, LFTNLink((1, j), (1, j + 1)))
 
-    entropy(psi, LFTNLink((1, 1), (3, 1)))       # error: the nodes are not neighbors
-    entropy(psi, LFTNLink((0, 1), (1, 1)))       # error: (0, 1) is site 1, not a node
 """
 function entropy(psi::AbstractLFTN, link::LFTNLink)::Float64
     eigs = _bond_spectrum(psi, link, "entropy")
@@ -322,10 +319,10 @@ If `by_charge == false`, the function returns the full spectrum as a `Vector{Flo
 If `by_charge == true`, the spectrum is grouped into different QN sectors, and the result is
 returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN label and its
 associated eigenvalue spectrum. The QN label is the total QN of the sites on the side of
-`link.first`, so the order of the two nodes matters here (and only here).
+`link.first`, so the order of the two nodes matters here.
 
 `link` must join two neighboring nodes, as in
-[`entropy(psi::AbstractLFTN, link::LFTNLink)`](@ref), which also lists the errors.
+[`entropy(psi::AbstractLFTN, link::LFTNLink)`](@ref).
 
 #### Example:
     # psi: a BTTN of 16 sites (binary_tree_graph(16)), where the link between

@@ -257,22 +257,23 @@ sysenv = StateEnvs(psi0, H)
 # DMRG up to a small bond dimension
 dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12), 2)
 
-# Global Subspace Expansion
-krylov_extend!(sysenv; extension_krylovdim = 3, extension_applyH_maxdim = 64)
+# Global Subspace Expansion: at most 32 new states on each bond
+krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 32)
 
 # DMRG with the final bond dimension
 dmrg!(sysenv, DMRGParams(; maxdim = [64, 128], nsweeps = [4, 4], cutoff = 1e-12), 2)
 ```
 
-`extension_krylovdim` is the number of Krylov vectors, and `extension_applyH_maxdim` the
-largest bond dimension of each of them. `extension_cutoff` (default `1e-7`) is the cutoff of
-the step that adds their basis states to the bonds; see
-[`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})).
+`extension_applyH_maxdim` is the largest bond dimension of the Krylov vectors (their number,
+`extension_krylovdim`, is 3 by default), and `extension_maxdim` the largest number of states
+added to each bond: those that carry the largest weight of the Krylov vectors outside the
+present basis. `extension_cutoff` (default `1e-7`) is the largest weight that may be left out
+at a bond; see [`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})).
 
 !!! warning
-    GSE can produce very large bond dimensions: before the next truncation, a bond can grow by
-    up to about `extension_krylovdim` times `extension_applyH_maxdim` states. Choose
-    `extension_applyH_maxdim` and `extension_cutoff` with care.
+    Without `extension_maxdim`, a bond can grow by up to about `extension_krylovdim` times
+    `extension_applyH_maxdim` states before the next truncation, which makes the next sweep
+    expensive. Give `extension_maxdim`.
 
 ## Changing the Hamiltonian
 

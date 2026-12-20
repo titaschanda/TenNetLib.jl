@@ -214,27 +214,34 @@ function chain_figure()
 end
 
 # Default sweep path of a BTTN of 16 sites: the order of the updates inside the nodes, and the
-# moves of the orthogonality center between them (orange arrows).
-function sweeppath_figure()
+# moves of the orthogonality center between them. With `tdvp = true`, the first half of a
+# single-site TDVP sweep: only the moves from an evolved node to a node not yet evolved, which
+# carry a backward step of the link (blue).
+function sweeppath_figure(; tdvp::Bool = false)
     graph, site_to_node = binary_tree_graph(16)
     psi = random_bttn(siteinds("S=1/2", 16); linkdims = 2)
     path = default_sweeppath(psi)
-    pos = tree_positions(graph, site_to_node; dy = 1.3)
-    sitepos = Dict(n => (Float64(n), 0.35) for n in keys(site_to_node))
+    pos = tree_positions(graph, site_to_node)
+    sitepos = Dict(n => (Float64(n), 0.3) for n in keys(site_to_node))
     order = Dict(node => kk for (kk, node) in enumerate(path))
+    evolved = Set{LFTNNode}()
     io = IOBuffer()
     for kk = 1 : length(path) - 1
+        push!(evolved, path[kk])
         steps = shortest_path(graph, path[kk], path[kk + 1])
         for jj = 1 : length(steps) - 1
+            backward = steps[jj] in evolved && !(steps[jj + 1] in evolved)
+            tdvp && !backward && continue
+            color = tdvp ? "tnblue" : "tnorange"
             p, q = pos[steps[jj]], pos[steps[jj + 1]]
-            println(io, "  \\draw[-{Stealth[length = 2mm]}, tnorange, line width = 1.2pt, ",
-                    "shorten > = 4.5mm, shorten < = 4.5mm, bend left = 25] ",
+            println(io, "  \\draw[-{Stealth[length = 1.6mm]}, $color, line width = 1pt, ",
+                    "shorten > = 3.8mm, shorten < = 3.8mm, bend left = 25] ",
                     "($(fmt(p[1])), $(fmt(p[2]))) to ($(fmt(q[1])), $(fmt(q[2])));")
         end
     end
     return network_tikz(graph, site_to_node, pos; sitepos, extra = String(take!(io)),
-                        nodetext = node -> "\\normalsize\\bfseries $(order[node])",
-                        sitelabels = false, scale = (0.85, 1.4))
+                        nodetext = node -> "\\small\\bfseries $(order[node])",
+                        sitelabels = false, scale = (0.6, 1.15))
 end
 
 # Operators with the structure of a network: squares for the tensors, and a double leg for
@@ -298,6 +305,7 @@ make_svg("fork", fork_figure())
 make_svg("star", star_figure())
 make_svg("chain", chain_figure())
 make_svg("sweeppath", sweeppath_figure())
+make_svg("tdvp_sweep", sweeppath_figure(; tdvp = true))
 make_svg("op_bttno", bttno_figure())
 make_svg("op_fork", fork_operator_figure())
 make_svg("lftn_example", lftn_example_figure())
