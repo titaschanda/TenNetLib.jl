@@ -2,7 +2,7 @@
 #################################################################################
 
 """
-    _minimum_power2_greater_than(n::Int)
+    function _minimum_power2_greater_than(n::Int)
 
 Internal function to find the smallest power of 2 that is greater than or equal to the
 input number.
@@ -22,7 +22,7 @@ end
 #################################################################################
 
 """
-    _setdir_keep_flux(ind::Index, d::ITensors.Arrow)
+    function _setdir_keep_flux(ind::Index, d::ITensors.Arrow)
 
 Internal function that returns an `Index` with the arrow `d` and the same flux as `ind`
 (the QNs are negated when the arrow is flipped). Dense indices are returned unchanged.

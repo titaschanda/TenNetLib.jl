@@ -1,0 +1,25 @@
+% The product of an operator and a loop-free network at one node with three links and one
+% site: the two tensors are contracted over the site index, and each pair of links (one of
+% the network, one of the operator) becomes one link of the result.
+\begin{tikzpicture}[x = 1cm, y = 1cm]
+  \coordinate (k) at (0, 1.2);
+  \coordinate (h) at (0, 0);
+  \foreach \c/\t in {k/\chi, h/D} {
+    \draw[bond] (\c) -- ++(180:1.4) node[font = \small, left] {$\t_1$};
+    \draw[bond] (\c) -- ++(0:1.4) node[font = \small, right] {$\t_2$};
+    \draw[bond] (\c) -- ++(225:1.0) node[font = \small, left] {$\t_3$};
+  }
+  \draw[leg] (k) -- (h) -- ++(0, -0.8);
+  \node[tensor, minimum size = 7mm] at (k) {};
+  \node[font = \small, anchor = south west] at (0.3, 1.45) {$\psi_n$};
+  \node[op, minimum size = 6mm] at (h) {};
+  \node[font = \small, anchor = north west] at (0.3, -0.1) {$W_n$};
+  \node[font = \Large] at (2.6, 0.6) {$=$};
+  \begin{scope}[shift = {(5.6, 0.6)}]
+    \draw[bond, line width = 2.2pt] (0, 0) -- ++(180:1.4) node[font = \small, above] {$\chi_1 D_1$};
+    \draw[bond, line width = 2.2pt] (0, 0) -- ++(0:1.4) node[font = \small, above] {$\chi_2 D_2$};
+    \draw[bond, line width = 2.2pt] (0, 0) -- ++(225:1.0) node[font = \small, below left = -2pt] {$\chi_3 D_3$};
+    \draw[leg] (0, 0) -- (0, -0.9);
+    \node[tensor, minimum size = 7mm, fill = tnorange!80] at (0, 0) {};
+  \end{scope}
+\end{tikzpicture}

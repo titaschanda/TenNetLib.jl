@@ -1,0 +1,61 @@
+# MPS and loop-free networks side by side
+
+The same tasks for a matrix product state and for a loop-free tensor network. Functions marked
+"ITensorMPS" come from ITensorMPS.jl; all others are functions of TenNetLib.jl. The loop-free
+column works for both `LFTN` and `BTTN`.
+
+!!! info "Assumes"
+    `sites`, the site indices; `os`, an `OpStrings`; `params`, a `DMRGParams`; `psi`, a
+    state; for a loop-free network also `graph` and `site_to_node`
+    (see [Building loop-free networks](../tutorials/lftn_networks.md)).
+
+## States and operators
+
+| Task | MPS | Loop-free network |
+|:-----|:----|:------------------|
+| Random initial state | `random_mps(sites, states; linkdims)` (ITensorMPS) | `random_bttn(sites; linkdims, qn)`, `random_lftn(sites, graph, site_to_node; linkdims, qn)` |
+| Product state | `MPS(sites, states)` (ITensorMPS) | not available |
+| Hamiltonian | `MPO(os, sites)`, `CouplingModel(os, sites)` | `BTTNO(os, psi)`, `LFTNO(os, psi)`, `CouplingModel(os, sites)` |
+| Largest bond dimension | `maxlinkdim(psi)` | `maxlinkdim(psi)` |
+
+## Ground and excited states
+
+| Task | MPS | Loop-free network |
+|:-----|:----|:------------------|
+| Ground state | `dmrg2(psi0, H, params)`, `dmrg1(psi0, H, params)` | `dmrg1(psi0, H, params)` |
+| Excited state | `dmrg2(psi0, H, [psi], params; weight)` | `dmrg1(psi0, H, [psi], params; weight)` |
+| Leaving a local minimum | noise, `krylov_extend!(sysenv)` | noise |
+
+## Lower levels
+
+| Task | MPS | Loop-free network |
+|:-----|:----|:------------------|
+| State with environments | `StateEnvs(psi0, H)` | `StateEnvs(psi0, H)` |
+| Copy of its state | `getpsi(sysenv)` | `getpsi(sysenv)` |
+| DMRG on it | `dmrg!(sysenv, params, nsite)` | `dmrg!(sysenv, params)` |
+| One sweep | `fullsweep!(sysenv, solver, nsite, swdata)` | `fullsweep!(sysenv, solver, swdata)` |
+| One local update | `update_position!(sysenv, solver, pos, nsite, ortho)` | `update_position!(sysenv, solver, node)` |
+| Enlarging bonds | `krylov_extend!(sysenv)` | `subspace_expand!(sysenv.psi, node, nextnode, maxadd, noise)` |
+| Moving the center | `move_center!(sysenv, pos)` | `move_center!(sysenv, node)` |
+| Moving the center of a state without environments | `orthogonalize!(psi, j)` (ITensorMPS) | `orthogonalize!(psi, node)` |
+| Environments at a place | `position!(sysenv, pos)`, without moving the center | `position!(sysenv, node)`, which moves the center |
+| New Hamiltonian | `updateH!(sysenv, H)` | a new `StateEnvs(psi, H)` |
+
+## Time evolution, gates and operators
+
+| Task | MPS | Loop-free network |
+|:-----|:----|:------------------|
+| Time evolution | `TDVPEngine(psi0, H)`, `tdvpsweep!(engine, time_step)` | Trotter gates with `apply(gates, psi)` |
+| Applying a gate | `apply(gate, psi)` (ITensorMPS) | `apply(gate, psi)` |
+| Applying an operator | `apply(H, psi)` (ITensorMPS), `applyH(model, psi)` | `apply(H, psi)` |
+
+## Measurements
+
+| Task | MPS | Loop-free network |
+|:-----|:----|:------------------|
+| Local expectation values | `measure(Float64, psi, "Sz")` | `measure(Float64, psi, "Sz")` |
+| Correlation functions | `measure(psi, ["S+" => 1, "S-" => j])` | `measure(psi, ["S+" => 1, "S-" => j])` |
+| Overlap | `inner(phi, psi)` (ITensorMPS) | `inner(phi, psi)` |
+| Matrix element of `H` | `inner(psi', H, psi)` (ITensorMPS) | `inner(psi, H, psi)` |
+| Norm | `norm(psi)` (ITensorMPS) | `norm(psi)` |
+| Entanglement entropy and spectrum | `entropy(psi, b)`, `bond_spectrum(psi, b)` | not available |

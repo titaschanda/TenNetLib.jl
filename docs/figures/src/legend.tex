@@ -1,0 +1,30 @@
+% Legend of the diagrams of the documentation: the shapes and lines used in all figures.
+\begin{tikzpicture}[x = 1cm, y = 0.9cm,
+  desc/.style = {anchor = west, font = \small, inner sep = 0pt}]
+  % tensors
+  \node[tensor, minimum size = 6.5mm] at (0, 0) {};
+  \node[desc] at (0.6, 0) {tensor of a state};
+  \node[ctensor, minimum size = 6.5mm] at (0, -1) {};
+  \node[desc] at (0.6, -1) {orthogonality center};
+  \node[tensor, minimum size = 6.5mm, fill = tnorange!80] at (0, -2) {};
+  \node[desc] at (0.6, -2) {tensor of a product $H|\psi\rangle$};
+  \node[htensor, minimum size = 6.5mm] at (0, -3) {};
+  \node[desc] at (0.6, -3) {node pointed out in the text};
+  \node[ghost, minimum size = 6.5mm] at (0, -4) {};
+  \node[desc] at (0.6, -4) {node left out of a binary tree};
+  \node[optensor] at (0, -5) {};
+  \node[desc] at (0.6, -5) {tensor of an operator};
+  \node[env, minimum height = 8mm, minimum width = 5mm] at (0, -6) {};
+  \node[desc] at (0.6, -6) {environment};
+  % lines
+  \draw[bond] (6, 0) -- (7, 0);
+  \node[desc] at (7.4, 0) {link between two tensors};
+  \draw[leg] (6.5, -0.7) -- (6.5, -1.3);
+  \node[desc] at (7.4, -1) {site index of a state};
+  \draw[opleg] (6.5, -1.7) -- (6.5, -2.3);
+  \node[desc] at (7.4, -2) {the two site indices of an operator};
+  \draw[bond, tnpurple] (6, -3) -- (7, -3);
+  \node[desc] at (7.4, -3) {link of an operator, in effective Hamiltonians};
+  \draw[-{Stealth[length = 2mm]}, tnorange, line width = 1.2pt] (6, -4) -- (7, -4);
+  \node[desc] at (7.4, -4) {move of the orthogonality center};
+\end{tikzpicture}

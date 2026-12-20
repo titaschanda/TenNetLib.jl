@@ -14,8 +14,14 @@ have the same flux.
 
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient matrix of
-   each bond: the discarded singular values `σ` satisfy `sum(σ.^2) <= cutoff * sum(all σ.^2)`.
+   each bond: the discarded singular values ``\\sigma_k`` satisfy
+   ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff} \\sum_{\\mathrm{all}} \\sigma_k^2``.
  - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each bond.
+
+#### Example:
+    sites = siteinds("S=1/2", N; conserve_qns = true)
+    H = MPO(os, sites)
+    H = MPO(os, sites; cutoff = 1e-12)   # compressed further
 """
 function ITensorMPS.MPO(os::OpStrings{T1},
                         sites::Vector{Index{T2}};

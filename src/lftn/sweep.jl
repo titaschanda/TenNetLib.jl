@@ -10,7 +10,7 @@ moves over few bonds between updates. It starts from the central node of the gra
 the top node `(numlayers, 1)` of a `BTTN`.
 
 #### Return values:
- - `Vector{LFTNNode}`: The list of nodes as the path to be followed during a (half)sweep.
+ - `::Vector{LFTNNode}`: The nodes in the order of the first half of a sweep.
 """
 function default_sweeppath(psi::AbstractLFTN)::Vector{LFTNNode}
     sweeppath = Vector{LFTNNode}()
@@ -32,39 +32,42 @@ end
 #################################################################################
 
 """
-    function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData;
+    function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver,
+                        swdata::SweepData;
                         kwargs...)
 
-Perform a fullsweep of the loop-free tensor network by `solver`.
+Performs a full sweep of the loop-free tensor network with `solver`.
 
 #### Arguments:
  - `sysenv::StateEnvs` holding an `AbstractLFTN`.
- - `solver`: Solver for update. Currently only `eig_solver` is supported.
+ - `solver`: Solver for update: `eig_solver`, or a user-defined solver with the same
+   signature (see `eig_solver`).
  - `swdata::SweepData`. Only `sweepcount`, `maxchi` and `energy` are filled.
 
 #### Named arguments and their default values:
- - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The list of nodes as the path to
-   be followed during a (half)sweep. Must contain every node of the network. For the next
-   halfsweep the reverse path is followed.
+ - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
+   first half of the sweep; the second half follows the reverse order. Must contain every
+   node of the network and no other node.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation. Used only when
    `noise > 0`; without noise, only `maxdim` truncates the bonds.
- - `svd_alg::String = "divide_and_conquer"`.
- - `noise::Float64 = 0.0`.
- - `expand_dim::Int = 0` if `noise == 0` else `20`. Dimension to be expanded (on top of `maxdim`)
-   during subspace expansion.
- - `max_expand_dim::Int = 2 * expand_dim`. maximum dimension to be expanded during subspace
-   expansion.
- - `expand_numiter::Int = 4`. Number of iteration for subspace expansion. Should be greater
-   than 1.
- - `linkwise_maxdim::Union{Nothing, Dict{LFTNLink, Int}} = nothing`. Specifies maximum bond
-   dimension of a particular link. Used only when `noise > 0`.
- - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
-   every fullsweep, if `2` prints at every update step.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
+ - `noise::Float64 = 0.0`: Norm, relative to the tensor, of the random tensors by which the
+   subspace expansion pads the tensors of a link. The expansion is done only for `noise > 0`.
+ - `expand_dim::Int = 0` if `noise == 0`, `20` otherwise: Number of states kept on top of
+   `maxdim` by the updates between the first and the last during the subspace expansion.
+ - `max_expand_dim::Int = 2 * expand_dim`: Largest number of states added to a link by the
+   subspace expansion.
+ - `expand_numiter::Int = 4`: Number of alternate updates of the two nodes of an expanded
+   link. Must be at least 2.
+ - `linkwise_maxdim::Union{Nothing, Dict{LFTNLink, Int}} = nothing`: Maximum bond dimension
+   of particular links. Used only when `noise > 0`.
+ - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
+   every update.
 
-#### Named arguments for `solver` and their default values:
+#### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1E-14`.
@@ -72,12 +75,23 @@ See the documentation of KrylovKit.jl.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false`.
- - `solver_check_convergence::Bool = false`.
+ - `solver_check_convergence::Bool = false`: Raise an error if the solver has not
+   converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to target (see `which` in
+   `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
- - `::Union{Float64, ComplexF64}`: Change in Energy ΔE. It is complex if `ishermitian == false`.
+ - `::Union{Float64, ComplexF64}`: Change of the energy since the previous sweep (`NaN` after
+   the first sweep). It is complex if `ishermitian == false`.
 
 `swdata::SweepData` gets updated.
+
+#### Example:
+    sysenv = StateEnvs(psi0, H)
+    swdata = SweepData()
+    for sweep = 1 : 10
+        fullsweep!(sysenv, eig_solver, swdata; maxdim = 64, noise = sweep <= 6 ? 1e-4 : 0.0)
+    end
 """
 function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData;
                     kwargs...)::Union{Float64, ComplexF64}

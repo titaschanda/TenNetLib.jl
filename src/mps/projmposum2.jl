@@ -6,7 +6,7 @@
         PHs::Vector{ProjMPO}
     end
 
-Holds Environments from a sum of MPOs. 
+Holds the environments of a sum of MPOs. 
 """
 mutable struct ProjMPOSum2 <: AbstractProjEnv
     PHs::Vector{ProjMPO}
@@ -15,7 +15,7 @@ end
 #################################################################################
 
 """
-    ProjMPOSum2(Hs::Vector{MPO})
+    function ProjMPOSum2(Hs::Vector{MPO})
 
 Constructor of the `ProjMPOSum2`.
 """
@@ -26,7 +26,7 @@ end
 #################################################################################
 
 """
-    Base.length(P::ProjMPOSum2)
+    function Base.length(P::ProjMPOSum2)
 
 Returns the length of the underlying Environment.
 """
@@ -35,16 +35,16 @@ Base.length(P::ProjMPOSum2) = Base.length(P.PHs[begin])
 #################################################################################
 
 """
-    Base.copy(P::ProjMPOSum2)
+    function Base.copy(P::ProjMPOSum2)
 
-Shallow copy `ProjMPOSum2`.
+Shallow copy of `ProjMPOSum2`.
 """
 Base.copy(P::ProjMPOSum2) = ProjMPOSum2(Base.copy.(P.PHs))
 
 #################################################################################
 
 """
-    nsite(P::ProjMPOSum2)
+    function nsite(P::ProjMPOSum2)
 
 Returns `nsite` of ProjMPOSum2
 """
@@ -53,7 +53,7 @@ nsite(P::ProjMPOSum2) = nsite(P.PHs[begin])
 #################################################################################
 
 """
-    set_nsite!(P::ProjMPOSum2, nsite::Int)::ProjMPOSum2
+    function set_nsite!(P::ProjMPOSum2, nsite::Int)::ProjMPOSum2
 
 Set `nsite` of the `ProjMPOSum2` object.
 """ 
@@ -67,7 +67,7 @@ end
 #################################################################################
 
 """
-    Base.eltype(Ps::ProjMPOSum2)
+    function Base.eltype(Ps::ProjMPOSum2)
 
 Returns the element type (e.g., `Float64` or `ComplexF64`) of `ProjMPOSum2`.
 """
@@ -79,9 +79,9 @@ end
 #################################################################################
 
 """
-    product(P::ProjMPOSum2, v::ITensor)::ITensor
+    function product(P::ProjMPOSum2, v::ITensor)::ITensor
 
-Compute the `Matrix-Vector` product between ProjMPOSum2 and input ITensor `v`.
+Compute the matrix-vector product between ProjMPOSum2 and input ITensor `v`.
 """
 function product(P::ProjMPOSum2, v::ITensor)::ITensor
 
@@ -112,9 +112,9 @@ end
 #################################################################################
 
 """
-    position!(P::ProjMPOSum2, psi::MPS, k::Int)::ProjMPOSum2
+    function position!(P::ProjMPOSum2, psi::MPS, k::Int)::ProjMPOSum2
 
-Compute Left and Right Environments for the MPS `psi` at position `pos`.
+Compute Left and Right Environments for the MPS `psi` at position `k`.
 """
 function position!(P::ProjMPOSum2, psi::MPS, pos::Int)::ProjMPOSum2
     @threaded_loop for p in P.PHs

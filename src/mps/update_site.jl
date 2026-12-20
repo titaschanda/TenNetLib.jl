@@ -2,12 +2,12 @@
 #################################################################################
 
 """
-    halfsweep_done(N::Int, pos::Int, nsite::Int, ortho::String)::Bool
+    function halfsweep_done(N::Int, pos::Int, nsite::Int, ortho::String)::Bool
 
 Check whether half sweep (left-to-right or right-to-left) is completed.
  - `N::Int`: Length of the MPS.
  - `pos::Int`: Current position.
- - `nsite` of the environment. Either `1` or `2` for one-site or two-site update respectively.
+ - `nsite::Int`: `1` for a one-site update and `2` for a two-site update.
  - `ortho::String`: Direction of the sweep. Either `"left"` or `"right"`.
 """
 function halfsweep_done(N::Int, pos::Int, nsite::Int, ortho::String)::Bool
@@ -245,12 +245,13 @@ end
 #################################################################################
 
 """
-    update_position!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, nsite::Int, ortho::String; kwargs...)
+    function update_position!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int,
+                              nsite::Int, ortho::String; kwargs...)
 
-Updates StateEnvs at position `pos` by `solver`.
+Updates the `StateEnvs` at position `pos` with `solver`.
 
 #### Arguments:
- - `sysenv::StateEnvs`
+ - `sysenv::StateEnvs`.
  - `solver`: Solver for update. Available ones: `eig_solver` and `exp_solver`.
  - `pos::Int`: Position of the bond (`nsite=2`) or site (`nsite=1`).
  - `nsite` of the environment. Either `1` or `2` for one-site or two-site update respectively.
@@ -262,11 +263,12 @@ Updates StateEnvs at position `pos` by `solver`.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`.
- - `noise::Float64 = 0.0`.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
+ - `noise::Float64 = 0.0`: Strength of the noise, a perturbation of the reduced density
+   matrix of each truncation. Raises an error with `reverse_step = true`.
  - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise.
 
-#### Named arguments for `solver` and their default values:
+#### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
@@ -274,12 +276,26 @@ See the documentation of KrylovKit.jl.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false` if `eig_solver`, `true` if `exp_solver`.
- - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`.
+ - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`: Raise an
+   error if the solver has not converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Only for `eig_solver`. Which eigenvalue to target
+   (see `which` in `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
- - `::Float64`: Truncation Error.
- - `::Vector{Float64}`: SVD spectrum.
+ - `::Float64`: Truncation error.
+ - `::Vector{Float64}`: Eigenvalues of the reduced density matrix at the bond (squared
+   singular values).
+
+#### Example:
+    # a two-site sweep, from left to right and back
+    sysenv = StateEnvs(psi0, H)
+    for j = 1 : N - 1
+        update_position!(sysenv, eig_solver, j, 2, "left"; maxdim = 64, cutoff = 1e-12)
+    end
+    for j = N - 1 : -1 : 1
+        update_position!(sysenv, eig_solver, j, 2, "right"; maxdim = 64, cutoff = 1e-12)
+    end
 """
 update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
                  pos::Int, nsite::Int, ortho::String; 

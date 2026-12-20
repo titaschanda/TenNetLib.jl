@@ -1,155 +1,122 @@
 # TenNetLib.jl
 
-A Tensor Network Library (TenNetLib.jl) built on top of [ITensors.jl](https://github.com/ITensor/ITensors.jl) and [ITensorMPS.jl](https://github.com/ITensor/ITensorMPS.jl) for quantum many-body problems.
+Tensor network algorithms for quantum many-body problems in Julia: DMRG and TDVP for matrix
+product states, and DMRG for tensor networks on any graph without loops. Built on
+[ITensors.jl](https://itensor.github.io/ITensors.jl/stable/) and
+[ITensorMPS.jl](https://itensor.github.io/ITensorMPS.jl/stable/).
 
-| **Build Status** | **Documentation** |
-|:----------------:|:-----------------:|
-| [![Build Status](https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml?query=branch%3Amain) | [![](https://img.shields.io/badge/docs-dev-blue.svg)](https://titaschanda.github.io/TenNetLib.jl/dev/) |
-
-The source code is on [**GitHub**](https://github.com/titaschanda/TenNetLib.jl), and the
-documentation is [**here**](https://titaschanda.github.io/TenNetLib.jl/dev/). TenNetLib.jl
-requires Julia 1.10 or later.
-
-## Overview
-
-TenNetLib.jl implements widely used tensor network (TN) algorithms with a **multi-layered
-abstraction**: the same algorithm can be run with one line of code, or step by step, with
-full control over every sweep and every local update.
-
-**Matrix product states (MPS)**
- - Ground and excited states by single-site and two-site DMRG, with noise or with Global
-   Subspace Expansion (GSE).
- - Real and imaginary time evolution by the time dependent variational principle (TDVP):
-   single-site, two-site, and a dynamical choice between the two at each bond.
- - Measurements: local and multi-site expectation values (with automatic Jordan-Wigner
-   strings for fermions), entanglement entropy, and bond spectra resolved by symmetry sector.
-
-**Loop-free tensor networks (LFTN)**, on **any graph without loops**
- - `BTTN`: binary tree tensor networks for any number of sites, and `LFTN`: tensor networks on
-   any loop-free graph, e.g., fork tensor networks, stars, combs, or trees with extra nodes.
-   Helper functions build such graphs.
- - Ground and excited states by single-site DMRG with subspace expansion.
- - `apply` gates of any number of sites (e.g., Trotter circuits), and operators, to a network.
- - Measurements of multi-site correlations, with Jordan-Wigner strings for fermions.
-
-**Hamiltonians** are written once, as `OpStrings`, and turned into
- - an `MPO`, with one SVD per bond (as `MPO(::OpSum)` of ITensorMPS),
- - a `CouplingModel`, which applies the terms one by one,
- - an `LFTNO` or `BTTNO`: a tree tensor network operator with the structure of the network.
-
-Every Hamiltonian can conserve QNs (e.g., the particle number, or the magnetization), and be
-real or complex. User-defined environments can be plugged into every algorithm.
-
-| A binary tree tensor network (`BTTN`) for 16 sites | Layers of abstraction |
-|:---:|:---:|
-| ![BTTN of 16 sites](https://raw.githubusercontent.com/titaschanda/TenNetLib.jl/main/docs/src/assets/figures/bttn_16.svg) | ![Layers](https://raw.githubusercontent.com/titaschanda/TenNetLib.jl/main/docs/src/assets/figures/layers.svg) |
-
-## Installation
-
-TenNetLib.jl is registered in the Julia General Registry. Install it together with
-ITensors.jl and ITensorMPS.jl:
+![Matrix product states and loop-free tensor networks](assets/figures/landing.svg)
+*The networks of TenNetLib.jl: matrix product states, binary trees, fork tensor networks and
+any other graph without loops.*
 
 ```
 julia> ]
-
 pkg> add ITensors ITensorMPS TenNetLib
 ```
 
-## Quick start
+TenNetLib.jl requires Julia 1.10 or later. Its source code is on
+[GitHub](https://github.com/titaschanda/TenNetLib.jl).
 
-### Ground state of an MPS by DMRG
+## Which page to read
+
+ - **[Getting started](getting_started.md)**
+   A first calculation, step by step, and the conventions of the library.
+ - **[Tutorials](tutorials/dmrg.md)**
+   Complete calculations: DMRG and TDVP with MPS, loop-free networks, fermions.
+ - **[How-to guides](howto/parameters.md)**
+   Single tasks, from choosing the parameters to measuring correlation functions.
+ - **[Advanced topics](advanced/layers.md)**
+   How the library works inside, and how to extend it.
+ - **[Troubleshooting](troubleshooting.md)**
+   Common problems, error messages and their solutions. Terms are explained in the
+   [Glossary](glossary.md).
+ - **[API reference](base/opstrings.md)**
+   Every public function, with all its options.
+
+## Capabilities
+
+ - **[Ground and excited states](tutorials/dmrg.md)**
+   Two-site and single-site DMRG, with noise and Global Subspace Expansion to leave local
+   minima, and penalty states for excited states.
+ - **[Time evolution](tutorials/tdvp.md)**
+   TDVP in real and imaginary time, with two-site, single-site and dynamic updates, and
+   time-dependent Hamiltonians.
+ - **[Loop-free tensor networks](tutorials/lftn_networks.md)**
+   Binary trees, fork tensor networks, stars and networks on any graph without loops, with
+   their own DMRG, operators and gates.
+ - **[Hamiltonians and fermions](tutorials/fermions.md)**
+   Written once as an `OpStrings`, converted to an MPO, a `CouplingModel` or a tree operator.
+   Jordan-Wigner strings are added automatically.
+ - **[Measurements](howto/mps.md)**
+   Expectation values of products of operators, correlation functions, entanglement entropies
+   and entanglement spectra resolved by symmetry sector.
+ - **[Every level open](advanced/layers.md)**
+   From one call of `dmrg2` down to a single local update, with your own environments and
+   solvers at every level.
+
+## Example
+
+The ground state of the Heisenberg chain of $N$ spins $1/2$,
+```math
+H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
+  = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right] ,
+```
+by two-site DMRG:
 
 ```julia
 using ITensors, ITensorMPS, TenNetLib
 
-N = 32
-sites = siteinds("S=1/2", N; conserve_qns = true)
+let
+    N = 32
+    sites = siteinds("S=1/2", N; conserve_qns = true)
 
-os = OpStrings()
-for j = 1 : N - 1
-    os += 1.0, "Sz" => j, "Sz" => j + 1
-    os += 0.5, "S+" => j, "S-" => j + 1
-    os += 0.5, "S-" => j, "S+" => j + 1
-end
-H = MPO(os, sites)
+    os = OpStrings()
+    for j = 1 : N - 1
+        os += 1.0, "Sz" => j, "Sz" => j + 1
+        os += 0.5, "S+" => j, "S-" => j + 1
+        os += 0.5, "S-" => j, "S+" => j + 1
+    end
+    H = MPO(os, sites)
 
-psi0 = MPS(sites, [isodd(n) ? "Up" : "Dn" for n = 1 : N])
-params = DMRGParams(; nsweeps = [5, 5], maxdim = [20, 50], cutoff = 1e-14,
-                    noise = 1e-3, noisedecay = 2, disable_noise_after = 3)
+    neel = [isodd(n) ? "Up" : "Dn" for n = 1 : N]
+    psi0 = random_mps(sites, neel; linkdims = 4)
 
-# dmrg2 for two-site DMRG, dmrg1 for single-site DMRG
-en, psi = dmrg2(psi0, H, params)
-```
-
-### Time evolution of an MPS by TDVP
-
-```julia
-engine = TDVPEngine(psi0, H)
-for step = 1 : 100
-    # `exp(time_step * H)` is applied: real time needs `-im * dt`. `nsite = "dynamic"`
-    # chooses single-site or two-site updates bond by bond.
-    tdvpsweep!(engine, -0.01im; nsite = "dynamic", maxdim = 200, cutoff = 1e-12,
-               extendat = 5, outputlevel = 0)
-    psi = getpsi(engine)
-    # Measure `psi` here
+    params = DMRGParams(; maxdim = [32, 64, 128], nsweeps = [5, 5, 5], cutoff = 1e-12)
+    energy, psi = dmrg2(psi0, H, params)
 end
 ```
 
-### Ground state of a binary tree tensor network
+The same ground state on a binary tree tensor network is computed in the tutorial
+[DMRG on loop-free networks](tutorials/lftn_dmrg.md).
 
-```julia
-# Long-range interactions, 1/r^2
-os = OpStrings()
-for i = 1 : N - 1, j = i + 1 : N
-    os += 1.0 / (j - i)^2, "Sz" => i, "Sz" => j
-    os += 0.5 / (j - i)^2, "S+" => i, "S-" => j
-    os += 0.5 / (j - i)^2, "S-" => i, "S+" => j
-end
+**[Next: Getting started →](getting_started.md)**
 
-psi0 = random_bttn(sites; linkdims = 16, qn = QN("Sz", 0))
-H = BTTNO(os, psi0)     # or `CouplingModel(os, sites)`
+## MPS and loop-free networks compared
 
-params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 10], cutoff = 1e-14,
-                    noise = 1e-2, noisedecay = 5, disable_noise_after = 5)
-en, psi = dmrg1(psi0, H, params)
-```
+| | Matrix product states | Loop-free tensor networks |
+|:--|:--|:--|
+| Ground states | two-site and single-site DMRG | single-site DMRG with subspace expansion |
+| Excited states | DMRG with penalty states | DMRG with penalty states |
+| Leaving local minima | noise, Global Subspace Expansion | noise |
+| Time evolution | TDVP: two-site, single-site with Global Subspace Expansion, dynamic | Trotter gates with `apply` |
+| Hamiltonian | `MPO`, vector of MPOs, `CouplingModel` | `LFTNO`, `BTTNO`, `CouplingModel` |
+| Applying an operator | `apply` of ITensorMPS, `applyH` for a `CouplingModel` | `apply` |
+| Expectation values | `measure` | `measure` |
+| Entanglement | `entropy`, `bond_spectrum` | not available |
+| Changing the Hamiltonian | `updateH!` | a new `StateEnvs` |
 
-## Where to go next
+Both work with quantum numbers, add the Jordan-Wigner strings of fermionic operators
+automatically, accept user-defined environments and solvers, and can apply the terms of a
+`CouplingModel` in parallel over threads.
 
-The **tutorials** walk through every feature with complete examples, from the high-level
-functions down to the local updates:
- - [Hamiltonians and operators](tutorials/hamiltonians.md): `OpStrings`, `MPO`,
-   `CouplingModel`, `LFTNO` and `BTTNO`, and which one to use.
- - [Ground and excited states of MPS](tutorials/mps_dmrg.md).
- - [Time evolution of MPS](tutorials/mps_tdvp.md).
- - [Tree tensor networks](tutorials/trees.md), and [networks on any loop-free graph](tutorials/graphs.md).
- - [Gates and operators on tree tensor networks](tutorials/apply.md).
- - [Fermions](tutorials/fermions.md).
+## Citing
 
-The **concepts** pages explain how the library is built: the
-[layers of abstraction](concepts/layers.md), the [environments](concepts/environments.md)
-(and how to write your own), and [how operators are built](concepts/operators.md) from
-`OpStrings`. The **reference** pages list every function.
+If you use TenNetLib.jl in your work, please cite the repository,
+[github.com/titaschanda/TenNetLib.jl](https://github.com/titaschanda/TenNetLib.jl), and
+ITensor, on which it is built:
 
-## Found an issue or bug?
+M. Fishman, S. R. White and E. M. Stoudenmire, *The ITensor Software Library for Tensor
+Network Calculations*, [SciPost Phys. Codebases 4 (2022)](https://scipost.org/10.21468/SciPostPhysCodeb.4).
 
-> "Beware of bugs in the above code; I have only proved it correct, not tried it."
->    -- Donald Knuth
-
-If you find bugs or mistakes of any kind, please let us know by adding an issue to the
-[GitHub issue tracker](https://github.com/titaschanda/TenNetLib.jl/issues).
-You are also welcome to submit a [pull request](https://github.com/titaschanda/TenNetLib.jl/pulls).
-
-## Future functionality?
-
-Here is a list of future additions, in decreasing order of priority. Any help or suggestion is
-welcome.
- - **Augmented Tree Tensor Networks (aTTN)** for variational ground states of 2D problems.
- - **Infinite DMRG (iDMRG)** and/or **Variational Uniform Matrix Product States (VUMPS)** for
-   1D and quasi-1D problems directly in the thermodynamic limit.
- - **Projected Entangled Pair States (PEPS)** for 2D problems.
- - Time evolution with PEPS and tree tensor networks.
-
-Please feel free to ask for a new feature by adding a request to the
-[GitHub issue tracker](https://github.com/titaschanda/TenNetLib.jl/issues) labelled
-`feature request`. A pull request with the needed changes speeds up the process.
+Bugs and questions go to the [GitHub issue tracker](https://github.com/titaschanda/TenNetLib.jl/issues);
+pull requests are welcome.

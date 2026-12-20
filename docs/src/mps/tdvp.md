@@ -1,16 +1,30 @@
-# Performing TDVP
+# TDVP for MPS
 
-See [Time evolution of MPS](../tutorials/mps_tdvp.md) for examples.
+See the [TDVP tutorial](../tutorials/tdvp.md).
 
-## `TDVPEngine`
+**On this page:** [`TDVPEngine`](@ref TDVPEngine), [`tdvpsweep!`](@ref tdvpsweep!), [`getpsi`](@ref getpsi(engine::TDVPEngine)), [`sweepcount`](@ref sweepcount(engine::TDVPEngine)), [`getenergy`](@ref getenergy(engine::TDVPEngine)), [`getentropy`](@ref getentropy(engine::TDVPEngine)), [`maxchi`](@ref maxchi(engine::TDVPEngine)), [`totalerror`](@ref totalerror(engine::TDVPEngine)), [`sweeperror`](@ref sweeperror(engine::TDVPEngine)), [`krylov_extend!`](@ref krylov_extend!(engine::TDVPEngine; kwargs...)), [`sweepdata`](@ref sweepdata(engine::TDVPEngine)), [`abstime`](@ref abstime(engine::TDVPEngine)), [`updateH!`](@ref updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}).
 
-TenNetLib.jl defines a struct, called `TDVPEngine`, to store essential data during TDVP sweeps.
+## The engine
 
 ```@docs
 TDVPEngine
 TDVPEngine(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 TDVPEngine(psi::MPS, H::T, Ms::Vector{MPS}; weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 TDVPEngine(sysenv::StateEnvs{<:ProjEnv})
+```
+
+## Time steps
+
+```@docs
+tdvpsweep!
+krylov_extend!(engine::TDVPEngine; kwargs...)
+updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS}; weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+```
+
+## The state and the data of the sweeps
+
+```@docs
 getpsi(engine::TDVPEngine)
 sweepcount(engine::TDVPEngine)
 getenergy(engine::TDVPEngine)
@@ -18,21 +32,7 @@ getentropy(engine::TDVPEngine)
 maxchi(engine::TDVPEngine)
 totalerror(engine::TDVPEngine)
 sweeperror(engine::TDVPEngine)
-krylov_extend!(engine::TDVPEngine; kwargs...)
 sweepdata(engine::TDVPEngine)
 abstime(engine::TDVPEngine)
-updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
-updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS}; weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 Base.copy(engine::TDVPEngine)
 ```
-
-## `tdvpsweep!`
-
-Following function performs one TDVP sweep.
-
-```@docs
-tdvpsweep!
-```
-
-**Note:** With the inbuilt solvers (`eig_solver` and `exp_solver`), an unknown option, e.g., a
-misspelt one, gives an error.

@@ -1,24 +1,68 @@
-% Effective Hamiltonian at a node of a tree with three links and one site: the tensor v at
-% the node, one environment for each link, and the operator tensor of the node. The open
-% legs on top are the indices of H_eff v.
-\begin{tikzpicture}[x = 1cm, y = 1cm]
-  \node[ctensor] (v) at (0, 0) {$v$};
-  \node[env, minimum width = 9mm, minimum height = 10mm] (e1) at (-3.0, 1.4) {$E_1$};
-  \node[env, minimum width = 9mm, minimum height = 10mm] (e2) at (-1.5, 1.4) {$E_2$};
-  \node[op, minimum size = 6mm] (o) at (0, 1.4) {};
-  \node[env, minimum width = 9mm, minimum height = 10mm] (e3) at (1.5, 1.4) {$E_3$};
-  % ket links and the site
-  \draw[bond] (v) -- (e1.south);
-  \draw[bond] (v) -- (e2.south);
-  \draw[bond] (v) -- (e3.south);
-  \draw[leg] (v) -- (o);
-  % operator links
-  \draw[bond, tnpurple] (o) to[bend right = 40] (e1.north east);
-  \draw[bond, tnpurple] (o) to[bend right = 30] (e2.north east);
-  \draw[bond, tnpurple] (o) to[bend left = 30] (e3.north west);
-  % open legs: the result
-  \foreach \t in {e1, e2, o, e3} \draw[leg] (\t.north) -- ++(0, 0.6);
-  \node[font = \small, anchor = west, align = left] at (2.4, 1.6)
-    {$E_\ell$: everything beyond link $\ell$\\ of $\langle\psi|H|\psi\rangle$, contracted};
-  \node[font = \small, anchor = west] at (2.4, 0.1) {$v$: the tensor at the node};
+% <psi|H|psi> for a BTTN of 8 sites and a BTTNO, cut at the node (2,1) into its three
+% environments. Top: the network, sites hanging down; middle: the operator; bottom: the
+% conjugate network, mirrored.
+\begin{tikzpicture}[x = 0.75cm, y = 1.0cm]
+\tikzset{
+  t/.style = {tensor, minimum size = 5.5mm},
+  tc/.style = {ctensor, minimum size = 5.5mm},
+  o/.style = {op, minimum size = 4.5mm},
+  r/.style = {tensor, minimum size = 5.5mm, fill = tnorange!80},
+}
+  \draw[bond] (0.9, 0) -- (1.45, 0.24);
+  \draw[bond] (2.5, 0.7) -- (1.95, 0.46);
+  \draw[bond] (4.1, 0) -- (3.55, 0.24);
+  \draw[bond] (2.5, 0.7) -- (3.05, 0.46);
+  \draw[bond] (6.7, 0) -- (7.7, 0.7);
+  \draw[bond] (8.7, 0) -- (7.7, 0.7);
+  \draw[bond] (2.5, 0.7) -- (3.1, 0.7);
+  \draw[bond] (7.7, 0.7) -- (7.1, 0.7);
+  \draw[bond] (0.9, -2.2) -- (1.45, -1.96);
+  \draw[bond] (2.5, -1.5) -- (1.95, -1.74);
+  \draw[bond] (4.1, -2.2) -- (3.55, -1.96);
+  \draw[bond] (2.5, -1.5) -- (3.05, -1.74);
+  \draw[bond] (6.7, -2.2) -- (7.7, -1.5);
+  \draw[bond] (8.7, -2.2) -- (7.7, -1.5);
+  \draw[bond] (2.5, -1.5) -- (3.1, -1.5);
+  \draw[bond] (7.7, -1.5) -- (7.1, -1.5);
+  \draw[bond] (0.9, -4.4) -- (1.45, -4.64);
+  \draw[bond] (2.5, -5.1) -- (1.95, -4.86);
+  \draw[bond] (4.1, -4.4) -- (3.55, -4.64);
+  \draw[bond] (2.5, -5.1) -- (3.05, -4.86);
+  \draw[bond] (6.7, -4.4) -- (7.7, -5.1);
+  \draw[bond] (8.7, -4.4) -- (7.7, -5.1);
+  \draw[bond] (2.5, -5.1) -- (3.1, -5.1);
+  \draw[bond] (7.7, -5.1) -- (7.1, -5.1);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (0.65, 0) -- (0.65, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (1.15, 0) -- (1.15, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (3.85, 0) -- (3.85, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (4.35, 0) -- (4.35, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (6.45, 0) -- (6.45, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (6.95, 0) -- (6.95, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (8.45, 0) -- (8.45, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (8.95, 0) -- (8.95, -4.4);
+  \node[t] at (0.9, 0) {};
+  \node[t] at (4.1, 0) {};
+  \node[t] at (6.7, 0) {};
+  \node[t] at (8.7, 0) {};
+  \node[tc] at (2.5, 0.7) {};
+  \node[t] at (7.7, 0.7) {};
+  \node[o] at (0.9, -2.2) {};
+  \node[o] at (4.1, -2.2) {};
+  \node[o] at (6.7, -2.2) {};
+  \node[o] at (8.7, -2.2) {};
+  \node[o] at (2.5, -1.5) {};
+  \node[o] at (7.7, -1.5) {};
+  \node[t] at (0.9, -4.4) {};
+  \node[t] at (4.1, -4.4) {};
+  \node[t] at (6.7, -4.4) {};
+  \node[t] at (8.7, -4.4) {};
+  \node[tc] at (2.5, -5.1) {};
+  \node[t] at (7.7, -5.1) {};
+  \node[font = \small, anchor = east] at (0.1, 0.35) {$|\psi\rangle$};
+  \node[font = \small, anchor = east] at (0.1, -1.85) {$H$};
+  \node[font = \small, anchor = east] at (0.1, -4.75) {$\langle\psi|$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt] (0.3, -5.55) -- (1.5, -5.55) node[midway, below = 6pt, font = \small, align = center] {$E_1$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt] (2.15, -5.55) -- (2.85, -5.55) node[midway, below = 6pt, font = \small, align = center] {node\\$(2,1)$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt] (3.5, -5.55) -- (4.7, -5.55) node[midway, below = 6pt, font = \small, align = center] {$E_2$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt] (6.4, -5.55) -- (9, -5.55) node[midway, below = 6pt, font = \small, align = center] {$E_3$};
 \end{tikzpicture}

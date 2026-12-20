@@ -29,6 +29,21 @@ Base.copy(opstr::OpString) = OpString(Base.copy(opstr.coeff), Base.copy(opstr.op
 #################################################################################
 
 """
+    function Base.show(io::IO, opstr::OpString)
+
+Prints an `OpString` as it is written in `os += ...`, e.g., `(0.5, "S+" => 1, "S-" => 2)`.
+"""
+function Base.show(io::IO, opstr::OpString)
+    print(io, "(", coefficient(opstr))
+    for op in operators(opstr)
+        print(io, ", ", repr(op.first), " => ", op.second)
+    end
+    print(io, ")")
+end
+
+#################################################################################
+
+"""
     function coefficient(opstr::OpString)
 
 Returns the coefficient of the `OpString`.
@@ -141,17 +156,15 @@ Collection of `OpString`s.
 
 #### Syntax:
     os = OpStrings()
-    os += 1, "Sx" => i, "Sx" => j, "Sx" => k, ....
-    os += "Sx" => i, "Sx" => j, "Sx" => k, ....
-
-For large number of terms, use in-place `add!` instead.
+    os += 1, "Sz" => i, "Sz" => j, "Sz" => k, ...
+    os += "Sz" => i, "Sz" => j, "Sz" => k, ...
 
 #### Example:
-    os = OpStrings()    
-    for j=1:N-1
-        os += 1, "Sz" => j, "Sz" => j+1
-        os += 0.5, "S+" => j, "S-" => j+1
-        os += 0.5, "S-" => j, "S+" => j+1
+    os = OpStrings()
+    for j = 1 : N - 1
+        os += 1.0, "Sz" => j, "Sz" => j + 1
+        os += 0.5, "S+" => j, "S-" => j + 1
+        os += 0.5, "S-" => j, "S+" => j + 1
     end
 """
 const OpStrings{T} = Vector{OpString{T}}
@@ -159,7 +172,7 @@ const OpStrings{T} = Vector{OpString{T}}
 #################################################################################
 
 """
-    OpStrings()
+    function OpStrings()
 
 Constructor for empty `OpStrings`.
 """
@@ -170,7 +183,8 @@ OpStrings() = Vector{OpString{ComplexF64}}()
 """
     function ITensorMPS.add!(os::OpStrings, coeff::Number, ops::Pair{String, Int}...)
     function ITensorMPS.add!(os::OpStrings, ops::Pair{String, Int}...)
-    function ITensorMPS.add!(os::OpStrings, coeff::Number, ops::Vector{Pair{String, Int}})
+    function ITensorMPS.add!(os::OpStrings, coeff::Number,
+                             ops::Vector{Pair{String, Int}})
     function ITensorMPS.add!(os::OpStrings, ops::Vector{Pair{String, Int}})
     function ITensorMPS.add!(os::OpStrings, term::Tuple)
 
@@ -180,12 +194,10 @@ Adds a term to `os::OpStrings` in-place. If `coeff` is not given, it is set to `
 of terms, `add!` is much faster.
 
 #### Example:
-    os = OpStrings()    
-    for j=1:N-1
-        add!(os, 1, "Sz" => j, "Sz" => j+1)
-        add!(os, 0.5, "S+" => j, "S-" => j+1)
-        add!(os, 0.5, "S-" => j, "S+" => j+1)
-    end
+    os = OpStrings()
+    add!(os, 0.5, "S+" => 1, "S-" => 2)
+    add!(os, "Sz" => 3)                       # coefficient 1
+    add!(os, -0.2, ["Sz" => 1, "Sz" => 4])    # operators as a vector
 """
 function ITensorMPS.add!(os::OpStrings{T},
                          coeff::Number,
@@ -227,7 +239,8 @@ Base.:+(os::OpStrings, ops::Vector{Pair{String, Int}}) = add!(copy(os), ops)
     function removeIdsZeros(os::OpStrings{T}) where {T <: Number}
 
 Returns an `OpStrings` with all "Id" operators removed from the original (except for
-constant terms, see [`removeIds`](@ref)), as well as any `OpString` term that has `coeff` less than `Float64_threshold()`.
+constant terms, see [`removeIds`](@ref)), as well as any `OpString` term whose `coeff` has an
+absolute value not larger than `Float64_threshold()`.
 """
 function removeIdsZeros(os::OpStrings{T})::OpStrings{T} where T <: Number
     osnew = removeIds.(os)
@@ -237,7 +250,8 @@ end
 #################################################################################
 
 """
-    function bosonize(os::OpStrings{T1}, sites::Vector{Index{T2}}) where {T1 <: Number, T2}
+    function bosonize(os::OpStrings{T1},
+                      sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 
 Returns an `OpStrings` after "bosonizing" the original with Jordan-Wigner strings
 as needed. See [`bosonize`](@ref).
@@ -253,8 +267,10 @@ end
 """
     function mergeterms(os::OpStrings{T}) where T <: Number
 
-Returns an `OpStrings` where `OpString` elements with exactly same operator
-strings has been merged by adding the coefficients.  
+Returns an `OpStrings` where `OpString` elements with exactly the same operator
+strings have been merged by adding the coefficients. The terms are then sorted (see
+`Base.isless(::OpString, ::OpString)`): by the site of their first operator, then by their
+number of operators.
 """
 function mergeterms(os::OpStrings{T})::OpStrings{T} where T <: Number   
     merged_dict = Dict{Vector{Pair{String, Int}}, T}()

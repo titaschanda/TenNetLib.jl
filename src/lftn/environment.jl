@@ -7,14 +7,35 @@ Parent type of the environments of loop-free tensor networks that can be used in
 `StateEnvs`. An environment has a center, the node where it acts. The tensors of the network
 change only at the center, or after `invalidate_env!` is called.
 
-#### A new environment `P::MyEnv`, where `MyEnv <: AbstractLFTNProjEnv`, must define:
+A new environment `P::MyEnv`, where `MyEnv <: AbstractLFTNProjEnv`, must define the
+following methods:
  - `Base.copy(P)`.
  - `position!(P, psi::AbstractLFTN, node::LFTNNode)`: Move the center to `node`. `psi`
    already has its orthogonality center at `node`.
- - `product(P, psi::AbstractLFTN, v::ITensor)`: `Matrix-Vector` product at the center.
+ - `product(P, psi::AbstractLFTN, v::ITensor)`: matrix-vector product at the center.
  - `invalidate_env!(P, link::LFTNLink)`: Discard the environment of `link`, whose tensors
    have changed.
  - `invalidate_env!(P)`: Discard all the environments.
+
+#### Example:
+    import ITensorMPS: position!
+    import ITensors: product
+    import TenNetLib: invalidate_env!
+
+    # an environment that adds a constant `shift` to another one
+    struct ShiftedTreeEnv{T} <: AbstractLFTNProjEnv
+        PH::T
+        shift::Float64
+    end
+    Base.copy(P::ShiftedTreeEnv) = ShiftedTreeEnv(copy(P.PH), P.shift)
+    position!(P::ShiftedTreeEnv, psi::AbstractLFTN, node::LFTNNode) =
+        (position!(P.PH, psi, node); P)
+    product(P::ShiftedTreeEnv, psi::AbstractLFTN, v::ITensor) =
+        product(P.PH, psi, v) + P.shift * v
+    invalidate_env!(P::ShiftedTreeEnv, link::LFTNLink) = (invalidate_env!(P.PH, link); P)
+    invalidate_env!(P::ShiftedTreeEnv) = (invalidate_env!(P.PH); P)
+
+    sysenv = StateEnvs(psi0, ShiftedTreeEnv(ProjLFTNO(psi0, H), 1.0))
 """
 abstract type AbstractLFTNProjEnv end
 
@@ -44,7 +65,7 @@ LFTNProjCouplingModel(psi::AbstractLFTN, M::CouplingModel) =
 #################################################################################
 
 """
-    Base.copy(env::LFTNProjCouplingModel)
+    function Base.copy(env::LFTNProjCouplingModel)
 
 Shallow copy of `LFTNProjCouplingModel`.
 """
@@ -100,7 +121,7 @@ product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor) =
     function ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO)
 
 Environment of a network for a Hamiltonian given as `LFTNO` or `BTTNO`. The network must have
-the structure and the sites of `H`. For each link, it holds `<psi|H|psi>` contracted on the
+the structure and the sites of `H`. For each link, it holds ``\\langle\\psi|H|\\psi\\rangle`` contracted on the
 side of the link away from the center. The environments are computed when `product` needs
 them.
 """
@@ -114,7 +135,7 @@ ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO) =
 #################################################################################
 
 """
-    Base.copy(env::ProjLFTNO)
+    function Base.copy(env::ProjLFTNO)
 
 Shallow copy of `ProjLFTNO`.
 """
@@ -187,7 +208,7 @@ LFTNProjPenalty(psi::AbstractLFTN, PH::AbstractLFTNProjEnv, Ms::Vector{<:Abstrac
 #################################################################################
 
 """
-    Base.copy(env::LFTNProjPenalty)
+    function Base.copy(env::LFTNProjPenalty)
 
 Shallow copy of `LFTNProjPenalty`.
 """

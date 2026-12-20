@@ -1,0 +1,65 @@
+% An LFTNO applied to an LFTN on fork_graph([3, 3, 3]), in perspective: the backbone goes
+% into the page, the arms to the right. Sites hang down.
+\begin{tikzpicture}[x = 0.95cm, y = 0.95cm]
+\tikzset{
+  t/.style = {tensor, minimum size = 5.5mm},
+  tc/.style = {ctensor, minimum size = 5.5mm},
+  o/.style = {op, minimum size = 4.5mm},
+  r/.style = {tensor, minimum size = 5.5mm, fill = tnorange!80},
+}
+  \draw[bond] (0, 0) -- (2.4, 0);
+  \draw[bond] (0.9, 0.9) -- (3.3, 0.9);
+  \draw[bond] (0, 0) -- (0.9, 0.9);
+  \draw[bond] (1.8, 1.8) -- (4.2, 1.8);
+  \draw[bond] (0.9, 0.9) -- (1.8, 1.8);
+  \draw[bond] (0, -3.2) -- (2.4, -3.2);
+  \draw[bond] (0.9, -2.3) -- (3.3, -2.3);
+  \draw[bond] (0, -3.2) -- (0.9, -2.3);
+  \draw[bond] (1.8, -1.4) -- (4.2, -1.4);
+  \draw[bond] (0.9, -2.3) -- (1.8, -1.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (0, 0) -- (0, -3.8);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (2.15, 0) -- (2.15, -3.8);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (2.65, 0) -- (2.65, -3.8);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (0.9, 0.9) -- (0.9, -2.9);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (3.05, 0.9) -- (3.05, -2.9);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (3.55, 0.9) -- (3.55, -2.9);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (1.8, 1.8) -- (1.8, -2);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (3.95, 1.8) -- (3.95, -2);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (4.45, 1.8) -- (4.45, -2);
+  \node[t] at (0, 0) {};
+  \node[t] at (2.4, 0) {};
+  \node[t] at (0.9, 0.9) {};
+  \node[t] at (3.3, 0.9) {};
+  \node[t] at (1.8, 1.8) {};
+  \node[t] at (4.2, 1.8) {};
+  \node[o] at (0, -3.2) {};
+  \node[o] at (2.4, -3.2) {};
+  \node[o] at (0.9, -2.3) {};
+  \node[o] at (3.3, -2.3) {};
+  \node[o] at (1.8, -1.4) {};
+  \node[o] at (4.2, -1.4) {};
+  \draw[bond, line width = 2.4pt] (7, -1.6) -- (9.4, -1.6);
+  \draw[bond, line width = 2.4pt] (7.9, -0.7) -- (10.3, -0.7);
+  \draw[bond, line width = 2.4pt] (7, -1.6) -- (7.9, -0.7);
+  \draw[bond, line width = 2.4pt] (8.8, 0.2) -- (11.2, 0.2);
+  \draw[bond, line width = 2.4pt] (7.9, -0.7) -- (8.8, 0.2);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (7, -1.6) -- (7, -2.2);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (9.15, -1.6) -- (9.15, -2.2);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (9.65, -1.6) -- (9.65, -2.2);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (7.9, -0.7) -- (7.9, -1.3);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (10.05, -0.7) -- (10.05, -1.3);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (10.55, -0.7) -- (10.55, -1.3);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (8.8, 0.2) -- (8.8, -0.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (10.95, 0.2) -- (10.95, -0.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (11.45, 0.2) -- (11.45, -0.4);
+  \node[r] at (7, -1.6) {};
+  \node[r] at (9.4, -1.6) {};
+  \node[r] at (7.9, -0.7) {};
+  \node[r] at (10.3, -0.7) {};
+  \node[r] at (8.8, 0.2) {};
+  \node[r] at (11.2, 0.2) {};
+  \node[font = \small, anchor = east] at (-0.5, 0) {$|\psi\rangle$};
+  \node[font = \small, anchor = east] at (-0.5, -3.2) {$H$};
+  \node[font = \Large] at (6.0, -1.2) {$=$};
+  \node[font = \small, anchor = west] at (12.0, -0.8) {$H|\psi\rangle$};
+\end{tikzpicture}

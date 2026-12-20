@@ -1,0 +1,67 @@
+% <psi|H|psi> of the BTTN, cut at the node (2,2) after the orthogonality center has moved
+% there. The environment E3' contains the regions of E1 and E2 and the node (2,1).
+\begin{tikzpicture}[x = 0.75cm, y = 1.0cm]
+\tikzset{
+  t/.style = {tensor, minimum size = 5.5mm},
+  tc/.style = {ctensor, minimum size = 5.5mm},
+  o/.style = {op, minimum size = 4.5mm},
+  r/.style = {tensor, minimum size = 5.5mm, fill = tnorange!80},
+}
+  \draw[bond] (1.5, 0) -- (2.5, 0.7);
+  \draw[bond] (3.5, 0) -- (2.5, 0.7);
+  \draw[bond] (5.9, 0) -- (6.459, 0.217);
+  \draw[bond] (7.7, 0.7) -- (7.141, 0.483);
+  \draw[bond] (9.5, 0) -- (8.941, 0.217);
+  \draw[bond] (7.7, 0.7) -- (8.259, 0.483);
+  \draw[bond] (2.5, 0.7) -- (3.1, 0.7);
+  \draw[bond] (7.7, 0.7) -- (7.1, 0.7);
+  \draw[bond] (1.5, -2.2) -- (2.5, -1.5);
+  \draw[bond] (3.5, -2.2) -- (2.5, -1.5);
+  \draw[bond] (5.9, -2.2) -- (6.459, -1.983);
+  \draw[bond] (7.7, -1.5) -- (7.141, -1.717);
+  \draw[bond] (9.5, -2.2) -- (8.941, -1.983);
+  \draw[bond] (7.7, -1.5) -- (8.259, -1.717);
+  \draw[bond] (2.5, -1.5) -- (3.1, -1.5);
+  \draw[bond] (7.7, -1.5) -- (7.1, -1.5);
+  \draw[bond] (1.5, -4.4) -- (2.5, -5.1);
+  \draw[bond] (3.5, -4.4) -- (2.5, -5.1);
+  \draw[bond] (5.9, -4.4) -- (6.459, -4.617);
+  \draw[bond] (7.7, -5.1) -- (7.141, -4.883);
+  \draw[bond] (9.5, -4.4) -- (8.941, -4.617);
+  \draw[bond] (7.7, -5.1) -- (8.259, -4.883);
+  \draw[bond] (2.5, -5.1) -- (3.1, -5.1);
+  \draw[bond] (7.7, -5.1) -- (7.1, -5.1);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (1.25, 0) -- (1.25, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (1.75, 0) -- (1.75, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (3.25, 0) -- (3.25, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (3.75, 0) -- (3.75, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (5.65, 0) -- (5.65, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (6.15, 0) -- (6.15, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (9.25, 0) -- (9.25, -4.4);
+  \draw[leg, preaction = {draw = white, line width = 3pt}] (9.75, 0) -- (9.75, -4.4);
+  \node[t] at (1.5, 0) {};
+  \node[t] at (3.5, 0) {};
+  \node[t] at (5.9, 0) {};
+  \node[t] at (9.5, 0) {};
+  \node[t] at (2.5, 0.7) {};
+  \node[tc] at (7.7, 0.7) {};
+  \node[o] at (1.5, -2.2) {};
+  \node[o] at (3.5, -2.2) {};
+  \node[o] at (5.9, -2.2) {};
+  \node[o] at (9.5, -2.2) {};
+  \node[o] at (2.5, -1.5) {};
+  \node[o] at (7.7, -1.5) {};
+  \node[t] at (1.5, -4.4) {};
+  \node[t] at (3.5, -4.4) {};
+  \node[t] at (5.9, -4.4) {};
+  \node[t] at (9.5, -4.4) {};
+  \node[t] at (2.5, -5.1) {};
+  \node[tc] at (7.7, -5.1) {};
+  \node[font = \small, anchor = east] at (0.7, 0.35) {$|\psi\rangle$};
+  \node[font = \small, anchor = east] at (0.7, -1.85) {$H$};
+  \node[font = \small, anchor = east] at (0.7, -4.75) {$\langle\psi|$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt] (0.9, -5.55) -- (4.1, -5.55) node[midway, below = 6pt, font = \small, align = center] {$E_3^{\prime}$: from $E_1$, $E_2$\\and the node $(2,1)$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt] (5.3, -5.55) -- (6.5, -5.55) node[midway, below = 6pt, font = \small, align = center] {$E_4$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt] (7.35, -5.55) -- (8.05, -5.55) node[midway, below = 6pt, font = \small, align = center] {node\\$(2,2)$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt] (8.9, -5.55) -- (10.1, -5.55) node[midway, below = 6pt, font = \small, align = center] {$E_5$};
+\end{tikzpicture}

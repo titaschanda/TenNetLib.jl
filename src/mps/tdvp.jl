@@ -3,11 +3,15 @@
 
 """
     mutable struct TDVPEngine{T <: ProjEnv}
+        sysenv::StateEnvs{T, MPS}
+        swdata::SweepData
+        abstime::Float64
+    end
 
-Holds the `MPS` state, `SweepData`, and absolute elapsed time for TDVP simulations.
- - `sysenv::StateEnvs`: Holds the state psi and environments PH.
- - `swdata::SweepData`: Holds the historical data after each (full)sweep.
- - `abstime::Float64`: Absolute elapsed time.
+Holds the `MPS` state, `SweepData`, and the time evolved for TDVP simulations.
+ - `sysenv::StateEnvs`: Holds the state `psi` and environments `PH`.
+ - `swdata::SweepData`: Holds the data of each full sweep.
+ - `abstime::Float64`: Time evolved so far.
 """
 mutable struct TDVPEngine{T <: ProjEnv}
     sysenv::StateEnvs{T, MPS}
@@ -18,7 +22,7 @@ end
 #################################################################################
 
 """
-    Base.copy(engine::TDVPEngine)
+    function Base.copy(engine::TDVPEngine)
 
 Shallow copy of `TDVPEngine`.
 """
@@ -28,9 +32,18 @@ Base.copy(engine::TDVPEngine) = TDVPEngine(Base.copy(engine.sysenv),
 #################################################################################
 
 """
-    function TDVPEngine(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+    function TDVPEngine(psi::MPS, H::T)
+                        where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
 Constructor of the `TDVPEngine` from different forms of Hamiltonians.
+
+#### Example:
+    engine = TDVPEngine(psi0, H)
+    for step = 1 : 100
+        tdvpsweep!(engine, -im * dt; nsite = 2, maxdim = 128, cutoff = 1e-12)
+        psi = getpsi(engine)
+        # measure psi here
+    end
 """
 function TDVPEngine(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
     sysenv = StateEnvs(psi, H)
@@ -50,10 +63,14 @@ TDVPEngine(sysenv::StateEnvs{<:ProjEnv}) = TDVPEngine(sysenv, SweepData(), 0.0)
 #################################################################################
 
 """
-    function TDVPEngine(psi::MPS, H::T, Ms::Vector{MPS};
-                        weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+    function TDVPEngine(psi::MPS, H::T, Ms::Vector{MPS}; weight::Float64)
+                        where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
-Constructor of `TDVPEngine` from different forms of Hamiltonians and a vector of MPS.
+Constructor of `TDVPEngine` from different forms of Hamiltonians and a vector of MPS `Ms`,
+the penalty states.
+
+#### Named arguments:
+ - `weight::Float64` (required, `> 0`): Weight of the penalty projectors.
 """
 function TDVPEngine(psi::MPS, H::T, Ms::Vector{MPS};
                     weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
@@ -67,7 +84,7 @@ end
 """
     function getpsi(engine::TDVPEngine)
 
-Returns (shallow copy of) the state psi.
+Returns a shallow copy of the state `psi`.
 """
 function getpsi(engine::TDVPEngine)
     return Base.copy(engine.sysenv.psi)
@@ -87,7 +104,7 @@ sweepcount(engine::TDVPEngine) = engine.swdata.sweepcount
 """
     function getenergy(engine::TDVPEngine)
 
-Returns the energy of the state psi.
+Returns the energy of the state `psi` after the last sweep.
 """
 getenergy(engine::TDVPEngine) = engine.swdata.energy[end]
 
@@ -96,7 +113,7 @@ getenergy(engine::TDVPEngine) = engine.swdata.energy[end]
 """
     function getentropy(engine::TDVPEngine)
 
-Returns the mid-chain entropy of the state psi.
+Returns the mid-chain entropy of the state `psi` after the last sweep.
 """
 getentropy(engine::TDVPEngine) = engine.swdata.entropy[end]
 
@@ -105,7 +122,7 @@ getentropy(engine::TDVPEngine) = engine.swdata.entropy[end]
 """
     function maxchi(engine::TDVPEngine)
 
-Returns the maximum bond/link dimension of the state psi.
+Returns the largest bond dimension of the state `psi` after the last sweep.
 """
 maxchi(engine::TDVPEngine) = engine.swdata.maxchi[end]
 
@@ -114,7 +131,7 @@ maxchi(engine::TDVPEngine) = engine.swdata.maxchi[end]
 """
     function totalerror(engine::TDVPEngine)
 
-Returns the sum of the truncation errors of all the sweeps performed.
+Returns the sum, over all the sweeps performed, of the largest truncation error of each sweep.
 """
 totalerror(engine::TDVPEngine) = sum(engine.swdata.maxtruncerr)
 
@@ -123,7 +140,7 @@ totalerror(engine::TDVPEngine) = sum(engine.swdata.maxtruncerr)
 """
     function sweeperror(engine::TDVPEngine)
 
-Returns the truncation error in the last sweep.
+Returns the largest truncation error of the last sweep.
 """
 sweeperror(engine::TDVPEngine) = engine.swdata.maxtruncerr[end]
 
@@ -132,11 +149,13 @@ sweeperror(engine::TDVPEngine) = engine.swdata.maxtruncerr[end]
 """
     function krylov_extend!(engine::TDVPEngine; kwargs...)
 
-Performs Global Subspace Expansion. The environment must define `applyH`.
+Performs Global Subspace Expansion. The environment must define `applyH`. Afterwards all
+environments are recomputed at the next update, and the `StateEnvs` is set to two-site
+updates (`nsite = 2`).
 
-#### Arguments and their default values:
+#### Named arguments and their default values:
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
- - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application of
    the MPO to the MPS.
  - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
    dimension of the resulting MPS after the application of the MPO to the MPS.
@@ -144,6 +163,8 @@ Performs Global Subspace Expansion. The environment must define `applyH`.
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
+ - `outputlevel::Int = 1`: `0` prints nothing, `1` prints the options, the largest bond
+   dimension after the expansion and its time.
 """
 krylov_extend!(engine::TDVPEngine; kwargs...) =
     krylov_extend!(engine.sysenv; kwargs...)
@@ -153,7 +174,7 @@ krylov_extend!(engine::TDVPEngine; kwargs...) =
 """
     function sweepdata(engine::TDVPEngine)
 
-Returns the (shallow copy of) `SweepData`.
+Returns a shallow copy of the `SweepData`.
 """
 sweepdata(engine::TDVPEngine) = Base.copy(engine.swdata)
 
@@ -162,16 +183,25 @@ sweepdata(engine::TDVPEngine) = Base.copy(engine.swdata)
 """
     function abstime(engine::TDVPEngine)
 
-Returns the absolute elapsed time.
+Returns the time evolved so far: the sum of the absolute values of the time steps.
 """
 abstime(engine::TDVPEngine) = engine.abstime
 
 #################################################################################
 
 """
-    function updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+    function updateH!(engine::TDVPEngine, H::T)
+                      where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
-Update Hamiltonian `H` in `engine::TDVPEngine`. All the environments are recalculated.
+Updates the Hamiltonian `H` in `engine::TDVPEngine`. All the environments are recalculated.
+
+#### Example:
+    # H(t): a function that returns the MPO at time t
+    engine = TDVPEngine(psi0, H(0.0))
+    for step = 1 : 100
+        updateH!(engine, H((step - 0.5) * dt))
+        tdvpsweep!(engine, -im * dt; nsite = 2, maxdim = 128, cutoff = 1e-12)
+    end
 """
 updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
     updateH!(engine.sysenv, H)
@@ -182,7 +212,11 @@ updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingMo
     function updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS};
                       weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 
-Update Hamiltonian `H` in `engine::TDVPEngine`. All the environments are recalculated.
+Updates the Hamiltonian `H` and the penalty states `Ms` in `engine::TDVPEngine`. All the
+environments are recalculated.
+
+#### Named arguments:
+ - `weight::Float64` (required, `> 0`): Weight of the penalty projectors.
 """
 updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS};
          weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
@@ -191,53 +225,55 @@ updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS};
 #################################################################################
 
 """
-    tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64}; 
-               nsite::Union{Int, String} = "dynamic", 
-               solver = exp_solver,
-               kwargs...)::Nothing
+    function tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64};
+                        nsite::Union{Int, String} = "dynamic", 
+                        solver = exp_solver,
+                        kwargs...)::Nothing
 
-Performs one TDVP sweep. Computes `ψ' = exp(time_step * H) * ψ`.
-Therefore, for real-time dynamics with step `dt`, `time_step` should be `-im * dt`. 
+Performs one TDVP sweep, which applies ``e^{\\tau H}`` to the state, where ``\\tau`` is
+`time_step`. For real-time dynamics with step `dt`, `time_step` is therefore `-im * dt`.
+
+With the default `nsite = "dynamic"`, the first sweep of an engine always performs a Global
+Subspace Expansion, followed by a one-site sweep with `cutoff = 0`; see
+[`dynamic_fullsweep!`](@ref).
 
 #### Arguments:
  - `engine::TDVPEngine`.
  - `time_step::Union{Float64, ComplexF64}`.
- - `nsite::Union{Int, String} = "dynamic"`: For two or one site sweeps, `nsite=2` or
-   `nsite=1` respectively. For `nsite="dynamic"`, [`dynamic_fullsweep!`](@ref) is performed.
- - `solver = exp_solver`: Only `exp_solver` is supported now.
 
 #### Named arguments and their default values:
- - `normalize::Bool = true`: Whether to normalize after update.
+ - `nsite::Union{Int, String} = "dynamic"`: `2` for two-site sweeps, `1` for one-site sweeps,
+   and `"dynamic"` for [`dynamic_fullsweep!`](@ref).
+ - `solver = exp_solver`: Only `exp_solver` is supported.
+ - `normalize::Bool = true`: Whether to normalize after each update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`.
- - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after every
-   fullsweep, if `2` prints at every update step.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in ITensors.
+ - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
+   every update.
  - `dynamic_threshold::Float64 = cutoff`: Threshold for the choice between one-site and
-   two-site updates. Only applicable for `nsite = "dynamic"`
-   (see [`dynamic_fullsweep!`](@ref)).
- - `eigthreshold::Float64 = 1E-12`: Has no effect here, since `time_step` is always given
-   (see [`dynamic_fullsweep!`](@ref)).
- - `extendat::Union{Nothing, Int} = nothing`: If specified, at every `extendat`th sweep,
-   Global Subspace Expansion is performed, followed by a one-site sweep with `cutoff = 0`.
-   Without `applyH` for the environment, a two-site sweep is performed instead.
-   Only applicable for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
+   two-site updates. Only for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
+ - `extendat::Union{Nothing, Int} = nothing`: If given, a Global Subspace Expansion is also
+   performed at every `extendat`-th sweep, followed by a one-site sweep with `cutoff = 0`.
+   Without `applyH` for the environment, a two-site sweep is performed instead. Only for
+   `nsite = "dynamic"`; with `nsite = 1` or `2`, giving it raises an error.
 
-#### Named arguments for `solver` and their default values:
+#### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1E-12`.
  - `solver_krylovdim::Int = 30`.
  - `solver_maxiter::Int = 100`.
- - `solver_outputlevel::Int = 0`.: See `verbosity` in KrylovKit.jl.
+ - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = true`.
- - `solver_check_convergence::Bool = true`.
+ - `solver_check_convergence::Bool = true`: Raise an error if the solver has not
+   converged.
 
-#### Arguments for Global Subspace Expansion and their default values:
-Only applicable for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
+#### Named arguments for Global Subspace Expansion and their default values:
+Only for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
- - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application of
    the MPO to the MPS.
  - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
    dimension of the resulting MPS after the application of the MPO to the MPS.
@@ -245,6 +281,14 @@ Only applicable for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
  - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
+
+#### Example:
+    engine = TDVPEngine(psi0, H)
+    tdvpsweep!(engine, -im * dt; nsite = 2, maxdim = 128, cutoff = 1e-12)   # real time
+    tdvpsweep!(engine, -dt; nsite = 2, maxdim = 128, cutoff = 1e-12)        # imaginary time
+    # one- or two-site updates chosen at each bond, with GSE every 5 sweeps
+    tdvpsweep!(engine, -im * dt; nsite = "dynamic", maxdim = 128, cutoff = 1e-12,
+               extendat = 5)
 """
 function tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64}; 
                     nsite::Union{Int, String} = "dynamic", 

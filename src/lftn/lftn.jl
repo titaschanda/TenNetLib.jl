@@ -15,7 +15,7 @@
 Loop-free tensor network (LFTN) on any graph without loops. Each tensor is indexed by a node
 `(ll, nn)::LFTNNode`.
 
- - `sites::Vector{Index}`: Physical site `Index`s.
+ - `sites::Vector{Index}`: Physical site indices.
  - `graph::Graph{LFTNNode}`: Underlying structure of the network.
  - `tensors::Dict{LFTNNode, ITensor}`: Tensors in the network.
  - `orthocenter::LFTNNode`: Orthogonality center. `LFTNNode()` if there is none.
@@ -37,7 +37,7 @@ LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
 #################################################################################
 
 """
-    Base.copy(psi::LFTN)
+    function Base.copy(psi::LFTN)
 
 Shallow copy of `LFTN`.
 """
@@ -75,7 +75,7 @@ _dense(psi::AbstractLFTN)::LFTN{Int} =
 """
     function ITensorMPS.siteinds(psi::AbstractLFTN)
 
-Returns the site `Index`s of the network.
+Returns the site indices of the network.
 """
 ITensorMPS.siteinds(psi::AbstractLFTN) = psi.sites
 
@@ -105,7 +105,7 @@ Base.length(psi::AbstractLFTN) = numsites(psi)
 """
     function getgraph(psi::AbstractLFTN)
 
-Returns (shallow copy of) the underlying graph of the network.
+Returns a shallow copy of the graph of the network.
 """
 getgraph(psi::AbstractLFTN) = copy(psi.graph)
 
@@ -180,7 +180,7 @@ ITensorMPS.findsite(psi::AbstractLFTN, is) = findfirst(hascommoninds(is), psi.si
 """
     function ITensorMPS.findsites(psi::AbstractLFTN, is)
 
-Returns the sites of the network that have `Index`s in
+Returns the sites of the network that have indices in
 common with the `Index` or `ITensor` or their collection `is`.
 """
 ITensorMPS.findsites(psi::AbstractLFTN, is) = findall(hascommoninds(is), psi.sites)
@@ -198,7 +198,7 @@ findnode(psi::AbstractLFTN, is) = findfirst(hascommoninds(is), psi.tensors)
 """
     function findnodes(psi::AbstractLFTN, is)
 
-Returns the nodes of the network that have `Index`s in
+Returns the nodes of the network that have indices in
 common with the `Index` or `ITensor` or their collection `is`.
 """
 findnodes(psi::AbstractLFTN, is) = findall(hascommoninds(is), psi.tensors)
@@ -279,7 +279,7 @@ end
 """
     function ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)
 
-Returns the overlap `<y|x>`. The networks must have the same structure and site indices.
+Returns the overlap ``\\langle y|x\\rangle``. The networks must have the same structure and site indices.
 Networks in different QN sectors have zero overlap.
 """
 function ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)::Number
@@ -318,7 +318,7 @@ end
     function LinearAlgebra.norm(psi::AbstractLFTN)
 
 Returns the norm of the network: that of the tensor at the orthogonality center, or
-`sqrt(<psi|psi>)` if there is none.
+``\\sqrt{\\langle\\psi|\\psi\\rangle}`` if there is none.
 """
 function LinearAlgebra.norm(psi::AbstractLFTN)::Float64
     hasnode(psi, orthocenter(psi)) && return norm(psi[orthocenter(psi)])
@@ -349,7 +349,8 @@ qnnode(psi::AbstractLFTN{Int}) = nothing
 #################################################################################
 
 """
-    function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode;
+    function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode,
+                                   node2::LFTNNode;
                                    kwargs...)
 
 Internal function that moves the orthogonality center from `node1` to the neighboring
@@ -362,7 +363,7 @@ Does not normalize.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
 
 A QR decomposition is used if `cutoff <= 0` and the bond is not larger than `maxdim`.
 """
@@ -416,7 +417,7 @@ end
 #################################################################################
 
 """
-    function ITensors.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
+    function ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
 
 Moves the orthogonality center of the network to `node`. If the network does not have an
 orthogonality center, or if `full = true`, every tensor is orthogonalized from scratch.
@@ -427,7 +428,7 @@ orthogonality center, or if `full = true`, every tensor is orthogonalized from s
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
 
 A QR decomposition is used at a bond if `cutoff <= 0` and the bond is not larger than
 `maxdim`.
@@ -457,6 +458,39 @@ function ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
 
     normalize && normalize!(psi)
     return psi
+end
+
+#################################################################################
+
+#################################################################################
+
+"""
+    function Base.show(io::IO, psi::AbstractLFTN)
+
+Prints a summary of the network: its type, numbers of sites and nodes, largest bond dimension,
+orthogonality center and QN sector, and, in the REPL, the sites of each node when there are at
+most 20 nodes.
+"""
+function Base.show(io::IO, psi::AbstractLFTN)
+    print(io, nameof(typeof(psi)), " with ", numsites(psi), " sites on ",
+          length(psi.graph.nodes), " nodes, maxlinkdim = ", maxlinkdim(psi))
+end
+
+function Base.show(io::IO, ::MIME"text/plain", psi::AbstractLFTN)
+    show(io, psi)
+    oc = orthocenter(psi)
+    print(io, "\n  orthogonality center: ", hasnode(psi, oc) ? oc : "none")
+    if hasqns(psi)
+        q = only(filter(hastags("QN"), inds(psi[qnnode(psi)])))
+        print(io, "\n  QN sector: ", space(q)[1].first, " (on node ", qnnode(psi), ")")
+    end
+    if length(psi.graph.nodes) <= 20
+        print(io, "\n  sites of each node:")
+        for node in sort(collect(psi.graph.nodes))
+            ns = psi.nodesites[node]
+            print(io, "\n    ", node, " => ", isempty(ns) ? "no site" : join(ns, ", "))
+        end
+    end
 end
 
 #################################################################################

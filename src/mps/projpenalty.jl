@@ -8,7 +8,7 @@
         weight::Float64
     end
 
-Holds Environments `PH` of any kind, plus `weight` times the projectors onto given MPS.
+Holds the environment `PH` of any kind, plus `weight` times the projectors onto given MPS.
 Used for excited states.
 """
 mutable struct ProjPenalty{T <: ProjEnv} <: AbstractProjEnv
@@ -20,7 +20,7 @@ end
 #################################################################################
 
 """
-    ProjPenalty(H, mpsv::Vector{MPS}; weight=1.0)
+    function ProjPenalty(H, mpsv::Vector{MPS}; weight = 1.0)
 
 Constructor of the `ProjPenalty`. `H` can be `MPO`, `Vector{MPO}`, `CouplingModel`, or
 any environment.
@@ -59,9 +59,9 @@ end
 #################################################################################
 
 """
-    product(P::ProjPenalty, v::ITensor)::ITensor
+    function product(P::ProjPenalty, v::ITensor)::ITensor
 
-Compute the `Matrix-Vector` product between ProjPenalty and input ITensor `v`.
+Compute the matrix-vector product between ProjPenalty and input ITensor `v`.
 """
 function product(P::ProjPenalty, v::ITensor)::ITensor
     Pv = P.PH(v)
@@ -74,7 +74,7 @@ end
 #################################################################################
 
 """
-    position!(P::ProjPenalty, psi::MPS, pos::Int)
+    function position!(P::ProjPenalty, psi::MPS, pos::Int)
 
 Compute Left and Right Environments for the MPS `psi` at position `pos`.
 """

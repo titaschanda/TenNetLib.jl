@@ -1,14 +1,16 @@
-# Networks: `LFTN` and `BTTN`
+# LFTN and BTTN
 
-See [Tree tensor networks](../tutorials/trees.md) and
-[Networks on any loop-free graph](../tutorials/graphs.md) for an introduction with examples.
+See the tutorial [Building loop-free networks](../tutorials/lftn_networks.md) and the how-to
+guide [Tasks with loop-free networks](../howto/lftn.md).
+
+**On this page:** [`LFTNNode`](@ref LFTNNode), [`LFTNLink`](@ref LFTNLink), [`AbstractLFTN`](@ref AbstractLFTN), [`LFTN`](@ref LFTN), [`BTTN`](@ref BTTN), [`numlayers`](@ref numlayers(psi::BTTN)), [`siteinds`](@ref ITensorMPS.siteinds(psi::AbstractLFTN)), [`siteind`](@ref ITensorMPS.siteind(psi::AbstractLFTN, n::Int)), [`numsites`](@ref numsites(psi::AbstractLFTN)), [`getgraph`](@ref getgraph(psi::AbstractLFTN)), [`orthocenter`](@ref orthocenter(psi::AbstractLFTN)), [`hasnode`](@ref hasnode(psi::AbstractLFTN, node::LFTNNode)), [`isneighbor`](@ref isneighbor(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)), [`findsite`](@ref ITensorMPS.findsite(psi::AbstractLFTN, is)), [`findsites`](@ref ITensorMPS.findsites(psi::AbstractLFTN, is)), [`findnode`](@ref findnode(psi::AbstractLFTN, is)), [`findnodes`](@ref findnodes(psi::AbstractLFTN, is)), [`sitenode`](@ref sitenode(psi::AbstractLFTN, n::Int)), [`sitenodes`](@ref sitenodes(psi::AbstractLFTN, ns)), [`nodesites`](@ref nodesites(psi::AbstractLFTN, node::LFTNNode)), [`linkind`](@ref ITensorMPS.linkind(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)), [`maxlinkdim`](@ref ITensorMPS.maxlinkdim(psi::AbstractLFTN)), [`normalize!`](@ref LinearAlgebra.normalize!(psi::AbstractLFTN)), [`inner`](@ref ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)), [`norm`](@ref LinearAlgebra.norm(psi::AbstractLFTN)), [`orthogonalize!`](@ref ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)), [`hasqns`](@ref ITensors.hasqns(psi::AbstractLFTN)), [`qnnode`](@ref qnnode(psi::AbstractLFTN{ITensors.QNBlocks})).
 
 ## Nodes and links
 
-Each tensor of a network sits on a node, a pair of integers `(ll, nn)`. In a `BTTN`, `ll` is the
-layer (counted from the bottom) and `nn` the position in the layer (counted from the left). In
-an `LFTN`, the labels can be chosen freely, except `(0, n)`, which stands for the site `n` in the
-links. A link is an unordered pair of neighboring nodes.
+A node is a pair of integers `(ll, nn)`. In a `BTTN`, `ll` is the layer, counted from the
+bottom, and `nn` the position in the layer, counted from the left. In an `LFTN`, the labels can
+be chosen freely, except `(0, n)`, which is reserved for internal use. A link is an unordered
+pair of neighboring nodes.
 
 ```@docs
 LFTNNode
@@ -25,7 +27,7 @@ LFTN(psi::BTTN)
 numlayers(psi::BTTN)
 ```
 
-## Functions for both types
+## Functions
 
 ```@docs
 ITensorMPS.siteinds(psi::AbstractLFTN)
@@ -36,6 +38,7 @@ Base.getindex(psi::AbstractLFTN, node::LFTNNode)
 Base.setindex!(psi::AbstractLFTN, tensor::ITensor, node::LFTNNode)
 orthocenter(psi::AbstractLFTN)
 Base.copy(psi::LFTN)
+Base.copy(psi::BTTN)
 hasnode(psi::AbstractLFTN, node::LFTNNode)
 isneighbor(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)
 ITensorMPS.findsite(psi::AbstractLFTN, is)
@@ -52,13 +55,18 @@ ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)
 LinearAlgebra.norm(psi::AbstractLFTN)
 ```
 
-!!! info
-    To conserve global symmetry, TenNetLib.jl uses a dummy index of dimension one whose flux
-    fixes the superselection sector. This dummy index is attached to one of the tensors,
-    usually the eccentric central node. Unlike MPS, the fluxes of all tensors are zero.
+## Canonical form
+
+```@docs
+ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
+```
+
+## Symmetries
+
+All the tensors of a network have zero flux. The symmetry sector is fixed by an extra index of
+dimension one, tagged `"QN"`, on one node, usually the central one.
 
 ```@docs
 ITensors.hasqns(psi::AbstractLFTN)
 qnnode(psi::AbstractLFTN{ITensors.QNBlocks})
-ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
 ```

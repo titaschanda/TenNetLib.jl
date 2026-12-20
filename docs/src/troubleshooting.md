@@ -1,0 +1,208 @@
+# Troubleshooting
+
+Common problems, with their causes and solutions. Error messages and warnings are quoted as
+TenNetLib.jl prints them, with `...` in place of the parts that vary.
+
+## Results that look wrong
+
+### DMRG stops above the ground state
+
+DMRG can get stuck in a local minimum: a state that no local update improves. Typical signs
+are an energy that converges to different values from different initial states, or a
+correlation function that breaks a symmetry of the Hamiltonian. Remedies, from the cheapest:
+ - switch on the noise in the first sweeps of each stage (see
+   [Choosing the parameters](howto/parameters.md#Noise));
+ - for an MPS, use two-site DMRG (`dmrg2`) instead of single-site DMRG;
+ - for an MPS, run a Global Subspace Expansion after DMRG at a small bond dimension, and
+   continue DMRG afterwards (see [DMRG with MPS](tutorials/dmrg.md#Global-Subspace-Expansion)).
+
+### The bond dimension does not grow
+
+Single-site updates cannot change the bond dimension. In single-site DMRG of an MPS (`dmrg1`)
+and in DMRG of a loop-free network, the bonds grow only while the noise is on: every stage that
+raises `maxdim` needs noise. For a loop-free network, `dmrg!` warns about such a stage:
+
+```text
+dmrg!(): Stage ... raises maxdim to ... without noise. The bonds cannot grow without noise !!
+```
+
+For a loop-free network, also start from links of dimension at least 2 (`linkdims` of
+`random_bttn` and `random_lftn`), since links of dimension 1 cannot be enlarged by the subspace
+expansion.
+
+### Single-site TDVP does not evolve the state
+
+Single-site TDVP keeps the bond dimension of the initial state. A product state, whose bonds
+have dimension one, does not evolve at all. Use the default `nsite = "dynamic"`, two-site TDVP,
+or expand the state with `krylov_extend!` before single-site sweeps (see
+[Time evolution with TDVP](tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion)).
+
+### Results change after a measurement
+
+`measure`, `entropy` and `bond_spectrum` move the orthogonality center of the state they are
+given. Measuring `sysenv.psi` of a `StateEnvs` therefore leaves its environments out of date.
+Measure a copy, `getpsi(sysenv)`, instead (see
+[Environments](advanced/environments.md#Keeping-the-environments-valid)).
+
+### Fermionic signs are wrong after `apply`
+
+`OpStrings` and `measure` add the Jordan-Wigner strings of fermionic operators, but `apply`
+applies a gate as it is given. A fermionic gate must contain its strings; see
+[Fermions](tutorials/fermions.md#Gates).
+
+## Errors
+
+### Unknown option
+
+```text
+...(): Unknown option ... !!
+```
+
+The built-in solvers check every keyword argument that reaches them, so that a misspelled
+option does not go unnoticed. Check the spelling against the option lists of the
+API reference, e.g., [Sweeps of MPS](mps/sweep.md) and
+[Sweeps of loop-free networks](lftn/sweep.md). Options of a user-defined solver are not checked.
+
+### An option must be given in `DMRGParams`
+
+```text
+dmrg!(): maxdim must be given in DMRGParams, not as an option !!
+```
+
+`maxdim`, `cutoff` and `noise` change from stage to stage, and are set in
+[`DMRGParams`](@ref), not as keyword arguments of `dmrg1`, `dmrg2` or `dmrg!`.
+
+### Noise and the backward steps of TDVP
+
+```text
+...(): noise... cannot be greater than zero for reverse_step = true !!
+```
+
+The backward steps of TDVP cannot be combined with noise. When a `time_step` is given to
+`fullsweep!` or `update_position!`, `reverse_step = true` is the default; do not give `noise`.
+
+### Automatic expansion with `nsite = 1` or `2`
+
+```text
+tdvpsweep!(): extendat must be nothing for nsite == 2 or nsite == 1.
+```
+
+The automatic Global Subspace Expansion is part of the dynamic sweeps only. With `nsite = 1`
+or `nsite = 2`, call `krylov_extend!(engine)` yourself, as in
+[Time evolution with TDVP](tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion).
+
+### The exponential has not converged
+
+```text
+exp_solver(): Not converged !!
+```
+
+The Krylov exponentiation of a TDVP step did not reach its tolerance. Use a smaller time step,
+or raise `solver_krylovdim` or `solver_maxiter` (see [Solvers](advanced/solvers.md)).
+
+### The environment does not define `applyH`
+
+```text
+krylov_extend!(): The environment does not define applyH !!
+```
+
+The Global Subspace Expansion needs $H|\psi\rangle$ for the whole state. All built-in
+environments provide it; a user-defined environment must define `applyH` (see
+[Environments](advanced/environments.md#User-defined-environments)).
+
+### Missing `weight`
+
+```text
+weight parameter should be > 0.0 (value passed was weight=-1.0)
+```
+
+When states are projected out, e.g., `dmrg2(psi0, H, [psi_gs], params)`, the keyword argument
+`weight` must be given; it has no default. It must be larger than the gap to the state you look
+for; see [Choosing the parameters](howto/parameters.md#Excited-states).
+
+### The new Hamiltonian has another form
+
+```text
+updateH!(): StateEnvs was created with ..., not with ... !!
+```
+
+`updateH!` replaces the Hamiltonian by one of the same form, e.g., an `MPO` by an `MPO`. For a
+Hamiltonian of another form, build a new `StateEnvs`.
+
+### The sector cannot be reached
+
+```text
+random_lftn(): The sites cannot form the sector ... !!
+```
+
+The quantum number given as `qn` cannot be formed by the sites, e.g., an odd $2S^z$ for an
+even number of spins $1/2$. ITensors stores $2S^z$ in a `QN`, so the sector $S^z = 1$ is
+`QN("Sz", 2)`.
+
+### The operator does not conserve the quantum numbers
+
+```text
+LFTNO(): The terms do not conserve the QNs !!
+```
+
+Every term of the operator of a loop-free network with QNs must have zero flux, i.e., must not
+change the quantum numbers. An operator such as $S^x$ changes $S^z$; on QN-conserving sites,
+write the Hamiltonian with $S^+$ and $S^-$ (see
+[Writing Hamiltonians](howto/operators.md#Writing-the-Heisenberg-chain)).
+
+### An odd number of fermionic operators
+
+```text
+bosonize(): Cannot handle odd number of fermionic ops !!
+```
+
+A product of an odd number of fermionic operators cannot be written with local operators and
+Jordan-Wigner strings alone. Such products cannot be measured or used as terms.
+
+### The structure of a network is invalid
+
+```text
+random_lftn(): Node ... is a leaf without sites !!
+random_lftn(): graph has loops in it !!
+```
+
+A valid structure has no loops, is connected, puts every site on exactly one node, and has at
+least one site on every leaf. The labels `(0, n)` are reserved for internal use. See
+[Building loop-free networks](tutorials/lftn_networks.md#The-structure-of-a-network).
+
+## Warnings
+
+### A node with two legs or fewer
+
+```text
+random_lftn(): Node ... has only ... legs. It is redundant and can stop the bonds from growing !!
+```
+
+A node with only two legs, links and sites together, adds a tensor without adding to the
+network. Remove it from the graph, or give it a site.
+
+### An expectation value is complex
+
+```text
+measure(::Float64): Got complex number with |imaginary part| > ... !!
+```
+
+`measure(Float64, ...)` returns the real part. The warning means that the imaginary part is not
+negligible, e.g., because the operator is not Hermitian. Use `measure(psi, ...)` to get the
+complex value.
+
+## Other problems
+
+### Variable names that clash with ITensorMPS
+
+ITensorMPS exports functions named `maxdim` and `noise`, among others. Using these names for
+your own variables at the top level of a script can clash with them. Choose other names, e.g.,
+`chi` and `noiselevel`, as in the examples of this documentation, or put the code in a
+function or a `let` block.
+
+### Threads do not speed up the calculation
+
+[`using_threaded_loop(true)`](@ref using_threaded_loop) parallelizes only over the terms of a `CouplingModel` and
+over the MPOs of a vector of MPOs. Julia must be started with several threads, e.g.,
+`julia -t 8`. For a single `MPO`, `LFTNO` or `BTTNO`, use the threads of BLAS and the
+block-sparse threading of ITensors instead; see [Threads](advanced/threads.md).

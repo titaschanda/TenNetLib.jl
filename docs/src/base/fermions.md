@@ -1,7 +1,7 @@
-# Dealing with Fermions
+# Jordan-Wigner strings
 
-In `OpStrings` and in `measure`, fermionic operators get their Jordan-Wigner strings
-automatically, by the function below. See [Fermions](../tutorials/fermions.md) for examples.
+`OpStrings` and `measure` add the Jordan-Wigner strings of fermionic operators automatically,
+with the function below. See the [tutorial](../tutorials/fermions.md).
 
 ```@docs
 bosonize(oppair::Vector{Pair{String, Int}},sites::Vector{Index{T}}) where T

@@ -1,7 +1,8 @@
 #################################################################################
 
 """
-    function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)
+    function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
+                   kwargs...)
 
 Performs single-site DMRG of a loop-free tensor network. Without noise the bond dimensions
 cannot grow; with noise they grow by subspace expansion.
@@ -15,31 +16,43 @@ cannot grow; with noise they grow by subspace expansion.
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The path to be followed during a
    (half)sweep. Must contain every node of the network.
  - `normalize::Bool = true`: Whether to normalize after update.
- - `svd_alg::String = "divide_and_conquer"`.
- - `outputlevel::Int = 1`. If `0` prints no information, for `1` outputs after
-   every fullsweep, if `2` prints at every update step.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
+ - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
+   every update.
  - The options of the subspace expansion, see [`fullsweep!`](@ref).
 
 `maxdim`, `cutoff` and `noise` are set by `params`; giving them as named arguments is an
 error.
 
 #### Convergence criteria:
- - `energyErrGoal`: DMRG (at a particular stage) stops when energy difference between
-   two consecutive sweeps falls below this threshold and DMRG moves to the next stage.
-   `noise` must be below `Float64_threshold()` to trigger this early stopping.
+ - `energyErrGoal::Union{Nothing, Float64} = nothing`: DMRG (at a particular stage) stops
+   when the energy difference between two consecutive sweeps falls below this threshold,
+   and DMRG moves to the next stage. `noise` must be below `Float64_threshold()` to trigger
+   this early stopping.
 
-#### Named arguments for `eig_solver` and their default values:
-See documentation of KrylovKit.jl.
- - `ishermitian::Bool = true`
+#### Named arguments of the solver and their default values:
+See the documentation of KrylovKit.jl.
+ - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1E-14`.
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false`.
- - `solver_check_convergence::Bool = false`.
+ - `solver_check_convergence::Bool = false`: Raise an error if the solver has not
+   converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to target (see `which` in
+   `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
- - `SweepData`. Only `sweepcount`, `maxchi` and `energy` are filled.
+ - `::SweepData`: The data of all sweeps. Only `sweepcount`, `maxchi` and `energy` are filled.
+
+#### Example:
+    # psi0: an LFTN or a BTTN; H: an LFTNO, a BTTNO or a CouplingModel
+    sysenv = StateEnvs(psi0, H)
+    params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 5], cutoff = 1e-12,
+                        noise = [1e-3, 1e-5])
+    swdata = dmrg!(sysenv, params)
+    psi = getpsi(sysenv)
 """
 function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
                kwargs...)::SweepData
@@ -137,12 +150,23 @@ end
 
 Performs single-site DMRG of a loop-free tensor network. An `LFTNO` or `BTTNO` must have the
 structure of `psi0`. `Ms` are the penalty states for
-excited states, and need `weight > 0`. All other details are same as in
+excited states, and need `weight > 0`. All other details are the same as in
 [`dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)`](@ref).
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
- - `::AbstractLFTN`: The state psi, of the same type as `psi0`.
+ - `::AbstractLFTN`: The optimized state, of the same type as `psi0`.
+
+#### Example:
+    sites = siteinds("S=1/2", N; conserve_qns = true)
+    psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+    H = BTTNO(os, psi0)
+    params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 5], cutoff = 1e-12,
+                        noise = [1e-3, 1e-5], noisedecay = 2.0)
+    energy, psi = dmrg1(psi0, H, params)
+
+    # first excited state
+    energy1, psi1 = dmrg1(psi0, H, [psi], params; weight = 10.0)
 """
 function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO},
                params::DMRGParams;

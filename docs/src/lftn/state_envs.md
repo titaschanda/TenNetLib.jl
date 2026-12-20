@@ -1,10 +1,12 @@
-# `StateEnvs`: A container to store the network and its environments
+# StateEnvs for loop-free networks
 
-As for MPS, at the lowest-level of abstraction, TenNetLib.jl uses `StateEnvs` to hold a
-loop-free tensor network and its environments, to be modified in place. The functions
-[`getpsi`](@ref getpsi(sysenv::StateEnvs)), [`getenv`](@ref getenv(sysenv::StateEnvs)) and
-`Base.copy` work as for MPS.
+As for an MPS, a `StateEnvs` holds a loop-free tensor network together with its environments.
+[`getpsi`](@ref getpsi(::StateEnvs)) and [`getenv`](@ref getenv(::StateEnvs)) work in the same
+way as for an MPS. See [Environments](../advanced/environments.md).
 
+**On this page:** [`StateEnvs`](@ref StateEnvs(psi::AbstractLFTN, H::CouplingModel)), [`position!`](@ref position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::LFTNNode)), [`move_center!`](@ref move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode; recalcEnv::Bool = false)), [`product`](@ref TenNetLib.product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor)), [`AbstractLFTNProjEnv`](@ref AbstractLFTNProjEnv), [`LFTNProjCouplingModel`](@ref LFTNProjCouplingModel), [`invalidate_env!`](@ref invalidate_env!(env::LFTNProjCouplingModel, link::LFTNLink)), [`ProjLFTNO`](@ref ProjLFTNO), [`LFTNProjPenalty`](@ref LFTNProjPenalty).
+
+## The state and its environments
 
 ```@docs
 StateEnvs(psi::AbstractLFTN, H::CouplingModel)
@@ -15,11 +17,8 @@ TenNetLib.product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor)
 
 ## Environments
 
-An environment has a center, the node where it acts. It computes the tensors of a link
-only when they are needed, and keeps them until the tensors on that side of the link change:
-when the center moves across the link, or when `invalidate_env!` is called (as after a
-subspace expansion). The parts of the product that do not depend on the input vector are
-computed once per position of the center.
+An environment has a center, the node where it acts. It computes the tensors of a link only
+when they are needed, and keeps them until the tensors on that side of the link change.
 
 ```@docs
 AbstractLFTNProjEnv
@@ -27,18 +26,15 @@ LFTNProjCouplingModel
 position!(env::LFTNProjCouplingModel, psi::AbstractLFTN, node::LFTNNode)
 invalidate_env!(env::LFTNProjCouplingModel, link::LFTNLink)
 TenNetLib.product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor)
+Base.copy(env::LFTNProjCouplingModel)
 ProjLFTNO
 position!(env::ProjLFTNO, psi::AbstractLFTN, node::LFTNNode)
 invalidate_env!(env::ProjLFTNO, link::LFTNLink)
 TenNetLib.product(env::ProjLFTNO, psi::AbstractLFTN, v::ITensor)
+Base.copy(env::ProjLFTNO)
 LFTNProjPenalty
 position!(env::LFTNProjPenalty, psi::AbstractLFTN, node::LFTNNode)
 invalidate_env!(env::LFTNProjPenalty, link::LFTNLink)
 TenNetLib.product(env::LFTNProjPenalty, psi::AbstractLFTN, v::ITensor)
+Base.copy(env::LFTNProjPenalty)
 ```
-
-## A user-defined environment
-
-Any subtype of `AbstractLFTNProjEnv` that defines the functions listed in its docstring can be
-used with `StateEnvs`, `dmrg!` and the other functions that take a `StateEnvs`. See
-[Environments](../concepts/environments.md) for an example.

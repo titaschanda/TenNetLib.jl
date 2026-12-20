@@ -7,14 +7,38 @@
 Parent type of the environments that can be used in `StateEnvs`, in addition to the
 subtypes of `AbstractProjMPO` from ITensorMPS.jl.
 
-#### A new environment `P::MyEnv`, where `MyEnv <: AbstractProjEnv`, must define:
+A new environment `P::MyEnv`, where `MyEnv <: AbstractProjEnv`, must define the following
+methods:
  - `Base.length(P)`, `Base.copy(P)`.
  - `nsite(P)`, `set_nsite!(P, nsite::Int)`.
  - `position!(P, psi::MPS, pos::Int)`: Compute the environments at `pos`.
- - `product(P, v::ITensor)`: `Matrix-Vector` product.
+ - `product(P, v::ITensor)`: matrix-vector product.
  - `invalidate_env!(P, first::Int, last::Int)`: Discard the environments that contain any of
    the sites `first:last`.
- - `ITensorMPS.noiseterm(P, phi::ITensor, ortho::String)`: Only to use `noise`.
+ - `ITensorMPS.noiseterm(P, phi::ITensor, ortho::String)`: Optional, only to use `noise`.
+ - `applyH(P, phi::MPS; kwargs...)`: Optional, only for Global Subspace Expansion
+   (`krylov_extend!`); returns ``H|\\phi\\rangle`` as an MPS.
+
+#### Example:
+    import ITensorMPS: nsite, set_nsite!, position!
+    import ITensors: product
+    import TenNetLib: invalidate_env!
+
+    # an environment that adds a constant `shift` to another one
+    struct ShiftedEnv{T} <: AbstractProjEnv
+        PH::T
+        shift::Float64
+    end
+    Base.length(P::ShiftedEnv) = length(P.PH)
+    Base.copy(P::ShiftedEnv) = ShiftedEnv(copy(P.PH), P.shift)
+    nsite(P::ShiftedEnv) = nsite(P.PH)
+    set_nsite!(P::ShiftedEnv, n::Int) = (set_nsite!(P.PH, n); P)
+    position!(P::ShiftedEnv, psi::MPS, pos::Int) = (position!(P.PH, psi, pos); P)
+    invalidate_env!(P::ShiftedEnv, first::Int, last::Int) =
+        (invalidate_env!(P.PH, first, last); P)
+    product(P::ShiftedEnv, v::ITensor) = product(P.PH, v) + P.shift * v
+
+    sysenv = StateEnvs(psi0, ShiftedEnv(ProjMPO(H), 1.0))
 """
 abstract type AbstractProjEnv end
 

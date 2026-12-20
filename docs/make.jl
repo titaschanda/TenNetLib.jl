@@ -8,56 +8,71 @@ sitename = "TenNetLib.jl"
 settings = Dict(
     :pages =>
         [
-            "Introduction" => "index.md"
+            "Home" => "index.md"
+            "Getting started" => "getting_started.md"
             "Tutorials" => [
-                "Hamiltonians and operators" => "tutorials/hamiltonians.md",
-                "Ground and excited states of MPS" => "tutorials/mps_dmrg.md",
-                "Time evolution of MPS" => "tutorials/mps_tdvp.md",
-                "Tree tensor networks" => "tutorials/trees.md",
-                "Networks on any loop-free graph" => "tutorials/graphs.md",
-                "Gates and operators on trees" => "tutorials/apply.md",
-                "Fermions" => "tutorials/fermions.md"
+                "DMRG with MPS" => "tutorials/dmrg.md",
+                "Time evolution with TDVP" => "tutorials/tdvp.md",
+                "Building loop-free networks" => "tutorials/lftn_networks.md",
+                "DMRG on loop-free networks" => "tutorials/lftn_dmrg.md",
+                "Fermions: the Hubbard chain" => "tutorials/fermions.md"
             ]
-            "Concepts" => [
-                "Layers of abstraction" => "concepts/layers.md",
-                "Environments" => "concepts/environments.md",
-                "How operators are built" => "concepts/operators.md",
-                "Performance and threading" => "concepts/performance.md"
+            "How-to guides" => [
+                "Choosing the parameters" => "howto/parameters.md",
+                "Writing Hamiltonians" => "howto/operators.md",
+                "Tasks with MPS" => "howto/mps.md",
+                "Tasks with loop-free networks" => "howto/lftn.md",
+                "MPS and loop-free networks side by side" => "howto/side_by_side.md"
             ]
-            "Reference: base" => [
-                "OpStrings" => "base/opstrings.md",
-                "CouplingModel" => "base/couplingmodel.md",
-                "Fermions" => "base/fermions.md",
-                "Solvers" => "base/solver.md",
-                "The Graph object" => "base/graph.md",
-                "Global settings" => "base/global.md",
-                "Miscellaneous" => "base/misc.md"
+            "Advanced topics" => [
+                "Layers of abstraction" => "advanced/layers.md",
+                "Environments" => "advanced/environments.md",
+                "Operators and their application" => "advanced/operators.md",
+                "Solvers" => "advanced/solvers.md",
+                "Threads and global settings" => "advanced/threads.md"
             ]
-            "Reference: MPS" => [
-                "MPO from OpStrings" => "mps/mpo.md",
-                "StateEnvs and environments" => "mps/state_envs.md",
-                "Local updates" => "mps/update_site.md",
-                "Sweeps" => "mps/sweep.md",
-                "DMRG" => "mps/dmrg.md",
-                "TDVP" => "mps/tdvp.md",
-                "Measurements" => "mps/measure.md"
+            "Troubleshooting" => "troubleshooting.md"
+            "Glossary" => "glossary.md"
+            "API reference" => [
+                "Operators" => [
+                    "OpStrings" => "base/opstrings.md",
+                    "MPO from OpStrings" => "mps/mpo.md",
+                    "CouplingModel" => "base/couplingmodel.md",
+                    "Jordan-Wigner strings" => "base/fermions.md"
+                ],
+                "Matrix product states" => [
+                    "StateEnvs for MPS" => "mps/state_envs.md",
+                    "Local updates of MPS" => "mps/update_site.md",
+                    "Sweeps of MPS" => "mps/sweep.md",
+                    "DMRG for MPS" => "mps/dmrg.md",
+                    "TDVP for MPS" => "mps/tdvp.md",
+                    "Measurements of MPS" => "mps/measure.md"
+                ],
+                "Loop-free networks" => [
+                    "LFTN and BTTN" => "lftn/lftn_struct.md",
+                    "Generating networks and graphs" => "lftn/generators.md",
+                    "LFTNO and BTTNO" => "lftn/lftno.md",
+                    "Applying gates and operators" => "lftn/apply.md",
+                    "StateEnvs for loop-free networks" => "lftn/state_envs.md",
+                    "Local updates of loop-free networks" => "lftn/update_site.md",
+                    "Sweeps of loop-free networks" => "lftn/sweep.md",
+                    "DMRG for loop-free networks" => "lftn/dmrg.md",
+                    "Measurements of loop-free networks" => "lftn/measure.md"
+                ],
+                "Base" => [
+                    "Graph" => "base/graph.md",
+                    "Built-in solvers" => "base/solver.md",
+                    "Global settings" => "base/global.md"
+                ]
             ]
-            "Reference: loop-free networks" => [
-                "Networks: LFTN and BTTN" => "lftn/lftn_struct.md",
-                "Generating networks and graphs" => "lftn/generators.md",
-                "Operators: LFTNO and BTTNO" => "lftn/lftno.md",
-                "Applying gates and operators" => "lftn/apply.md",
-                "StateEnvs and environments" => "lftn/state_envs.md",
-                "Local updates" => "lftn/update_site.md",
-                "Sweeps" => "lftn/sweep.md",
-                "DMRG" => "lftn/dmrg.md",
-                "Measurements" => "lftn/measure.md"
-            ]
+            "Developer notes" => "developer/internals.md"
+            "Changelog" => "changelog.md"
         ],
     :format => Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
+        collapselevel = 1,
         description = "A Tensor Network Library (TenNetLib.jl) built on top of ITensors.jl and ITensorMPS.jl for quantum many-body problems.",
-        assets = ["assets/favicon.ico", "assets/tennetlib.css"]),    
+        assets = ["assets/favicon.ico", "assets/tennetlib.css", "assets/sidebar.js"]),    
     :doctest => true,
     :checkdocs => :none,
 )

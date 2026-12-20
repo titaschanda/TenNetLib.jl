@@ -8,7 +8,7 @@
     end
 
 Holds the state `psi` and its environments `PH`. The state is an `MPS`, with an environment
-of type `ProjEnv`, or an `AbstractLFTN`, with an environment of type `LFTNProjEnv`. The
+of type `ProjEnv`, or an `AbstractLFTN`, with an environment of type `AbstractLFTNProjEnv`. The
 constructors store a (shallow) copy of `psi`, so the sweeps do not modify the state given by
 the user.
 """
@@ -23,7 +23,7 @@ end
 """
     function getpsi(sysenv::StateEnvs)
 
-Returns (shallow copy of) the state `psi`.
+Returns a shallow copy of the state `psi`.
 """
 getpsi(sysenv::StateEnvs) = Base.copy(sysenv.psi)
 
@@ -32,7 +32,7 @@ getpsi(sysenv::StateEnvs) = Base.copy(sysenv.psi)
 """
     function getenv(sysenv::StateEnvs)
 
-Returns (shallow copy of) the environment `PH`.
+Returns a shallow copy of the environment `PH`.
 """
 getenv(sysenv::StateEnvs) = Base.copy(sysenv.PH)
 
@@ -75,6 +75,13 @@ end
 
 Constructor of the `StateEnvs`. `H` can be `MPO`, `Vector{MPO}`, `CouplingModel`, or any
 environment. `Ms` are the penalty states used for excited states.
+
+#### Named arguments:
+ - `weight::Float64` (required with `Ms`, `> 0`): Weight of the penalty projectors.
+
+#### Example:
+    sysenv = StateEnvs(psi0, H)        # H: an MPO, a Vector{MPO} or a CouplingModel
+    sysenv = StateEnvs(psi0, H, [psi_gs]; weight = 10.0)   # with a penalty state
 """
 StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
     StateEnvs(psi, _build_env(psi, H))
@@ -86,7 +93,8 @@ StateEnvs(psi::MPS, H::T, Ms::Vector{MPS};
 #################################################################################
 
 """
-    function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)
+    function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int;
+                          recalcEnv::Bool = false)
 
 Move the orthogonality center of the state to `pos`, and discard the environments that are
 not valid anymore. If the state was modified in any other way, use `recalcEnv = true` to
@@ -111,9 +119,19 @@ _has_center(sysenv::StateEnvs{<:ProjEnv}, pos::Int)::Bool =
 
 """
     function updateH!(sysenv::StateEnvs{<:ProjEnv}, H)
-    function updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Float64)
+    function updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS};
+                      weight::Float64)
 
-Update Hamiltonian `H` in `sysenv::StateEnvs`. All the environments are recalculated.
+Updates the Hamiltonian `H` in `sysenv::StateEnvs`, and the penalty states `Ms` if given.
+All the environments are recalculated. With `Ms`, the named argument `weight::Float64`
+(`> 0`) is required: the weight of the penalty projectors.
+
+#### Example:
+    sysenv = StateEnvs(psi0, H(0.0))
+    for h in 0.1 : 0.1 : 1.0    # follow the ground state while a parameter changes
+        updateH!(sysenv, H(h))
+        dmrg!(sysenv, params, 2)
+    end
 """
 updateH!(sysenv::StateEnvs{<:ProjEnv}, H) =
     _replace_env!(sysenv, _build_env(sysenv.psi, H))
@@ -136,9 +154,8 @@ end
 """
     function nsite(sysenv::StateEnvs{<:ProjEnv})
 
-Returns the `nsite` of the environment. `nsite = 1` for single-site environment,
-`nsite = 2` for two-site environment, and so on.
- Currently, only uses `nsite = 0`, `1`, or `2`.
+Returns the `nsite` of the environment: `1` for a single-site environment and `2` for a
+two-site environment.
 """
 nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
 
@@ -147,9 +164,8 @@ nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
 """
     function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
 
-Set `nsite` of the environment. `nsite = 1` for single-site environment,
-`nsite = 2` for two-site environment, and so on.
- Currently, only uses `nsite = 0`, `1`, or `2`.
+Sets the `nsite` of the environment: `1` for a single-site environment and `2` for a
+two-site environment.
 """ 
 function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
     set_nsite!(sysenv.PH, nsite)
@@ -161,7 +177,8 @@ end
 """
     function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
 
-Compute the left and right environments at position `pos`.
+Computes the left and right environments at position `pos`. Does not move the
+orthogonality center; use `move_center!` for that.
 """
 function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
     position!(sysenv.PH, sysenv.psi, pos)
@@ -173,7 +190,7 @@ end
 """
     function product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)
 
-Returns the `Matrix-Vector` product between the environment and input ITensor `v`.
+Returns the matrix-vector product between the environment and input ITensor `v`.
 """
 product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)::ITensor = sysenv.PH(v)
 

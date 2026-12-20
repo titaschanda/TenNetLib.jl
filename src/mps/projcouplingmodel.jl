@@ -11,8 +11,13 @@
         local_terms::Union{Vector{Vector{ITensor}}, Nothing}
     end
 
-Holds Environments from CouplingModel. `local_terms` stores the terms at the current position,
+Holds the environments of a `CouplingModel`. `local_terms` stores the terms at the current position,
 ready to be applied by `product`.
+
+A term that does not act on the sites of an environment is taken as the identity there. So the
+environments are correct only if the sites outside the position are orthonormal, i.e., if the
+orthogonality center of the MPS is at the position, as in `StateEnvs` and the sweeps. Unlike
+`ProjMPO`, a `ProjCouplingModel` used directly needs `orthogonalize!(psi, pos)` first.
 """
 mutable struct ProjCouplingModel <: AbstractProjEnv
     lpos::Int
@@ -26,7 +31,7 @@ end
 #################################################################################
 
 """
-    ProjCouplingModel(M::CouplingModel)
+    function ProjCouplingModel(M::CouplingModel)
 
 Constructor of the `ProjCouplingModel`.
 """
@@ -37,7 +42,7 @@ ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M,
 #################################################################################
 
 """
-    Base.copy(P::ProjCouplingModel)
+    function Base.copy(P::ProjCouplingModel)
 
 Shallow copy of `ProjCouplingModel`.
 """
@@ -48,7 +53,7 @@ Base.copy(P::ProjCouplingModel) = ProjCouplingModel(P.lpos, P.rpos, P.nsite,
 #################################################################################
 
 """
-    set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
+    function set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
 
 Set `nsite` of the `ProjCouplingModel` object.
 """ 
@@ -61,7 +66,7 @@ end
 #################################################################################
 
 """
-    nsite(P::ProjCouplingModel)
+    function nsite(P::ProjCouplingModel)
 
 Returns `nsite` of ProjCouplingModel
 """
@@ -70,7 +75,7 @@ nsite(P::ProjCouplingModel) = P.nsite
 #################################################################################
 
 """
-    site_range(P::ProjCouplingModel)
+    function site_range(P::ProjCouplingModel)
 
 Returns the range of sites where the Environments are acting. 
 """
@@ -79,7 +84,7 @@ site_range(P::ProjCouplingModel) = (P.lpos + 1):(P.rpos - 1)
 #################################################################################
 
 """
-    Base.length(P::ProjCouplingModel)
+    function Base.length(P::ProjCouplingModel)
 
 Returns the length of the underlying Environment.
 """
@@ -88,7 +93,7 @@ Base.length(P::ProjCouplingModel) = length(P.M)
 #################################################################################
 
 """
-    lproj(P::ProjCouplingModel)::IDTensors
+    function lproj(P::ProjCouplingModel)::IDTensors
 
 Returns the Left Environment `IDTensors`.
 """
@@ -100,7 +105,7 @@ end
 #################################################################################
 
 """
-    rproj(P::ProjCouplingModel)::IDTensors
+    function rproj(P::ProjCouplingModel)::IDTensors
 
 Returns the Right Environment `IDTensors`.
 """
@@ -112,7 +117,7 @@ end
 #################################################################################
 
 """
-    Base.eltype(P::ProjCouplingModel)
+    function Base.eltype(P::ProjCouplingModel)
 
 Returns the element type (e.g., `Float64` or `ComplexF64`) of `ProjCouplingModel`.
 """
@@ -198,7 +203,7 @@ end
 #################################################################################
 
 """
-    makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::ProjCouplingModel
+    function makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::ProjCouplingModel
 
 Compute Left Environments for the MPS `psi` at position `k`.
 """
@@ -282,7 +287,7 @@ end
 #################################################################################
 
 """
-    makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::ProjCouplingModel
+    function makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::ProjCouplingModel
 
 Compute Right Environments for the MPS `psi` at position `k`.
 """
@@ -294,7 +299,7 @@ end
 #################################################################################
 
 """
-    position!(P::ProjCouplingModel, psi::MPS, pos::Int)::ProjCouplingModel
+    function position!(P::ProjCouplingModel, psi::MPS, pos::Int)::ProjCouplingModel
 
 Compute Left and Right Environments for the MPS `psi` at position `pos`.
 """
@@ -425,9 +430,9 @@ end
 #################################################################################
 
 """
-    product(P::ProjCouplingModel, v::ITensor)::ITensor
+    function product(P::ProjCouplingModel, v::ITensor)::ITensor
 
-Compute the `Matrix-Vector` product between ProjCouplingModel and input ITensor `v`.
+Compute the matrix-vector product between ProjCouplingModel and input ITensor `v`.
 """
 function product(P::ProjCouplingModel, v::ITensor)::ITensor
     Pv = _contract(P, v)

@@ -4,7 +4,7 @@
     abstract type AbstractLFTNO{T}
 
 Supertype of the loop-free tensor network operators `LFTNO` (any loop-free graph) and
-`BTTNO` (binary tree). `T` is the storage type of the site `Index`s: `Int` for dense and
+`BTTNO` (binary tree). `T` is the storage type of the site indices: `Int` for dense and
 `QNBlocks` for QN-conserving ones.
 
 Every subtype has the fields of `LFTNO`: `sites`, `graph`, `tensors`, `nodesites` and `root`.
@@ -24,15 +24,15 @@ abstract type AbstractLFTNO{T} end
     end
 
     function LFTNO(os::OpStrings, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
-                   sitenodes::Dict{Int, LFTNNode};
-                   cutoff::Float64 = 1e-15,
+                   site_to_node::Dict{Int, LFTNNode};
+                   cutoff::Float64 = Float64_threshold(),
                    maxdim::Int = typemax(Int)) where T
     function LFTNO(os::OpStrings, psi::AbstractLFTN;
-                   cutoff::Float64 = 1e-15,
+                   cutoff::Float64 = Float64_threshold(),
                    maxdim::Int = typemax(Int))
 
 Loop-free tensor network operator (LFTNO): the operator `os` as a tensor network on any
-loop-free `graph`, with each site `n` on the node `sitenodes[n]`, as in `random_lftn`. The
+loop-free `graph`, with each site `n` on the node `site_to_node[n]`, as in `random_lftn`. The
 second form uses the structure of the network `psi`.
 
 Each node holds one tensor, with the site indices `s'` and `s` of its sites and an index tagged
@@ -44,28 +44,16 @@ coefficient matrix of each link, as in `MPO(::OpSum, sites)` of ITensorMPS. With
 term must conserve the QNs.
 
 #### Named arguments and their default values:
- - `cutoff::Float64 = 1e-15`: Cutoff for the SVD of the coefficient matrix of each link: the
-   discarded singular values `σ` satisfy `sum(σ.^2) <= cutoff * sum(all σ.^2)`.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient
+   matrix of each link: the discarded singular values ``\\sigma_k`` satisfy
+   ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff} \\sum_{\\mathrm{all}} \\sigma_k^2``.
  - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each link.
 
 #### Example:
-    graph = Graph{LFTNNode}()
-    for (n1, n2) in (((1, 1), (2, 1)), ((1, 2), (2, 1)), ((1, 3), (2, 1)), ((2, 1), (2, 2)))
-        addedge!(graph, n1, n2)
-    end
-    sitenodes = Dict(1 => (1, 1), 2 => (1, 1), 3 => (1, 2), 4 => (1, 2), 5 => (1, 3),
-                     6 => (1, 3), 7 => (2, 1), 8 => (2, 2), 9 => (2, 2))
-    sites = siteinds("S=1/2", 9; conserve_qns = true)
-    os = OpStrings()
-    for ii = 1 : 8, jj = ii + 1 : 9
-        os += 1.0 / (jj - ii)^2, "Sz" => ii, "Sz" => jj
-        os += 0.5 / (jj - ii)^2, "S+" => ii, "S-" => jj
-        os += 0.5 / (jj - ii)^2, "S-" => ii, "S+" => jj
-    end
-    H = LFTNO(os, sites, graph, sitenodes)
-    psi0 = random_lftn(sites, graph, sitenodes; linkdims = 8, qn = QN("Sz", 1))
-    en, psi = dmrg1(psi0, H, DMRGParams(; maxdim = [16, 32], nsweeps = [5, 5],
-                                          noise = [1e-4, 0.0]))
+    graph, site_to_node = fork_graph([4, 4, 4])
+    H = LFTNO(os, sites, graph, site_to_node)
+    # or with the graph and the sites of a network
+    H = LFTNO(os, psi)
 """
 struct LFTNO{T} <: AbstractLFTNO{T}
     sites::Vector{Index{T}}
@@ -76,19 +64,19 @@ struct LFTNO{T} <: AbstractLFTNO{T}
 end
 
 function LFTNO(os::OpStrings, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
-               sitenodes::Dict{Int, LFTNNode};
-               cutoff::Float64 = 1e-15,
+               site_to_node::Dict{Int, LFTNNode};
+               cutoff::Float64 = Float64_threshold(),
                maxdim::Int = typemax(Int))::LFTNO{T} where T
-    _check_lftn_structure("LFTNO", sites, graph, sitenodes)
+    _check_lftn_structure("LFTNO", sites, graph, site_to_node)
     nodesites = Dict{LFTNNode, Vector{Int}}(node => Int[] for node in graph.nodes)
     for n = 1 : length(sites)
-        push!(nodesites[sitenodes[n]], n)
+        push!(nodesites[site_to_node[n]], n)
     end
     return _lftno(os, sites, graph, nodesites; cutoff = cutoff, maxdim = maxdim)
 end
 
 function LFTNO(os::OpStrings, psi::AbstractLFTN;
-               cutoff::Float64 = 1e-15,
+               cutoff::Float64 = Float64_threshold(),
                maxdim::Int = typemax(Int))::LFTNO
     return _lftno(os, siteinds(psi), Base.copy(psi.graph), Base.copy(psi.nodesites);
                   cutoff = cutoff, maxdim = maxdim)
@@ -137,7 +125,7 @@ end
 #################################################################################
 
 """
-    Base.copy(H::LFTNO)
+    function Base.copy(H::LFTNO)
 
 Shallow copy of `LFTNO`.
 """
@@ -217,7 +205,7 @@ end
 """
     function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)
 
-Returns `<y|H|x>`. The networks and `H` must have the same structure and site indices.
+Returns ``\\langle y|H|x\\rangle``. The networks and `H` must have the same structure and site indices.
 """
 function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)::Number
 
@@ -255,5 +243,17 @@ function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)::Num
     end
     return scalar(envs[last(order)])
 end
+
+#################################################################################
+
+"""
+    function Base.show(io::IO, H::AbstractLFTNO)
+
+Prints a summary of the operator: its type, numbers of sites and nodes, root and largest bond
+dimension.
+"""
+Base.show(io::IO, H::AbstractLFTNO) =
+    print(io, nameof(typeof(H)), " with ", numsites(H), " sites on ", length(H.graph.nodes),
+          " nodes, root ", H.root, ", maxlinkdim = ", maxlinkdim(H))
 
 #################################################################################

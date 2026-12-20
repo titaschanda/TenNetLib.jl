@@ -21,9 +21,9 @@ fmt(x::Real) = string(round(x; digits = 3))
 nodename(node::LFTNNode) = "n$(node[1])x$(node[2])"
 
 # Sites of each node
-function node_sites(graph, sitenodes)
+function node_sites(graph, site_to_node)
     nodesites = Dict(node => Int[] for node in graph.nodes)
-    for (n, node) in sitenodes
+    for (n, node) in site_to_node
         push!(nodesites[node], n)
     end
     foreach(sort!, values(nodesites))
@@ -32,8 +32,8 @@ end
 
 # Positions of a layered tree: site `n` at `x = n`, every node at the mean `x` of the sites
 # and the nodes below it, and at the height of its layer
-function tree_positions(graph, sitenodes; dy::Float64 = 1.0)::Pos
-    nodesites = node_sites(graph, sitenodes)
+function tree_positions(graph, site_to_node; dy::Float64 = 1.0)::Pos
+    nodesites = node_sites(graph, site_to_node)
     pos = Pos()
     for node in sort(collect(graph.nodes))
         xs = Float64[n for n in nodesites[node]]
@@ -45,12 +45,14 @@ end
 
 # TikZ picture of a network: links, site legs with the site numbers, and the nodes with their
 # labels. `sitepos[n]` is the end of the leg of site `n` (default: below its node).
-function network_tikz(graph, sitenodes, pos::Pos;
+function network_tikz(graph, site_to_node, pos::Pos;
                       sitepos = Dict{Int, Tuple{Float64, Float64}}(),
                       style = Dict{LFTNNode, String}(),
                       nodetext = node -> "\$($(node[1]),$(node[2]))\$",
                       ghosts = Tuple{Float64, Float64}[],
-                      extra::String = "", scale = (0.62, 1.15))::String
+                      legstyle::String = "leg",
+                      sitelabels::Bool = true,
+                      extra::String = "", scale = (0.85, 1.4))::String
     io = IOBuffer()
     println(io, "\\begin{tikzpicture}[x = $(scale[1])cm, y = $(scale[2])cm]")
     for p in ghosts
@@ -66,11 +68,12 @@ function network_tikz(graph, sitenodes, pos::Pos;
         push!(done, (node, x))
         println(io, "  \\draw[bond] (", nodename(node), ") -- (", nodename(x), ");")
     end
-    for (n, node) in sort(collect(sitenodes))
+    for (n, node) in sort(collect(site_to_node))
         p = get(sitepos, n, (pos[node][1], pos[node][2] - 0.85))
         anchor = leg_anchor(p[1] - pos[node][1], p[2] - pos[node][2])
-        println(io, "  \\draw[leg] (", nodename(node), ") -- (", fmt(p[1]), ", ", fmt(p[2]),
-                ") node[sitelabel, $anchor] {\$$n\$};")
+        label = sitelabels ? "\$$n\$" : ""
+        println(io, "  \\draw[$legstyle] (", nodename(node), ") -- (", fmt(p[1]), ", ", fmt(p[2]),
+                ") node[sitelabel, $anchor] {", label, "};")
     end
     for node in sort(collect(graph.nodes))
         println(io, "  \\node[", get(style, node, "tensor"), "] at (", nodename(node), ") {",
@@ -95,7 +98,8 @@ function make_svg(name::String, body::String)
         tex = joinpath(dir, "$name.tex")
         write(tex, """
             \\documentclass[dvisvgm, tikz, border = 3pt]{standalone}
-            \\usepackage{amsmath, amssymb}
+            \\usepackage[T1]{fontenc}
+            \\usepackage{lmodern, amsmath, amssymb}
             \\input{$STYLE}
             \\begin{document}
             $body
@@ -104,7 +108,7 @@ function make_svg(name::String, body::String)
         cd(dir) do
             run(pipeline(`latex -interaction=nonstopmode -halt-on-error $name.tex`;
                          stdout = devnull))
-            run(pipeline(`dvisvgm --no-fonts --bbox=papersize -o $(joinpath(OUTDIR, "$name.svg")) $name.dvi`;
+            run(pipeline(`dvisvgm --no-fonts --zoom=1.1 --bbox=papersize -o $(joinpath(OUTDIR, "$name.svg")) $name.dvi`;
                          stdout = devnull, stderr = devnull))
         end
     end
@@ -117,41 +121,42 @@ end
 # Binary trees: every site in one row; a site attached directly to a node of layer 2 gets a
 # dashed circle where the code removed the node of layer 1
 function bttn_figure(N::Int)
-    graph, sitenodes = binary_tree_graph(N)
-    pos = tree_positions(graph, sitenodes)
-    sitepos = Dict(n => (Float64(n), 0.15) for n in keys(sitenodes))
+    graph, site_to_node = binary_tree_graph(N)
+    pos = tree_positions(graph, site_to_node)
+    sitepos = Dict(n => (Float64(n), 0.15) for n in keys(site_to_node))
     # On the leg, at the height of layer 1
     ghosts = Tuple{Float64, Float64}[]
-    for (n, node) in sitenodes
+    for (n, node) in site_to_node
         node[1] > 1 || continue
         px, py = pos[node]
         push!(ghosts, (px + (n - px) * (py - 1.0) / (py - 0.15), 1.0))
     end
-    return network_tikz(graph, sitenodes, pos; sitepos, ghosts)
+    return network_tikz(graph, site_to_node, pos; sitepos, ghosts)
 end
 
 function bttn_top_figure()
-    graph, sitenodes = binary_tree_graph(8; topsites = 1)
-    pos = tree_positions(graph, Dict(n => x for (n, x) in sitenodes if n <= 8))
+    graph, site_to_node = binary_tree_graph(8; topsites = 1)
+    pos = tree_positions(graph, Dict(n => x for (n, x) in site_to_node if n <= 8))
     top = (3, 1)
     pos[top] = ((pos[(2, 1)][1] + pos[(2, 2)][1]) / 2, 3.0)
     sitepos = Dict(n => (Float64(n), 0.15) for n = 1 : 8)
-    sitepos[9] = (pos[top][1], 3.85)
-    return network_tikz(graph, sitenodes, pos; sitepos, style = Dict(top => "ctensor"))
+    sitepos[9] = (pos[top][1], 2.3)
+    return network_tikz(graph, site_to_node, pos; sitepos, style = Dict(top => "htensor"))
 end
 
 function fork_figure()
-    graph, sitenodes = fork_graph([4, 4, 4])
+    graph, site_to_node = fork_graph([4, 4, 4])
     pos = Pos()
     for node in graph.nodes
         pos[node] = (2.4 * (node[2] - 1), -1.9 * (node[1] - 1))
     end
     sitepos = Dict{Int, Tuple{Float64, Float64}}()
-    nodesites = node_sites(graph, sitenodes)
+    nodesites = node_sites(graph, site_to_node)
     for (node, ns) in nodesites
         x, y = pos[node]
         if node[2] == 1
-            sitepos[only(ns)] = (x - 1.3, y)
+            # down and to the left, clear of the backbone
+            sitepos[only(ns)] = (x - 0.6, y - 0.75)
         elseif length(ns) == 1
             sitepos[only(ns)] = (x, y - 0.8)
         else
@@ -159,40 +164,44 @@ function fork_figure()
             sitepos[ns[2]] = (x + 0.45, y - 0.8)
         end
     end
-    style = Dict(node => "ctensor" for node in graph.nodes if node[2] == 1)
-    return network_tikz(graph, sitenodes, pos; sitepos, style, scale = (1.0, 1.0))
+    style = Dict(node => "htensor" for node in graph.nodes if node[2] == 1)
+    return network_tikz(graph, site_to_node, pos; sitepos, style, scale = (1.0, 1.0))
 end
 
 function star_figure()
-    graph, sitenodes = star_graph([3, 3, 3]; centersites = 1)
+    graph, site_to_node = star_graph([3, 3, 3]; centersites = 1)
     center = (4, 1)
-    angle = Dict(1 => 90.0, 2 => 210.0, 3 => 330.0)
+    angle = Dict(1 => 150.0, 2 => 30.0, 3 => 270.0)
     pos = Pos(center => (0.0, 0.0))
     for node in graph.nodes
         node == center && continue
         a = deg2rad(angle[node[1]])
-        pos[node] = (1.7 * node[2] * cos(a), 1.7 * node[2] * sin(a))
+        pos[node] = (1.45 * node[2] * cos(a), 1.45 * node[2] * sin(a))
     end
-    # Site legs: across the arm for one site, outwards for two; labels on the other side
-    sitepos = Dict{Int, Tuple{Float64, Float64}}(1 => (0.0, -0.85))
-    for (node, ns) in node_sites(graph, sitenodes)
+    # Site legs point down; on the arm that goes down, and at the center, they are tilted to
+    # stay clear of the links
+    sitepos = Dict{Int, Tuple{Float64, Float64}}(1 => (-0.65, -0.85))
+    for (node, ns) in node_sites(graph, site_to_node)
         node == center && continue
-        a = angle[node[1]]
         x, y = pos[node]
-        legs = length(ns) == 1 ? [a + 90] : [a + 35, a - 35]
-        for (n, b) in zip(ns, legs)
-            sitepos[n] = (x + 0.85 * cosd(b), y + 0.85 * sind(b))
+        if length(ns) == 2
+            sitepos[ns[1]] = (x - 0.45, y - 0.8)
+            sitepos[ns[2]] = (x + 0.45, y - 0.8)
+        elseif angle[node[1]] == 270.0
+            sitepos[only(ns)] = (x + 0.6, y - 0.6)
+        else
+            sitepos[only(ns)] = (x, y - 0.85)
         end
     end
-    return network_tikz(graph, sitenodes, pos; sitepos, scale = (1.0, 1.0),
-                        style = Dict(center => "ctensor"))
+    return network_tikz(graph, site_to_node, pos; sitepos, scale = (1.1, 1.1),
+                        style = Dict(center => "htensor"))
 end
 
 function chain_figure()
-    graph, sitenodes = chain_graph(8)
+    graph, site_to_node = chain_graph(8)
     pos = Pos(node => (1.6 * node[2], 0.0) for node in graph.nodes)
     sitepos = Dict{Int, Tuple{Float64, Float64}}()
-    for (node, ns) in node_sites(graph, sitenodes)
+    for (node, ns) in node_sites(graph, site_to_node)
         x = pos[node][1]
         if length(ns) == 1
             sitepos[only(ns)] = (x, -0.8)
@@ -201,38 +210,87 @@ function chain_figure()
             sitepos[ns[2]] = (x + 0.4, -0.8)
         end
     end
-    return network_tikz(graph, sitenodes, pos; sitepos, scale = (1.0, 1.0))
+    return network_tikz(graph, site_to_node, pos; sitepos, scale = (1.3, 1.3))
 end
 
-# Default sweep path of a BTTN of 8 sites: the order of the visits inside the nodes, and the
-# moves of the orthogonality center
+# Default sweep path of a BTTN of 16 sites: the order of the updates inside the nodes, and the
+# moves of the orthogonality center between them (orange arrows).
 function sweeppath_figure()
-    graph, sitenodes = binary_tree_graph(8)
-    psi = random_bttn(siteinds("S=1/2", 8); linkdims = 2)
+    graph, site_to_node = binary_tree_graph(16)
+    psi = random_bttn(siteinds("S=1/2", 16); linkdims = 2)
     path = default_sweeppath(psi)
-    pos = tree_positions(graph, sitenodes; dy = 1.3)
-    sitepos = Dict(n => (Float64(n), 0.35) for n in keys(sitenodes))
+    pos = tree_positions(graph, site_to_node; dy = 1.3)
+    sitepos = Dict(n => (Float64(n), 0.35) for n in keys(site_to_node))
     order = Dict(node => kk for (kk, node) in enumerate(path))
     io = IOBuffer()
     for kk = 1 : length(path) - 1
         steps = shortest_path(graph, path[kk], path[kk + 1])
         for jj = 1 : length(steps) - 1
             p, q = pos[steps[jj]], pos[steps[jj + 1]]
-            println(io, "  \\draw[-{Stealth[length = 2mm]}, tnorange, line width = 1pt, ",
+            println(io, "  \\draw[-{Stealth[length = 2mm]}, tnorange, line width = 1.2pt, ",
                     "shorten > = 4.5mm, shorten < = 4.5mm, bend left = 25] ",
                     "($(fmt(p[1])), $(fmt(p[2]))) to ($(fmt(q[1])), $(fmt(q[2])));")
         end
     end
-    return network_tikz(graph, sitenodes, pos; sitepos, extra = String(take!(io)),
+    return network_tikz(graph, site_to_node, pos; sitepos, extra = String(take!(io)),
                         nodetext = node -> "\\normalsize\\bfseries $(order[node])",
-                        scale = (0.8, 1.15))
+                        sitelabels = false, scale = (0.85, 1.4))
+end
+
+# Operators with the structure of a network: squares for the tensors, and a double leg for
+# the two indices (in and out) of each site
+function bttno_figure()
+    graph, site_to_node = binary_tree_graph(8)
+    pos = tree_positions(graph, site_to_node)
+    sitepos = Dict(n => (Float64(n), 0.15) for n in keys(site_to_node))
+    style = Dict(node => "optensor" for node in graph.nodes)
+    return network_tikz(graph, site_to_node, pos; sitepos, style, legstyle = "opleg",
+                        nodetext = node -> "")
+end
+
+function fork_operator_figure()
+    graph, site_to_node = fork_graph([3, 3, 3])
+    pos = Pos()
+    for node in graph.nodes
+        pos[node] = (2.2 * (node[2] - 1), -1.6 * (node[1] - 1))
+    end
+    sitepos = Dict{Int, Tuple{Float64, Float64}}()
+    for (node, ns) in node_sites(graph, site_to_node)
+        x, y = pos[node]
+        if node[2] == 1
+            # down and to the left, clear of the backbone
+            sitepos[only(ns)] = (x - 0.6, y - 0.75)
+        else
+            sitepos[ns[1]] = (x - 0.45, y - 0.8)
+            sitepos[ns[2]] = (x + 0.45, y - 0.8)
+        end
+    end
+    style = Dict(node => "optensor" for node in graph.nodes)
+    return network_tikz(graph, site_to_node, pos; sitepos, style, legstyle = "opleg",
+                        nodetext = node -> "", scale = (1.3, 1.3))
+end
+
+# A general loop-free network: a node with four links and no site, sites on an inner node
+function lftn_example_figure()
+    graph = Graph{LFTNNode}()
+    for (a, b) in (((1, 1), (2, 1)), ((1, 2), (2, 1)), ((1, 3), (2, 1)), ((2, 1), (2, 2)))
+        addedge!(graph, a, b)
+    end
+    site_to_node = Dict(1 => (1, 1), 2 => (1, 1), 3 => (1, 2), 4 => (1, 2), 5 => (1, 3),
+                     6 => (1, 3), 7 => (2, 2), 8 => (2, 2), 9 => (2, 2))
+    pos = Pos((2, 1) => (0.0, 0.0), (1, 1) => (-1.8, -1.2), (1, 2) => (0.0, -1.2),
+              (1, 3) => (1.8, -1.2), (2, 2) => (3.4, 0.0))
+    sitepos = Dict(1 => (-2.3, -2.2), 2 => (-1.3, -2.2), 3 => (-0.5, -2.2), 4 => (0.5, -2.2),
+                   5 => (1.3, -2.2), 6 => (2.3, -2.2), 7 => (2.9, -1.0), 8 => (3.4, -1.0),
+                   9 => (3.9, -1.0))
+    return network_tikz(graph, site_to_node, pos; sitepos, scale = (1.3, 1.1))
 end
 
 #################################################################################
 
 mkpath(OUTDIR)
 println("Generated figures:")
-for N in (16, 12, 14)
+for N in (16, 12)
     make_svg("bttn_$N", bttn_figure(N))
 end
 make_svg("bttn_top", bttn_top_figure())
@@ -240,6 +298,9 @@ make_svg("fork", fork_figure())
 make_svg("star", star_figure())
 make_svg("chain", chain_figure())
 make_svg("sweeppath", sweeppath_figure())
+make_svg("op_bttno", bttno_figure())
+make_svg("op_fork", fork_operator_figure())
+make_svg("lftn_example", lftn_example_figure())
 
 println("TikZ figures:")
 for file in sort(readdir(joinpath(FIGDIR, "src")))

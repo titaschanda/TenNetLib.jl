@@ -1,22 +1,13 @@
-# Performing DMRG
+# DMRG for loop-free networks
 
-The sweeps are controlled by the same [`DMRGParams`](@ref) as for MPS. For loop-free tensor
-networks, `cutoff` is used only in sweeps with noise; without noise, only `maxdim` truncates the
-bonds, and the bonds cannot grow.
-
-## A lower level DMRG function
-
-The following function modifies the `StateEnvs` in place.
-
-```@docs
-dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)
-```
-
-**Note:** With the inbuilt solver (`eig_solver`), an unknown option, e.g., a misspelt one,
-gives an error.
-
-## Higher level DMRG function
+DMRG for loop-free tensor networks updates one node at a time, with the sweeps set by
+[`DMRGParams`](@ref). The links grow only while the noise is on, and `cutoff` is used only
+then. See the tutorial [DMRG on loop-free networks](../tutorials/lftn_dmrg.md).
 
 ```@docs
 dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO}, params::DMRGParams; kwargs...)
+```
+
+```@docs
+dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)
 ```

@@ -1,4 +1,7 @@
-# Measuring the network
+# Measurements of loop-free networks
+
+Expectation values of a loop-free tensor network. These functions move the orthogonality
+center of the network they are given.
 
 ```@docs
 measure(::Type{T}, psi::AbstractLFTN, opten::ITensor) where T <: Union{ComplexF64, Float64}

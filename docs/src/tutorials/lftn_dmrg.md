@@ -1,0 +1,214 @@
+# DMRG on loop-free networks
+
+DMRG works on a loop-free tensor network as it does on an MPS: it sweeps through the network,
+and replaces the tensor of one node at a time by the lowest eigenvector of an effective
+Hamiltonian. In this tutorial, we find the ground state of the Heisenberg chain of the
+[DMRG tutorial](dmrg.md),
+```math
+H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
+  = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right] ,
+```
+with a binary tree tensor network in the sector $S^z = 0$. The structure of the networks and
+the graphs provided by the library are explained in
+[Building loop-free networks](lftn_networks.md).
+
+## The code
+
+```julia
+using ITensors, ITensorMPS, TenNetLib
+
+let
+    N = 32
+    sites = siteinds("S=1/2", N; conserve_qns = true)
+
+    os = OpStrings()
+    for j = 1 : N - 1
+        os += 1.0, "Sz" => j, "Sz" => j + 1
+        os += 0.5, "S+" => j, "S-" => j + 1
+        os += 0.5, "S-" => j, "S+" => j + 1
+    end
+
+    psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+    H = BTTNO(os, psi0)
+
+    params = DMRGParams(; maxdim = [16, 32, 64],
+                        nsweeps = [5, 5, 5],
+                        cutoff = 1e-12,
+                        noise = [1e-3, 1e-5, 1e-7],
+                        noisedecay = 2.0,
+                        disable_noise_after = [4, 4, 3])
+
+    energy, psi = dmrg1(psi0, H, params)
+end
+```
+
+The same script is in [`examples/lftn_dmrg.jl`](https://github.com/titaschanda/TenNetLib.jl/blob/main/examples/lftn_dmrg.jl) of the repository.
+
+## Step by step
+
+The snippets in the rest of this tutorial use the variables of the code above (`N`, `sites`,
+`os`, `psi0`, `H`, `params`, `psi`) as if they were defined at the top level. The sites and
+the `OpStrings` are the same as for an MPS.
+
+[`random_bttn`](@ref) returns a `BTTN` with random tensors on the graph of
+`binary_tree_graph(N)`, with links of dimension `linkdims`, in the sector `qn`, here $S^z = 0$
+(see [Networks and operators](lftn_networks.md#Networks-and-operators)):
+
+```julia
+psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+```
+
+The Hamiltonian is converted to a [`BTTNO`](@ref), an operator with the same binary tree as the
+network (see [Operators and their application](../advanced/operators.md)):
+
+```julia
+H = BTTNO(os, psi0)
+```
+
+[`dmrg1`](@ref dmrg1(::AbstractLFTN, ::AbstractLFTNO, ::DMRGParams)) runs DMRG with one node
+updated at a time, with the stages of sweeps set by [`DMRGParams`](@ref) as for an MPS. Of the
+convergence criteria, only `energyErrGoal` is available for networks; the entanglement entropy
+is not recorded.
+
+Updating one node at a time does not change the bond dimension of the links. The links grow by
+subspace expansion (C. Hubig et al.,
+[Phys. Rev. B **91**, 155115 (2015)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.91.155115);
+for tree tensor networks, P. Silvi et al., *The Tensor Networks Anthology*,
+[SciPost Phys. Lect. Notes 8 (2019)](https://scipost.org/10.21468/SciPostPhysLectNotes.8)).
+The expansion is done only while the noise is on: the link between two neighboring nodes is enlarged by
+new basis states, after which the two nodes are updated alternately. Therefore a stage that
+raises `maxdim` needs noise, and `cutoff` truncates the links only during the expansion.
+
+In the expansion, the tensors of both nodes are padded with random tensors whose norm,
+relative to the norm of the tensor, is `noise`. This is a different meaning from the noise of
+MPS DMRG, which perturbs the reduced density matrix, so the useful values differ as well.
+
+Four keyword arguments of `dmrg1` control the expansion:
+ - `expand_dim` (default `20` when the noise is on): the updates after the first keep up to
+   `maxdim + expand_dim` states, and the last one truncates back to `maxdim`;
+ - `max_expand_dim` (default `2 * expand_dim`): at most this many states are added to the link;
+   the first update after the expansion keeps up to `maxdim + max_expand_dim` states;
+ - `expand_numiter` (default `4`): the number of alternate updates of the two nodes;
+ - `linkwise_maxdim`: a different `maxdim` for some links, e.g.,
+   `Dict(LFTNLink((2, 1), (3, 1)) => 128)`, used only while the noise is on (see
+   [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData))).
+
+!!! warning
+    Start from a network with `linkdims` of at least 2. Links of dimension 1 cannot be
+    enlarged by the subspace expansion.
+
+## Other graphs
+
+On any other loop-free graph, only the construction of the network and of the operator
+changes. [`random_lftn`](@ref) takes the structure explicitly, and [`LFTNO`](@ref) is the
+operator of an `LFTN`. As an example of the interface, the same chain on a fork tensor network
+with two arms of 16 sites (see [Fork tensor networks](lftn_networks.md#Fork-tensor-networks)):
+
+```julia
+graph, site_to_node = fork_graph([16, 16])
+psi0 = random_lftn(sites, graph, site_to_node; linkdims = 8, qn = QN("Sz", 0))
+H = LFTNO(os, psi0)
+energy, psi = dmrg1(psi0, H, params)
+```
+
+The operator can also be built from the structure alone, before the network exists:
+
+```julia
+H = LFTNO(os, sites, graph, site_to_node)
+```
+
+A [`CouplingModel`](@ref) can be used in place of an `LFTNO` or a `BTTNO`. It applies the
+terms one at a time, which can be faster when few terms cross each link; see the
+how-to guide [Writing Hamiltonians](../howto/operators.md).
+
+## Excited states
+
+As for an MPS, the next excited state is the ground state of
+$H + w \sum_k |\psi_k\rangle\langle\psi_k|$, where $|\psi_k\rangle$ are the states found
+before and the `weight` $w$ must be larger than the gap:
+
+```julia
+energy1, psi1 = dmrg1(psi0, H, [psi], params; weight = 10.0)
+```
+
+## Measurements
+
+[`measure`](../lftn/measure.md) computes expectation values of one operator on every site, or
+of a product of operators on any sites.
+[`inner`](@ref ITensors.inner(::AbstractLFTN, ::AbstractLFTN)) returns the overlap of two
+networks, and
+[`inner(y, H, x)`](@ref ITensors.inner(::AbstractLFTN, ::AbstractLFTNO, ::AbstractLFTN)) the
+matrix element $\langle y|H|x\rangle$:
+
+```julia
+sz = measure(Float64, psi, "Sz")                      # <Sz_j> for every j
+czz = measure(Float64, psi, ["Sz" => 1, "Sz" => 20])  # <Sz_1 Sz_20>
+
+overlap = inner(psi, psi1)
+energy = real(inner(psi, H, psi))
+```
+
+`measure` moves the orthogonality center of the network that it is given. Gates and
+operators are applied to a network with `apply`; see
+[Tasks with loop-free networks](../howto/lftn.md#Applying-a-Trotter-step).
+
+## Lower levels
+
+As for an MPS, `dmrg1` builds a [`StateEnvs`](@ref), which holds the network and its
+environments, and calls
+[`dmrg!`](@ref dmrg!(::StateEnvs{<:AbstractLFTNProjEnv}, ::DMRGParams)) on it. Called
+directly, `dmrg!` can continue a calculation with other parameters:
+
+```julia
+sysenv = StateEnvs(psi0, H)
+dmrg!(sysenv, params)
+dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12))
+psi = getpsi(sysenv)
+```
+
+`dmrg!` is a loop over
+[`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData)). A
+sweep updates the nodes in the order of a path, then in the reverse order. The default path,
+returned by [`default_sweeppath`](@ref), starts at the top node `(numlayers, 1)` of a `BTTN`,
+or at the central node of the graph for an `LFTN`, i.e., the node whose largest distance to
+any other node is smallest. It goes depth-first, finishing each branch before the next. For a
+`BTTN` of 16 sites:
+
+![Sweep path](../assets/figures/sweeppath.svg)
+*The default sweep path of a `BTTN` of 16 sites.*
+
+The numbers give the order in which the nodes are updated during the first half of the
+sweep. The orange arrows show how the orthogonality center moves from one update to the next.
+After node 4, for example, the center moves back through nodes 2 and 1 to reach node 5. Nodes
+that the center only passes through are not updated again. Without noise, each node is
+therefore updated once in each half of the sweep.
+
+With noise, a node other than the central node of the graph (for a `BTTN`, one of the two top
+nodes) is not updated on its own. Instead, the link from it towards the central node is
+enlarged, and the two nodes of that link are then updated alternately `expand_numiter` times.
+
+`dmrg1` and `dmrg!` sweep along the default path. Calling `fullsweep!` directly is needed
+only to change the path or to vary the parameters from sweep to sweep. Any path that contains
+exactly the nodes of the network can be given with the keyword argument `sweeppath`:
+
+```julia
+sysenv = StateEnvs(psi0, H)
+swdata = SweepData()
+path = default_sweeppath(psi0)
+for sweep = 1 : 15
+    if sweep <= 10
+        noiselevel = 1e-4
+    else
+        noiselevel = 0.0
+    end
+    fullsweep!(sysenv, eig_solver, swdata; sweeppath = path, maxdim = 64, cutoff = 1e-12,
+               noise = noiselevel)
+end
+```
+
+A sweep is a loop over
+[`update_position!`](@ref update_position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::LFTNNode)),
+which moves the orthogonality center to a node and replaces its tensor by the lowest
+eigenvector of the effective Hamiltonian there, and [`subspace_expand!`](@ref), which enlarges
+a link. The how-to guide [Tasks with loop-free networks](../howto/lftn.md) writes a sweep by
+hand.

@@ -1,113 +1,175 @@
-# Fermions
+# Fermions: the Hubbard chain
 
-Fermionic operators anticommute on different sites. TenNetLib.jl handles this with the
-Jordan-Wigner transformation: in `OpStrings` and in `measure`, every fermionic operator
-(`"C"`, `"Cdag"`, `"Cup"`, `"Cdagdn"`, ...) is written with the string of `"F"` operators
-(the parity) on the sites to its left, in the order of the site numbers. Nothing has to be done
-by hand. All the examples on this page can be run one after the other.
+Fermionic operators on different sites anticommute, while operators built from local tensors
+on different sites commute. The Jordan-Wigner transformation connects the two: it orders the
+sites by their numbers, and writes each fermionic operator as a local operator times a string
+of parity operators $F = (-1)^{n}$ on all the sites before it. TenNetLib.jl does this
+automatically in `OpStrings` and in `measure`. Terms are written as products of operators, in
+the same order as in the formula.
+
+In this tutorial, we take the Hubbard chain,
+```math
+H = -t \sum_{j=1}^{N-1} \sum_{\sigma = \uparrow, \downarrow}
+    \left(c^\dagger_{j\sigma} c_{j+1,\sigma} + c^\dagger_{j+1,\sigma} c_{j\sigma}\right)
+    + U \sum_{j=1}^{N} n_{j\uparrow} n_{j\downarrow} ,
+```
+at half filling and total $S^z = 0$.
+
+## The code
 
 ```julia
 using ITensors, ITensorMPS, TenNetLib
+
+let
+    N = 32
+    t = 1.0
+    U = 4.0
+    sites = siteinds("Electron", N; conserve_qns = true)
+
+    os = OpStrings()
+    for j = 1 : N - 1
+        os += -t, "Cdagup" => j, "Cup" => j + 1
+        os += -t, "Cdagup" => j + 1, "Cup" => j
+        os += -t, "Cdagdn" => j, "Cdn" => j + 1
+        os += -t, "Cdagdn" => j + 1, "Cdn" => j
+    end
+    for j = 1 : N
+        os += U, "Nupdn" => j
+    end
+    H = MPO(os, sites)
+
+    neel = [isodd(j) ? "Up" : "Dn" for j = 1 : N]
+    psi0 = random_mps(sites, neel; linkdims = 8)
+
+    params = DMRGParams(; maxdim = [64, 128, 256],
+                        nsweeps = [4, 4, 4],
+                        cutoff = 1e-12,
+                        noise = [1e-4, 1e-6, 0.0],
+                        noisedecay = 2.0,
+                        disable_noise_after = [3, 3, -1])
+    energy, psi = dmrg2(psi0, H, params)
+
+    # single-particle Green's function <Cdagup_1 Cup_j>
+    G = zeros(ComplexF64, N)
+    for j = 1 : N
+        G[j] = measure(psi, ["Cdagup" => 1, "Cup" => j])
+    end
+end
 ```
 
-## Hamiltonians with fermions
+The same script is in [`examples/fermions.jl`](https://github.com/titaschanda/TenNetLib.jl/blob/main/examples/fermions.jl) of the repository.
 
-The Hubbard chain,
-```math
-H = -t \sum_{j, \sigma} \left(c^\dagger_{j\sigma} c_{j+1,\sigma} + \text{h.c.}\right) + U \sum_j n_{j\uparrow} n_{j\downarrow},
-```
-is written with the operators of the `"Electron"` sites. The order of the operators in a term
-matters, as for the operators themselves: `"Cdagup" => i, "Cup" => j` is $c^\dagger_{i\uparrow}
-c_{j\uparrow}$, whether `i < j` or `i > j`.
+## Step by step
+
+The snippets below use the variables of the code above (`N`, `sites`, `psi`) as if they were
+defined at the top level.
+
+### Sites and symmetry sector
+
+The `"Electron"` sites of ITensors have four states: `"Emp"`, `"Up"`, `"Dn"` and `"UpDn"`.
+With `conserve_qns = true`, the tensors conserve the number of electrons and the total $S^z$,
+and the sector is set by the initial state. The state `neel` has one electron on every site,
+with alternating spins, so DMRG works at half filling with $S^z = 0$.
+
+### The hopping terms
+
+Each term is written as in the formula, from left to right: `"Cdagup" => j, "Cup" => j + 1` is
+$c^\dagger_{j\uparrow} c_{j+1,\uparrow}$. When the `OpStrings` is converted to an `MPO`, a
+[`CouplingModel`](@ref), a `BTTNO` or an `LFTNO`, every fermionic operator gets its string of
+`"F"` operators, and terms whose sites are not in increasing order get the sign of the
+reordering. The interaction `"Nupdn"` is bosonic and needs no string.
+
+### Correlation functions
+
+[`measure`](../mps/measure.md) adds the strings in the same way. Operators on the same site are
+multiplied in the given order. A pair correlation
+$\langle c^\dagger_{1\uparrow} c^\dagger_{1\downarrow} c_{j\downarrow} c_{j\uparrow}\rangle$, for
+example, is
 
 ```julia
-N = 8
-t, U = 1.0, 4.0
+j = 10
+P = measure(psi, ["Cdagup" => 1, "Cdagdn" => 1, "Cdn" => j, "Cup" => j])
+```
+
+With the keyword argument `isfermions = false`, `measure` adds no strings.
+
+## The Jordan-Wigner transformation
+
+[`bosonize`](../base/fermions.md) makes the transformation explicit. It returns the sign of the
+reordering, and the operators with their strings, sorted by site:
+
+```julia
+sites8 = siteinds("Electron", 8)
+phase, ops = bosonize(["Cup" => 5, "Cdagup" => 2], sites8)
+```
+
+Here $c_{5\uparrow} c^\dagger_{2\uparrow} = -c^\dagger_{2\uparrow} c_{5\uparrow}$, so `phase` is
+$-1$, and `ops` is `["Cdagup * F" => 2, "F" => 3, "F" => 4, "Cup" => 5]`: the operator
+$c^\dagger_{2\uparrow} c_{5\uparrow}$ written with local operators only. A product with an odd
+number of fermionic operators has no such form, and `bosonize`, `measure` and the conversion of
+an `OpStrings` raise an error for it.
+
+## Loop-free tensor networks
+
+Fermions on a loop-free tensor network are handled in the same way. The Hubbard chain on a
+binary tree tensor network:
+
+```julia
+N = 32
+t = 1.0
+U = 4.0
 sites = siteinds("Electron", N; conserve_qns = true)
+
 os = OpStrings()
-for j = 1 : N - 1, (cdag, c) in (("Cdagup", "Cup"), ("Cdagdn", "Cdn"))
-    os += -t, cdag => j, c => j + 1
-    os += -t, cdag => j + 1, c => j
+for j = 1 : N - 1
+    os += -t, "Cdagup" => j, "Cup" => j + 1
+    os += -t, "Cdagup" => j + 1, "Cup" => j
+    os += -t, "Cdagdn" => j, "Cdn" => j + 1
+    os += -t, "Cdagdn" => j + 1, "Cdn" => j
 end
 for j = 1 : N
     os += U, "Nupdn" => j
 end
-H = MPO(os, sites)
 
-# Half filling, Sz = 0
-psi0 = random_mps(sites, [isodd(j) ? "Up" : "Dn" for j = 1 : N]; linkdims = 8)
-params = DMRGParams(; maxdim = [32, 64, 128], nsweeps = [4, 4, 4], cutoff = 1e-12,
-                    noise = [1e-3, 1e-5, 0.0], noisedecay = 2.0,
-                    disable_noise_after = [3, 3, 1])
-en, psi = dmrg2(psi0, H, params; outputlevel = 0)
+# half filling: N electrons, S^z = 0
+psi0 = random_bttn(sites; linkdims = 8, qn = QN(("Nf", N, -1), ("Sz", 0)))
+H = BTTNO(os, psi0)
+
+params = DMRGParams(; maxdim = [32, 64, 128],
+                    nsweeps = [5, 5, 5],
+                    cutoff = 1e-12,
+                    noise = [1e-3, 1e-5, 1e-7],
+                    noisedecay = 2.0,
+                    disable_noise_after = [4, 4, 3])
+energy, psi = dmrg1(psi0, H, params)
 ```
 
-The same `OpStrings` give a `CouplingModel`, or an `LFTNO`/`BTTNO` for a tree, with the same
-Jordan-Wigner strings:
+In `QN(("Nf", N, -1), ("Sz", 0))`, the `-1` marks `"Nf"` as a fermionic quantum number, as in
+the QNs of the `"Electron"` sites of ITensors; `("Sz", 0)` is the sector $S^z = 0$.
+
+The strings follow the numbering of the sites, not the structure of the network. Sites 16
+and 17, for example, are neighbors in the numbering and need no string between them, even
+though in the tree they are connected only through the two top nodes.
+
+## Gates
+
+A gate is an `ITensor`, and `apply` cannot tell which of its operators are fermionic. A
+fermionic gate must therefore contain its strings, as in ITensors. `bosonize` gives them. For
+the hopping of a spin-up electron between sites 2 and 5,
+$c^\dagger_{2\uparrow} c_{5\uparrow} + c^\dagger_{5\uparrow} c_{2\uparrow}$:
 
 ```julia
-en_cm, _ = dmrg2(psi0, CouplingModel(os, sites), params; outputlevel = 0)
-en ≈ en_cm    # true
-```
-
-## Measurements
-
-`measure` adds the Jordan-Wigner strings in the same way. Operators on the same site are
-multiplied in the given order:
-
-```julia
-measure(psi, ["Cdagup" => 1, "Cup" => 4])     # <c†_{1↑} c_{4↑}>
-measure(psi, ["Cup" => 4, "Cdagup" => 1])     # <c_{4↑} c†_{1↑}> = -<c†_{1↑} c_{4↑}>
-measure(psi, ["Nup" => 2, "Ndn" => 2])        # <n_{2↑} n_{2↓}>
-measure(psi, "Ntot")                          # densities
-
-# Four fermions: a pair correlation <c†_{1↑} c†_{1↓} c_{5↓} c_{5↑}>
-measure(psi, ["Cdagup" => 1, "Cdagdn" => 1, "Cdn" => 5, "Cup" => 5])
-```
-
-With `isfermions = false`, no string is added: the operators are measured as they are.
-
-## Complex hopping on a tree
-
-Complex coefficients (e.g., a magnetic flux) work in the same way. Here are spinless fermions
-with long-range complex hopping on a binary tree:
-
-```julia
-N = 16
-sites = siteinds("Fermion", N; conserve_qns = true)
-os = OpStrings()
-for i = 1 : N - 1, j = i + 1 : N
-    tij = exp(0.3im * (j - i)) / (j - i)^2
-    os += -tij, "Cdag" => i, "C" => j
-    os += -conj(tij), "Cdag" => j, "C" => i
+# the product of the operators in opstring, with its
+# Jordan-Wigner strings, as an ITensor
+function fermionic_op(opstring, sites)
+    phase, ops = bosonize(opstring, sites)
+    return phase * prod(op(name, sites, j) for (name, j) in ops)
 end
-psi0 = random_bttn(sites; linkdims = 8, qn = QN(("Nf", N ÷ 2, -1)))
-params = DMRGParams(; maxdim = [16, 32, 64], nsweeps = [4, 4, 6], cutoff = 1e-14,
-                    noise = [1e-3, 1e-4, 1e-5], noisedecay = 2.0,
-                    disable_noise_after = [3, 3, 4])
-en, psi = dmrg1(psi0, BTTNO(os, psi0), params; outputlevel = 0)
-measure(psi, ["Cdag" => 2, "C" => 11])
+
+hop = fermionic_op(["Cdagup" => 2, "Cup" => 5], sites) +
+      fermionic_op(["Cdagup" => 5, "Cup" => 2], sites)
+phi = apply(hop, psi)    # psi: the Hubbard ground state, as an MPS or as a BTTN
 ```
 
-## Gates with fermions
-
-`apply` does not add strings to gates: a gate is an `ITensor`, applied as it is. A fermionic
-gate must contain the Jordan-Wigner strings itself, as for an MPS in ITensors. For example, the
-hopping $c^\dagger_2 c_5 + c^\dagger_5 c_2$ is $c^\dagger_2 F_3 F_4 c_5 + \ldots$ with `"F"` on
-the sites between:
-
-```julia
-hop = op("Cdag", sites, 2) * op("F", sites, 3) * op("F", sites, 4) * op("C", sites, 5)
-hop += op("C", sites, 2) * op("F", sites, 3) * op("F", sites, 4) * op("Cdag", sites, 5)
-phi = apply(hop, psi)
-inner(psi, phi) ≈ measure(psi, ["Cdag" => 2, "C" => 5]) + measure(psi, ["Cdag" => 5, "C" => 2])
-```
-
-## `bosonize`
-
-`bosonize` makes the Jordan-Wigner transformation of a term or of a whole `OpStrings`
-explicit. It returns the sign of the reordering and the operators with the strings:
-
-```julia
-bosonize(["C" => 5, "Cdag" => 2], sites)   # (-1, ["Cdag * F" => 2, "F" => 3, "F" => 4, "C" => 5])
-```
+`apply` works in the same way for an MPS (the `apply` of ITensorMPS) and for a loop-free
+network. The hopping operator is not unitary, so the result is not normalized.

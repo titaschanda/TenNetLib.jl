@@ -1,8 +1,10 @@
-# The `Graph` object
+# Graph
 
-TenNetLib.jl defines its own undirected graph object, the `Graph`. It gives the structure of the
-loop-free tensor networks; see [Networks on any loop-free graph](../tutorials/graphs.md) for the
-functions that build common graphs.
+An undirected graph with nodes of any type. It holds the structure of a loop-free tensor
+network, whose nodes are [`LFTNNode`](@ref)s. The functions that build the graphs of common
+networks are listed in [Generating networks and graphs](../lftn/generators.md).
+
+**On this page:** [`Graph`](@ref Graph), [`getnodes`](@ref getnodes(graph::Graph{T}) where T), [`hasnode`](@ref hasnode(graph::Graph{T}, node::T) where T), [`addnode!`](@ref addnode!(graph::Graph{T}, node::T) where T), [`addedge!`](@ref addedge!(graph::Graph{T}, node1::T, node2::T) where T), [`removeedge!`](@ref removeedge!(graph::Graph{T}, node1::T, node2::T) where T), [`isneighbor`](@ref isneighbor(graph::Graph{T}, node1::T, node2::T) where T), [`bfs`](@ref bfs(graph::Graph{T}, source::T, destination::Union{Nothing, T} = nothing) where T), [`nodes_from_bfs`](@ref nodes_from_bfs(graph::Graph{T}, source::T;reverse::Bool = false) where T), [`shortest_path`](@ref shortest_path(graph::Graph{T}, source::T, destination::T) where T), [`nextnode_in_path`](@ref nextnode_in_path(graph::Graph{T}, source::T, destination::T, n=1) where T), [`has_cycle`](@ref has_cycle(graph::Graph{T}) where T), [`find_sum_central_node`](@ref find_sum_central_node(graph::Graph{T}, nodes::Union{Nothing, Set{T}} = nothing) where T), [`find_eccentric_central_node`](@ref find_eccentric_central_node(graph::Graph{T}, nodes::Union{Nothing, Set{T}} = nothing) where T).
 
 ```@docs
 Graph

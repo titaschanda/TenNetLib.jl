@@ -12,18 +12,10 @@
     end
 
 
-Holds the following data where `psi`
-is the MPS being optimized and `M` is the 
-MPS held constant by the ProjMPS.
-
-Inherited from `AbstractProjMPO` from `ITensorMPS.jl`.
-```
-     o--o--o--o--o--o--o--o--o--o--o <M|
-     |  |  |  |  |  |  |  |  |  |  |
-     *--*--*-      -*--*--*--*--*--* |psi>
-```
-Required for calculating projectors for a MPS. `proj` stores the projector at the current
-position (see `proj_mps`).
+Environment of the projector onto a fixed MPS `M`, used for the penalty states of excited
+states. `LR` holds the overlaps of `M` with the MPS `psi` being optimized, contracted on the
+left and on the right of the sites being updated, and `proj` the projector at the current
+position. A subtype of `AbstractProjMPO` of ITensorMPS.
 """
 mutable struct ProjMPS2 <: AbstractProjMPO
     lpos::Int
@@ -37,7 +29,7 @@ end
 #################################################################################
 
 """
-    ProjMPS2(M::MPS)::ProjMPS2
+    function ProjMPS2(M::MPS)::ProjMPS2
 
 Constructor of `ProjMPS2`.
 """
@@ -48,7 +40,7 @@ end
 #################################################################################
 
 """
-    Base.length(P::ProjMPS2)
+    function Base.length(P::ProjMPS2)
 
 Returns the length of the underlying MPS/Environment.
 """
@@ -57,7 +49,7 @@ Base.length(P::ProjMPS2) = Base.length(P.M)
 #################################################################################
 
 """
-    Base.copy(P::ProjMPS2)
+    function Base.copy(P::ProjMPS2)
 
 Shallow copy `ProjMPS2`.
 """
@@ -67,7 +59,7 @@ Base.copy(P::ProjMPS2) = ProjMPS2(P.lpos, P.rpos, P.nsite, Base.copy(P.M), Base.
 #################################################################################
 
 """
-    set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
+    function set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
 
 Set `nsite` of the `ProjMPS2` object.
 """ 
@@ -80,7 +72,7 @@ end
 #################################################################################
 
 """
-    Base.eltype(P::ProjMPS2)
+    function Base.eltype(P::ProjMPS2)
 
 Returns the element type (e.g., `Float64` or `ComplexF64`) of `ProjMPS2`.
 """
@@ -115,7 +107,7 @@ end
 #################################################################################
 
 """
-    makeL!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
+    function makeL!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
 
 Compute Left Environments for the MPS `psi` at position `k`.
 """
@@ -148,7 +140,7 @@ end
 #################################################################################
 
 """
-    makeR!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
+    function makeR!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
 
 Compute Right Environments for the MPS `psi` at position `k`.
 """
@@ -160,9 +152,9 @@ end
 #################################################################################
 
 """
-    position!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
+    function position!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
 
-Compute Left and Right Environments for the MPS `psi` at position `pos`.
+Compute Left and Right Environments for the MPS `psi` at position `k`.
 """
 function position!(P::ProjMPS2, psi::MPS, pos::Int)::ProjMPS2
     makeL!(P, psi, pos - 1)
@@ -173,7 +165,7 @@ end
 #################################################################################
 
 """
-    contract(P::ProjMPS2, v::ITensor)::ITensor
+    function contract(P::ProjMPS2, v::ITensor)::ITensor
 
 Tensor contraction with input ITensor `v` with the ProjMPS2.
 Note: This is different from `product`.
@@ -183,7 +175,7 @@ contract(P::ProjMPS2, v::ITensor)::ITensor = v * proj_mps(P)
 #################################################################################
 
 """
-    proj_mps(P::ProjMPS2)::ITensor
+    function proj_mps(P::ProjMPS2)::ITensor
 
 Compute the projector of `ProjMPS2`. It is computed once at each position and stored.
 """
@@ -213,9 +205,9 @@ end
 #################################################################################
 
 """
-    product(P::ProjMPS2, v::ITensor)::ITensor
+    function product(P::ProjMPS2, v::ITensor)::ITensor
 
-Compute the `Matrix-Vector` product between ProjMPS2 and input ITensor `v`.
+Compute the matrix-vector product between ProjMPS2 and input ITensor `v`.
 """
 function product(P::ProjMPS2, v::ITensor)::ITensor
 
@@ -242,9 +234,9 @@ end
 #################################################################################
 
 """
-    (P::ProjMPS2)(v::ITensor)
+    function (P::ProjMPS2)(v::ITensor)
 
-Compute the `Matrix-Vector` product between ProjMPS2 and input ITensor `v`.
+Compute the matrix-vector product between ProjMPS2 and input ITensor `v`.
 """
 (P::ProjMPS2)(v::ITensor) = product(P, v)
 

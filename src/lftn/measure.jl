@@ -2,12 +2,12 @@
 #################################################################################
 
 """
-    function measure(::Type{ElT} = ComplexF64, psi::AbstractLFTN, opten::ITensor)
+    function measure(::Type{T} = ComplexF64, psi::AbstractLFTN, opten::ITensor)
 
 Returns (complex / real) local expectation value (`::ComplexF64` / `::Float64`)
 of a given network `psi::AbstractLFTN`. The operator `opten::ITensor` must be single-site operator.
 
-For `ElT = Float64`, if the expectation value is complex, raises a warning!
+For `T = Float64`, a warning is printed if the expectation value is complex.
 """
 function measure(::Type{T}, psi::AbstractLFTN,
                  opten::ITensor)::T where T <: Union{ComplexF64, Float64}
@@ -44,12 +44,14 @@ measure(psi::AbstractLFTN, opten::ITensor) = measure(ComplexF64, psi, opten)
 #################################################################################
 
 """
-    function measure(::Type{ElT} = ComplexF64, psi::AbstractLFTN, opstr::String, pos::Int)
+    function measure(::Type{T} = ComplexF64, psi::AbstractLFTN, opstr::String,
+                     pos::Int)
 
 Returns (complex / real) local expectation value (`::ComplexF64` / `::Float64`) of a
-given network `psi::AbstractLFTN` for a given operator name (`opstr::String`) and a site index (`pos::Int`)
+given network `psi::AbstractLFTN` for a given operator name (`opstr::String`) and a site
+index (`pos::Int`).
 
-For `ElT = Float64`, if the expectation value is complex, raises a warning!
+For `T = Float64`, a warning is printed if the expectation value is complex.
 """
 measure(::Type{T}, psi::AbstractLFTN, opstr::String,
         pos::Int) where T <: Union{ComplexF64, Float64} =
@@ -61,7 +63,8 @@ measure(psi::AbstractLFTN, opstr::String, pos::Int) =
 #################################################################################
 
 """
-    function measure(::Type{ElT} = ComplexF64, psi::AbstractLFTN, opstr::String; kwargs...)
+    function measure(::Type{T} = ComplexF64, psi::AbstractLFTN, opstr::String;
+                     sites = 1 : numsites(psi))
 
 Returns (complex / real) local expectation values (`::Vector{ComplexF64}` / `::Vector{Float64}`)
 of a given network `psi::AbstractLFTN` for a given operator name (`opstr::String`) at all the sites.
@@ -69,7 +72,7 @@ of a given network `psi::AbstractLFTN` for a given operator name (`opstr::String
 Optionally, for specific sites, keyword argument `sites` can be specified, e.g.,
 `sites = [1, 2, 3]`.
 
-For `ElT = Float64`, if the expectation value is complex, raises a warning!
+For `T = Float64`, a warning is printed if the expectation value is complex.
 """
 function measure(::Type{T}, psi::AbstractLFTN, opstr::String;
                  kwargs...) where T <: Union{ComplexF64, Float64}
@@ -84,25 +87,28 @@ measure(psi::AbstractLFTN, opstr::String; kwargs...) =
 #################################################################################
 
 """
-    function measure(::Type{ElT} = ComplexF64, psi::AbstractLFTN, optens::Vector{ITensor})
+    function measure(::Type{T} = ComplexF64, psi::AbstractLFTN,
+                     optens::Vector{ITensor})
 
 Returns (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`)
 of a given network `psi::AbstractLFTN` for a given vector of single-site operators
-(`optens::Vector{ITensor}`).
+(`optens::Vector{ITensor}`), i.e., ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle``. Operators on the
+same site are multiplied in the given order. No Jordan-Wigner strings are added: for
+fermionic operators, use the method with `oppairs`.
 
-For `ElT = Float64`, if the expectation value is complex, raises a warning!
+For `T = Float64`, a warning is printed if the expectation value is complex.
 """
 function measure(::Type{T}, psi::AbstractLFTN,
                  optens::Vector{ITensor})::T where T <: Union{ComplexF64, Float64}
 
-    sitenodes = Set{LFTNNode}()
+    opnodes = Set{LFTNNode}()
     for o in optens
         node = findnode(psi, o)
         isnothing(node) && error("`measure()`: Error in operator tensors !!")
-        push!(sitenodes, node)
+        push!(opnodes, node)
     end
 
-    oc = find_eccentric_central_node(psi.graph, sitenodes)
+    oc = find_eccentric_central_node(psi.graph, opnodes)
     orthogonalize!(psi, oc; normalize = false, cutoff = 0.0)
 
     # Dense operators on a network with QNs: measure a dense copy of the network
@@ -128,22 +134,25 @@ measure(psi::AbstractLFTN, optens::Vector{ITensor}) = measure(ComplexF64, psi, o
 #################################################################################
 
 """
-    function measure(::Type{ElT} = ComplexF64, psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
+    function measure(::Type{T} = ComplexF64, psi::AbstractLFTN,
+                     oppairs::Vector{Pair{String, Int}};
                      isfermions::Bool = true)
 
 Returns (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`) of
 a given network `psi::AbstractLFTN`. `oppairs::Vector{Pair{String, Int}}` contains pairs of operator
 names (`String`) and site locations (`Int`).
-E.g., for <ψ|OᵢOⱼOₖ... |ψ>, `oppairs = ["O" => i, "O" => j, "O" => k,...]`.
+For example, ``\\langle\\psi| O_i O_j O_k \\cdots |\\psi\\rangle`` is given by
+`oppairs = ["O" => i, "O" => j, "O" => k, ...]`.
 
 Fermionic JW strings are added automatically for fermionic operators if
 `isfermions::Bool = true` (default).
 
-For `ElT = Float64`, if the expectation value is complex, raises a warning!
+For `T = Float64`, a warning is printed if the expectation value is complex.
 
 #### Example:
-    valueC = measure(psi, ["Cdag" => 2, "C" => 6, "Cdag" => 9, "C" => 12])
-    valueR = measure(Float64, psi, ["Cdag" => 2, "C" => 6, "Cdag" => 9, "C" => 12])
+    measure(psi, ["Sz" => 1, "Sz" => 7])
+    measure(psi, ["Cdagup" => 2, "Cup" => 9])            # Jordan-Wigner strings added
+    measure(Float64, psi, ["Cdagup" => 2, "Cup" => 9])   # real part
 """
 function measure(::Type{T}, psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
                  isfermions::Bool = true)::T where T <: Union{ComplexF64, Float64}

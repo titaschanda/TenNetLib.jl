@@ -1,12 +1,118 @@
-/* Figures: on a light card, so that they read in the dark themes too */
+/* Figures: centered, on a light card, so that they read in the dark themes too */
 .content img[src*="figures/"] {
+    display: block;
+    margin: 0.5em auto 0.4em auto;
     background: #ffffff;
     border-radius: 6px;
     padding: 8px;
     max-width: 100%;
+    height: auto;
 }
 
-/* Tables of figures */
-.content table img {
-    max-height: 420px;
+/* Captions: the emphasized text written right after a figure, in the same paragraph */
+.content p:has(> img[src*="figures/"]) {
+    text-align: center;
+    margin-bottom: 1.5em;
+}
+.content p:has(> img[src*="figures/"]) > em {
+    display: block;
+    max-width: 90%;
+    margin: 0 auto;
+    font-size: 0.9em;
+    font-style: normal;
+    opacity: 0.75;
+}
+
+/* Short inline code spans are not broken across lines */
+.content p code, .content li code {
+    white-space: nowrap;
+}
+
+/* Code in headings is not drawn as a heavy box */
+.content h1 code, .content h2 code, .content h3 code {
+    background: none;
+    padding: 0;
+    font-size: 0.9em;
+    font-weight: normal;
+}
+
+/* All tables span the width of the text */
+.content table > tbody {
+    display: table;
+    width: 100%;
+}
+/* In tables, code in the first column (a function or a form) stays on one line */
+.content td:first-child code {
+    white-space: nowrap;
+}
+
+/* Bold text: the theme's weight 600 is barely visible with Lato */
+.content strong {
+    font-weight: 700;
+}
+.content pre code.language-text {
+    white-space: pre-wrap;
+}
+
+/* The copy button of a code block does not cover the code */
+.content pre {
+    padding-right: 2.5em;
+}
+
+/* Section headings inside docstrings ("Arguments:", "Example:", ...), which Documenter renders
+   as a paragraph with only a <strong> in it */
+.content .docstring p > strong:only-child,
+.content .docstring h4 {
+    display: block;
+    margin-top: 0.6em;
+    font-size: 0.8em;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.7;
+}
+.content .docstring p > strong:only-child code {
+    text-transform: none;
+}
+
+
+/* Landing page: the lead paragraph above the figure */
+.content p:has(+ p > img[src*="landing.svg"]) {
+    font-size: 1.2em;
+    line-height: 1.5;
+}
+
+/* Landing page: the lists under "Capabilities" and "Where to start" as a grid of cards */
+.content h2#Capabilities + ul,
+.content h2#Which-page-to-read + ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15em, 1fr));
+    gap: 0.9em;
+    list-style: none;
+    margin: 1em 0 1.5em 0;
+    padding: 0;
+}
+.content h2#Capabilities + ul > li,
+.content h2#Which-page-to-read + ul > li {
+    margin: 0;
+    padding: 0.8em 1em;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 8px;
+    font-size: 0.95em;
+    line-height: 1.45;
+}
+.content h2#Capabilities + ul > li strong:first-child,
+.content h2#Which-page-to-read + ul > li strong:first-child {
+    display: block;
+    margin-bottom: 0.35em;
+    font-size: 1.05em;
+}
+
+/* Landing page: the "Next" link as a button */
+.content p > strong:only-child > a[href^="getting_started"] {
+    display: inline-block;
+    padding: 0.5em 1.2em;
+    border-radius: 6px;
+    background: #3d6fb6;
+    color: #ffffff;
 }

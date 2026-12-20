@@ -186,9 +186,11 @@ end
 #################################################################################
 
 """
-    _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}}, graph::Graph{N},
-                   nodesites::Dict{N, Vector{Int}}, root::N, linktags::Function;
-                   cutoff::Float64, maxdim::Int)::Dict{N, ITensor} where {T, N}
+    function _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}},
+                            graph::Graph{N},
+                            nodesites::Dict{N, Vector{Int}}, root::N,
+                            linktags::Function;
+                            cutoff::Float64, maxdim::Int)::Dict{N, ITensor} where {T, N}
 
 Internal helper function: the tensors of the operator `os` on the loop-free `graph`, with the
 sites `nodesites[node]` on each node. `linktags(node)` gives the tags of the link between

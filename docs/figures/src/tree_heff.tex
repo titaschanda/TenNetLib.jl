@@ -1,0 +1,26 @@
+% The effective Hamiltonian at the node (2,1) of a BTTN of 8 sites, applied to a tensor v
+% (on top): the environments E1, E2 (the subtrees below the node) and E3 (the rest of the
+% tree), and the tensor W of the operator on the node. Each environment has three legs: a
+% link of the network (to v), a link of the operator (to W), and a link of the conjugate
+% network (open). The links to E3 go around E2.
+\begin{tikzpicture}[x = 0.9cm, y = 0.62cm]
+  \tikzset{blk/.style = {env, minimum height = 30mm, minimum width = 9mm}}
+  \node[blk] (e1) at (-2, 2) {$E_1$};
+  \node[blk] (e2) at (2, 2) {$E_2$};
+  \node[blk] (e3) at (4.6, 2) {$E_3$};
+  \node[ctensor, minimum size = 8mm, font = \small] (v) at (0, 4) {$v$};
+  \node[op, minimum size = 6mm] (w) at (0, 2) {};
+  \node[font = \small, anchor = north west] at (w.south east) {$W$};
+  % links of the network and of the operator to E1 and E2
+  \draw[bond] (v) -- (v -| e1.east);
+  \draw[bond] (v) -- (v -| e2.west);
+  \draw[bond, tnpurple] (w) -- (w -| e1.east);
+  \draw[bond, tnpurple] (w) -- (w -| e2.west);
+  % links to E3, around E2
+  \draw[bond] (v) -- (0, 5.0) -- (4.6, 5.0) -- (e3.north);
+  \draw[bond, tnpurple] (w) -- (0, -0.95) -- (4.6, -0.95) -- (e3.south);
+  % open legs
+  \draw[bond] (e1.east |- 0, 0) -- (-0.9, 0) -- (-0.9, -0.5);
+  \draw[bond] (e2.east |- 0, 0) -- (3.0, 0) -- (3.0, -0.5);
+  \draw[bond] (e3.east |- 0, 0) -- (5.6, 0) -- (5.6, -0.5);
+\end{tikzpicture}

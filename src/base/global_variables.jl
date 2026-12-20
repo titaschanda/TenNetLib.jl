@@ -5,7 +5,7 @@
     const _Float64_threshold = Ref{Float64}(1e-15)
 
 Holds threshold for floating point calculations. In most cases, any number below this will be
-treated zero. E.g., in `cutoff`.
+treated as zero. E.g., in `cutoff`.
 """
 const _Float64_threshold = Ref{Float64}(1e-15)
 
@@ -14,7 +14,7 @@ const _Float64_threshold = Ref{Float64}(1e-15)
     function Float64_threshold(threshold::Float64)
 
 Returns threshold for floating point calculations. In most cases, any number below this will be
-treated zero. E.g., in `cutoff`. Default: `1e-15`.
+treated as zero. E.g., in `cutoff`. Default: `1e-15`.
 
 Optionally, change the threshold as per the input `threshold`.
 """
@@ -61,8 +61,13 @@ Note: All other forms of parallelization are switched off inside the loop body, 
 parallel loop is being executed.
 
 #### Example:
-    @threaded_loop for i = 1 : N
-        # Do stuff in parallel
+    total = Ref(0.0)
+    lk = ReentrantLock()
+    @threaded_loop for ii = 1 : 100
+        x = sqrt(ii)
+        lock(lk) do
+            total[] += x
+        end
     end
 """
 macro threaded_loop(code)

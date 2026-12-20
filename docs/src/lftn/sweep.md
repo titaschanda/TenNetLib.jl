@@ -1,18 +1,11 @@
-# Sweeping through the network
+# Sweeps of loop-free networks
 
-At a lower level of abstraction, TenNetLib.jl allows to control each fullsweep manually to
-update `StateEnvs`.
-
-The data after each fullsweep are stored in the same [`SweepData`](@ref) as for MPS. For
-loop-free tensor networks, only `sweepcount`, `maxchi` and `energy` are filled.
-
-## `sweeppath`
+A sweep updates the nodes along a path, and then along the reversed path. The data of each
+sweep is recorded in a [`SweepData`](@ref), as for an MPS.
 
 ```@docs
 default_sweeppath
 ```
-
-## Perform a fullsweep
 
 ```@docs
 fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData; kwargs...)

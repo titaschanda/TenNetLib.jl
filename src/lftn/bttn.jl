@@ -44,7 +44,7 @@ end
 #################################################################################
 
 """
-    Base.copy(psi::BTTN)
+    function Base.copy(psi::BTTN)
 
 Shallow copy of `BTTN`.
 """
@@ -191,20 +191,9 @@ is then no longer that of a `BTTN`: use it with `random_lftn` and `LFTNO`.
  - `::Dict{Int, LFTNNode}`: Maps each site to the corresponding node.
 
 #### Example:
-```
-graph, sitenodes = binary_tree_graph(32)
-
-sitenodes[1] == (1,1) # true
-sitenodes[2] == (1,1) # true
-sitenodes[3] == (1,2) # true
-sitenodes[4] == (1,2) # true
-sitenodes[31] == (1,16) # true
-sitenodes[32] == (1,16) # true
-
-# A ninth site on a new top node (3, 1), joined to the top nodes (2, 1) and (2, 2)
-graph, sitenodes = binary_tree_graph(8; topsites = 1)
-sitenodes[9] == (3, 1) # true
-```
+    graph, site_to_node = binary_tree_graph(16)
+    # a 17th site on a new top node, linked to the two former top nodes
+    graph, site_to_node = binary_tree_graph(16; topsites = 1)
 """
 function binary_tree_graph(numsites::Int;
                            topsites::Int = 0)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
@@ -215,13 +204,13 @@ function binary_tree_graph(numsites::Int;
     if topsites < 0
         error("`binary_tree_graph()`: `topsites` must not be negative !!")
     end
-    graph, sitenodes = _binary_tree_graph(numsites)
+    graph, site_to_node = _binary_tree_graph(numsites)
     if topsites > 0
         numlayers = maximum(node[1] for node in graph.nodes)
-        insert_node!(graph, sitenodes, (numlayers + 1, 1), (numlayers, 1), (numlayers, 2);
+        insert_node!(graph, site_to_node, (numlayers + 1, 1), (numlayers, 1), (numlayers, 2);
                      sites = collect(numsites + 1 : numsites + topsites))
     end
-    return graph, sitenodes
+    return graph, site_to_node
 end
 
 function _binary_tree_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
@@ -230,7 +219,7 @@ function _binary_tree_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFT
     pow2numsites = length(site_positions)
     numlayers = trailing_zeros(pow2numsites)
 
-    sitenodes = Dict{Int, LFTNNode}()
+    site_to_node = Dict{Int, LFTNNode}()
     graph = Graph{LFTNNode}()
 
     sitecount = 1
@@ -238,28 +227,28 @@ function _binary_tree_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFT
     # Up to 4 sites: two nodes (1, 1) and (1, 2) that hold all the sites
     if numlayers == 2
         for nn = 1 : 2, jj = 1 : site_positions[2*nn-1] + site_positions[2*nn]
-            sitenodes[sitecount] = (1, nn)
+            site_to_node[sitecount] = (1, nn)
             sitecount += 1
         end
         addedge!(graph, (1, 1), (1, 2))
-        return graph, sitenodes
+        return graph, site_to_node
     end
 
     for ll = 1 : numlayers-2, nn = 1 : pow2numsites >> ll
         if ll == 1 && (site_positions[2*nn-1] == 0 || site_positions[2*nn] == 0)
-            sitenodes[sitecount] = (ll+1, (nn+1)÷2)
+            site_to_node[sitecount] = (ll+1, (nn+1)÷2)
             sitecount += 1
             continue
         elseif ll == 1
-            sitenodes[sitecount] = (ll, nn)
+            site_to_node[sitecount] = (ll, nn)
             sitecount += 1
-            sitenodes[sitecount] = (ll, nn)
+            site_to_node[sitecount] = (ll, nn)
             sitecount += 1
         end
         addedge!(graph, (ll, nn), (ll+1, (nn+1)÷2))
     end
     addedge!(graph, (numlayers-1, 1), (numlayers-1, 2))
-    return graph, sitenodes
+    return graph, site_to_node
 end
 
 #################################################################################
@@ -269,16 +258,26 @@ end
                          numclean::Int = 100) where T
 
 Returns a `BTTN` with random elements on the graph given by `binary_tree_graph`, from the site
-`Index`s `sites`, the initial bond dimension `linkdims` and (optional) global QN sector `qn`.
+indices `sites`, the initial bond dimension `linkdims` and (optional) global QN sector `qn`.
 Automatically handles situations where the number of sites is not a power of 2.
+
+#### Named arguments and their default values:
+ - `linkdims::Int` (required): Initial bond dimension.
+ - `qn::QN = QN()`: Global QN sector.
+ - `numclean::Int = 100`: Number of passes that bring the link dimensions of a QN-conserving
+   network close to `linkdims`. Not used without QNs.
 
 **Note**: For QN conserving networks, the bond dimension might be off by one or two from
 `linkdims`.
+
+#### Example:
+    sites = siteinds("S=1/2", 16; conserve_qns = true)
+    psi = random_bttn(sites; linkdims = 16, qn = QN("Sz", 0))
 """
 function random_bttn(sites::Vector{Index{T}}; linkdims::Int, qn::QN = QN(),
                      numclean::Int = 100)::BTTN{T} where T
-    graph, sitenodes = binary_tree_graph(length(sites))
-    tensors, center_node = _random_lftn_tensors("random_bttn", sites, graph, sitenodes,
+    graph, site_to_node = binary_tree_graph(length(sites))
+    tensors, center_node = _random_lftn_tensors("random_bttn", sites, graph, site_to_node,
                                                 linkdims, qn, numclean)
     psi = BTTN(sites, graph, tensors, LFTNNode())
     orthogonalize!(psi, center_node; full = true, normalize = true, cutoff = 0.0,

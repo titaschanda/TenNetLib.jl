@@ -232,31 +232,30 @@ With QNs, a gate that changes the QNs (e.g., `op("S+", sites, 3)`) also changes 
 also holds the node of that `Index`.
 
 For fermions, the gates must contain the Jordan-Wigner strings (e.g., `"F"` on the sites
-between `i` and `j` for the hopping `c†_i c_j`), as for an `MPS` in ITensors.
+between `i` and `j` for the hopping ``c^\\dagger_i c_j``), as for an `MPS` in ITensors.
 
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `normalize::Bool = false`: Whether to normalize the result.
 
 #### Return values:
  - `::AbstractLFTN`: The new network. Its orthogonality center is on the last subtree.
 
 #### Example:
-    sites = siteinds("S=1/2", 8; conserve_qns = true)
-    psi = random_bttn(sites; linkdims = 16, qn = QN("Sz", 0))
-    # One step of a Trotter circuit for the Heisenberg chain
-    dt = 0.05
+    # psi: a network on the sites `sites`
+    # one second-order Trotter step of the Heisenberg chain
     gates = ITensor[]
-    for jj = 1 : 7
-        hj = op("Sz", sites, jj) * op("Sz", sites, jj + 1) +
-             0.5 * op("S+", sites, jj) * op("S-", sites, jj + 1) +
-             0.5 * op("S-", sites, jj) * op("S+", sites, jj + 1)
-        push!(gates, exp(-im * dt * hj))
+    for j = 1 : N - 1
+        h = op("Sz", sites, j) * op("Sz", sites, j + 1) +
+            0.5 * op("S+", sites, j) * op("S-", sites, j + 1) +
+            0.5 * op("S-", sites, j) * op("S+", sites, j + 1)
+        push!(gates, exp(-0.5im * dt * h))
     end
-    psi = apply(gates, psi; maxdim = 32, cutoff = 1e-10)
+    append!(gates, reverse(gates))
+    psi = apply(gates, psi; maxdim = 64, cutoff = 1e-12)
 """
 function ITensors.product(o::ITensor, psi::AbstractLFTN; kwargs...)::AbstractLFTN
     phi = copy(psi)
@@ -278,7 +277,7 @@ end
     function ITensors.apply(H::AbstractLFTNO, psi::AbstractLFTN; kwargs...)
 
 Applies the operator `H` (an `LFTNO` or a `BTTNO`) to the network `psi`, and returns
-`H|psi>` as a new network of the same type. `H` and `psi` must have the same structure and
+``H|\\psi\\rangle`` as a new network of the same type. `H` and `psi` must have the same structure and
 sites. As in ITensors, `apply` is the same function as `product`.
 
 Taking the root of `H` (the central node of the graph for an `LFTNO`, the top node
@@ -295,19 +294,16 @@ of SVDs from the root truncates every link with `cutoff` and `maxdim`.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `normalize::Bool = false`: Whether to normalize the result.
 
+#### Return values:
+ - `::AbstractLFTN`: ``H|\\psi\\rangle``, a new network of the same type and structure as `psi`.
+
 #### Example:
-    sites = siteinds("S=1/2", 16; conserve_qns = true)
-    psi = random_bttn(sites; linkdims = 16, qn = QN("Sz", 0))
-    os = OpStrings()
-    for ii = 1 : 15, jj = ii + 1 : 16
-        os += 1.0 / (jj - ii)^2, "Sz" => ii, "Sz" => jj
-    end
-    H = BTTNO(os, psi)
-    phi = apply(H, psi; maxdim = 64, cutoff = 1e-12)
-    inner(psi, phi) ≈ inner(psi, H, psi) # true
+    # psi: a network; H: an LFTNO or a BTTNO with the structure of psi
+    Hpsi = apply(H, psi; maxdim = 64, cutoff = 1e-12)
+    variance = norm(Hpsi)^2 - real(inner(psi, H, psi))^2
 """
 function ITensors.product(H::AbstractLFTNO, psi::AbstractLFTN; kwargs...)::AbstractLFTN
 

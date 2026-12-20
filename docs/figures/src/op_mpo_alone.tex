@@ -1,0 +1,12 @@
+% An MPO: one tensor on each site, joined in a chain by the links of the operator. The double
+% leg of each site stands for its two indices, incoming and outgoing.
+\begin{tikzpicture}[x = 1.3cm, y = 1cm]
+  \foreach \i in {1, ..., 8} {
+    \coordinate (h\i) at (\i, 0);
+    \draw[opleg] (h\i) -- ++(0, -0.75) node[sitelabel, below] {$\i$};
+  }
+  \foreach \i [evaluate = \i as \j using int(\i + 1)] in {1, ..., 7}
+    \draw[bond] (h\i) -- (h\j);
+  \path (h4) -- node[above = 2pt, font = \small] {$D$} (h5);
+  \foreach \i in {1, ..., 8} \node[optensor] at (h\i) {};
+\end{tikzpicture}

@@ -80,7 +80,7 @@ end
 """
     function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
 
-Returns `H|phi>` as an MPS, directly from the terms of the `CouplingModel`. The basis is found
+Returns ``H|\\phi\\rangle`` as an MPS, directly from the terms of the `CouplingModel`. The basis is found
 from the environments between a random MPS and `phi` (randomize-then-orthogonalize).
 
 #### Named arguments and their default values:
@@ -134,9 +134,10 @@ end
 """
     function applyH(P, phi::MPS; kwargs...)::MPS
 
-Returns `H|phi>` as an MPS, where `P` is an environment. Needed only for Global Subspace
-Expansion, so it is optional for user-defined environments. GSE calls a user-defined
-method with `maxdim` and `cutoff` only.
+Returns ``H|\\phi\\rangle`` as an MPS, where `P` is an environment: `ProjMPO`, `ProjMPOSum2`,
+`ProjCouplingModel`, `ProjPenalty`, or a user-defined one that defines `applyH`. Needed only
+for Global Subspace Expansion, so it is optional for user-defined environments. GSE calls a
+user-defined method with `maxdim` and `cutoff` only.
 
 #### Named arguments and their default values:
  - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond/link dimension of the resulting MPS.

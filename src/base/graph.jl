@@ -32,8 +32,7 @@ Graph{T}() where T = Graph{T}(Set{T}(), Dict{T, Set{T}}())
     function Graph{T}(nodes::Set{T}) where T
     function Graph{T}(nodes::Vector{T}) where T
 
-Constructor of `Graph` with a list of nodes and empty edges.
- - `nodes`: Initial nodes.
+Constructor of a `Graph` with the given `nodes` and no edges.
 """
 Graph{T}(nodes::Set{T}) where T = 
     Graph{T}(nodes, Dict(key => Set{T}() for key in nodes))
@@ -60,7 +59,7 @@ end
 """
     function Base.getindex(graph::Graph{T}, node::T) where T
 
-Returns the `edges` for a given `node::T` as an index. 
+Returns the set of neighbors of `node`.
 """
 Base.getindex(graph::Graph{T}, node::T) where T =
     Base.getindex(graph.edges, node)
@@ -110,7 +109,7 @@ Base.:(==)(graph1::Graph{T}, graph2::Graph{T}) where T =
 """
     function getnodes(graph::Graph{T}) where T
 
-Returns (shallow copy of) nodes in the `Graph`.
+Returns a shallow copy of the set of nodes of the `Graph`.
 """
 getnodes(graph::Graph{T}) where T = copy(graph.nodes)
 
@@ -203,7 +202,7 @@ end
 
 Performs a BFS starting from the node `source` (and optionally, to the `destination`).
 
-#### Return values
+#### Return values:
  - `::Dict{T, Int}`: Distances of nodes (key) in the BFS path.
  - `::Dict{T, T}`: Parents of nodes (key) in the BFS path.
 """
@@ -245,7 +244,6 @@ end
 """
     function nodes_from_bfs(graph::Graph{T}, source::T;
                             reverse::Bool = false) where T
-
     function nodes_from_bfs(graph::Graph{T}, source::T,
                             destinations::Union{Set{T}, Vector{T}};
                             reverse::Bool = false) where T
@@ -336,8 +334,8 @@ nextnode_in_path(graph::Graph{T}, source::T, destination::T, n=1) where T =
 #################################################################################
 
 """
-    _has_cycle_dfs(graph::Graph{T}, node::T, parents::Union{Nothing, T}, 
-                   visited::Dict{T, Bool})::Bool where T
+    function _has_cycle_dfs(graph::Graph{T}, node::T, parents::Union{Nothing, T},
+                            visited::Dict{T, Bool})::Bool where T
 
 Internal helper function to check whether a `Graph` has cycles/loops in it.
 """
@@ -388,8 +386,8 @@ _is_connected(graph::Graph{T}) where T =
     function find_sum_central_node(graph::Graph{T}, nodes::Set{T}) where T
     function find_sum_central_node(graph::Graph{T}, nodes::Vector{T}) where T
 
-Finds the sum central node of a `Graph`. Optionally, when `nodes` is
-specified, finds the central node with respect to the `nodes`.
+Finds the node with the smallest sum of distances to all nodes of a `Graph`, or to the given
+`nodes`. Raises an error if the graph is empty, not connected or has loops.
 """
 function find_sum_central_node(graph::Graph{T},
                                nodes::Union{Nothing, Set{T}} = nothing) where T
@@ -423,8 +421,9 @@ find_sum_central_node(graph::Graph{T}, nodes::Vector{T}) where T =
     function find_eccentric_central_node(graph::Graph{T}, nodes::Set{T}) where T
     function find_eccentric_central_node(graph::Graph{T}, nodes::Vector{T}) where T
 
-Finds the eccentric central node of a `Graph`. Optionally, when `nodes` is specified, finds
-the central node with respect to the `nodes`.
+Finds the node whose largest distance (eccentricity) to all nodes of a `Graph`, or to the
+given `nodes`, is smallest. Raises an error if the graph is empty, not connected or has
+loops.
 """
 function find_eccentric_central_node(graph::Graph{T},
                                      nodes::Union{Nothing, Set{T}} = nothing) where T
@@ -451,5 +450,31 @@ end
 
 find_eccentric_central_node(graph::Graph{T}, nodes::Vector{T}) where T =
     find_eccentric_central_node(graph, Set(nodes))
+
+#################################################################################
+
+"""
+    function Base.show(io::IO, graph::Graph)
+
+Prints the number of nodes and links of a `Graph`, and, in the REPL, its links when there
+are at most 30 of them.
+"""
+function Base.show(io::IO, graph::Graph)
+    numlinks = sum(length, values(graph.edges); init = 0) ÷ 2
+    print(io, "Graph with ", length(graph.nodes), " nodes and ", numlinks, " links")
+end
+
+function Base.show(io::IO, ::MIME"text/plain", graph::Graph{T}) where T
+    show(io, graph)
+    links = Tuple{T, T}[]
+    for node in sort(collect(graph.nodes)), x in sort(collect(graph[node]))
+        node < x && push!(links, (node, x))
+    end
+    if length(links) <= 30
+        for (a, b) in links
+            print(io, "\n  ", a, " — ", b)
+        end
+    end
+end
 
 #################################################################################

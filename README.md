@@ -1,1 +1,147 @@
-docs/src/index.md
+# TenNetLib.jl
+
+A Tensor Network Library (TenNetLib.jl) built on top of [ITensors.jl](https://github.com/ITensor/ITensors.jl) and [ITensorMPS.jl](https://github.com/ITensor/ITensorMPS.jl) for quantum many-body problems.
+
+| **Build Status** | **Documentation** |
+|:----------------:|:-----------------:|
+| [![Build Status](https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml?query=branch%3Amain) | [![](https://img.shields.io/badge/docs-dev-blue.svg)](https://titaschanda.github.io/TenNetLib.jl/dev/) |
+
+TenNetLib.jl is a Julia library of tensor network algorithms for quantum many-body problems.
+It works with the tensors, site indices and matrix product states of ITensors.jl and
+ITensorMPS.jl. The source code is on [GitHub](https://github.com/titaschanda/TenNetLib.jl), and
+the documentation is [here](https://titaschanda.github.io/TenNetLib.jl/dev/). TenNetLib.jl
+requires Julia 1.10 or later.
+
+## Features
+
+Matrix product states (MPS):
+ - ground and excited states by single-site and two-site DMRG, with noise or with Global
+   Subspace Expansion (GSE),
+ - real- and imaginary-time evolution by the time-dependent variational principle (TDVP), with
+   single-site, two-site or dynamic updates,
+ - expectation values of products of operators, with Jordan-Wigner strings for fermions added
+   automatically, entanglement entropies, and entanglement spectra resolved by symmetry sector.
+
+Loop-free tensor networks (LFTN), i.e., tensor networks on graphs without loops, such as binary
+trees (`BTTN`), fork tensor networks or stars, with physical sites on any node:
+ - ground and excited states by single-site DMRG with subspace expansion,
+ - application of gates and of operators,
+ - expectation values of products of operators.
+
+Hamiltonians are written once, as `OpStrings`, and converted to an `MPO`, to a
+`CouplingModel` (a list of terms that can be applied in parallel), or to an `LFTNO`/`BTTNO`
+(an operator with the structure of a loop-free tensor network). All of them work with
+QN-conserving site indices.
+
+Every algorithm can be run with one function call, or step by step down to a single local
+update. User-defined environments can be used with `StateEnvs` and everything built on it
+(`dmrg!`, `TDVPEngine`, sweeps and local updates), and user-defined solvers with sweeps and
+local updates.
+
+## Installation
+
+TenNetLib.jl is registered in the Julia General Registry. Install it together with
+ITensors.jl and ITensorMPS.jl:
+
+```
+julia> ]
+pkg> add ITensors ITensorMPS TenNetLib
+```
+
+## Examples
+
+Ground state of the Heisenberg chain of $N$ spins $1/2$,
+
+$$
+H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
+  = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \frac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right],
+$$
+
+by two-site DMRG with an MPS:
+
+```julia
+using ITensors, ITensorMPS, TenNetLib
+
+let
+    N = 32
+    sites = siteinds("S=1/2", N; conserve_qns = true)
+
+    os = OpStrings()
+    for j = 1 : N - 1
+        os += 1.0, "Sz" => j, "Sz" => j + 1
+        os += 0.5, "S+" => j, "S-" => j + 1
+        os += 0.5, "S-" => j, "S+" => j + 1
+    end
+    H = MPO(os, sites)
+
+    neel = [isodd(n) ? "Up" : "Dn" for n = 1 : N]
+    psi0 = random_mps(sites, neel; linkdims = 4)
+
+    params = DMRGParams(; maxdim = [32, 64, 128], nsweeps = [5, 5, 5], cutoff = 1e-12)
+    energy, psi = dmrg2(psi0, H, params)
+end
+```
+
+The same ground state with a binary tree tensor network (`BTTN`). The Hamiltonian becomes a
+`BTTNO`, an operator on the same binary tree, and the bond dimension grows by subspace
+expansion while the noise is switched on:
+
+```julia
+using ITensors, ITensorMPS, TenNetLib
+
+let
+    N = 32
+    sites = siteinds("S=1/2", N; conserve_qns = true)
+
+    os = OpStrings()
+    for j = 1 : N - 1
+        os += 1.0, "Sz" => j, "Sz" => j + 1
+        os += 0.5, "S+" => j, "S-" => j + 1
+        os += 0.5, "S-" => j, "S+" => j + 1
+    end
+
+    psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+    H = BTTNO(os, psi0)
+
+    params = DMRGParams(; maxdim = [16, 32, 64], nsweeps = [5, 5, 5], cutoff = 1e-12,
+                        noise = [1e-3, 1e-5, 1e-7], noisedecay = 2.0,
+                        disable_noise_after = [4, 4, 3])
+    energy, psi = dmrg1(psi0, H, params)
+end
+```
+
+## Documentation
+
+ - [Getting started](https://titaschanda.github.io/TenNetLib.jl/dev/getting_started/): the main objects of the library and how they
+   fit together.
+ - **Tutorials**: [DMRG with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/dmrg/),
+   [time evolution with TDVP](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/tdvp/),
+   [building loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_networks/),
+   [DMRG on loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_dmrg/) and
+   [fermions](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/fermions/).
+ - **How-to guides**: [choosing the parameters](https://titaschanda.github.io/TenNetLib.jl/dev/howto/parameters/),
+   [writing Hamiltonians](https://titaschanda.github.io/TenNetLib.jl/dev/howto/operators/),
+   [tasks with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/howto/mps/) and
+   [tasks with loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/howto/lftn/).
+ - **Advanced topics**: the layers of abstraction, environments and how to write new ones,
+   tensor network operators and their application, solvers, and threads.
+ - [Troubleshooting](https://titaschanda.github.io/TenNetLib.jl/dev/troubleshooting/), the **API reference**, and the
+   [changelog](https://titaschanda.github.io/TenNetLib.jl/dev/changelog/).
+
+## Citing
+
+If you use TenNetLib.jl in your work, please cite the repository,
+[github.com/titaschanda/TenNetLib.jl](https://github.com/titaschanda/TenNetLib.jl), and
+ITensor, on which it is built:
+
+M. Fishman, S. R. White and E. M. Stoudenmire, *The ITensor Software Library for Tensor
+Network Calculations*, [SciPost Phys. Codebases 4 (2022)](https://scipost.org/10.21468/SciPostPhysCodeb.4).
+
+## Found an issue or bug?
+
+> "Beware of bugs in the above code; I have only proved it correct, not tried it."
+>    -- Donald Knuth
+
+If you find bugs or mistakes of any kind, please let us know by adding an issue to the
+[GitHub issue tracker](https://github.com/titaschanda/TenNetLib.jl/issues).
+You are also welcome to submit a [pull request](https://github.com/titaschanda/TenNetLib.jl/pulls).

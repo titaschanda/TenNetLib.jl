@@ -36,7 +36,7 @@ Base.:(==)(obj1::LFTNLink, obj2::LFTNLink) =
     abstract type AbstractLFTN{T}
 
 Supertype of the loop-free tensor networks `LFTN` (any loop-free graph) and `BTTN` (binary
-tree). `T` is the storage type of the site `Index`s: `Int` for dense and `QNBlocks` for
+tree). `T` is the storage type of the site indices: `Int` for dense and `QNBlocks` for
 QN-conserving ones.
 
 Every subtype has the fields of `LFTN`: `sites`, `graph`, `tensors`, `orthocenter` and

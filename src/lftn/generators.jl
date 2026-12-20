@@ -86,9 +86,9 @@ end
 
 #################################################################################
 
-# Checks the sites, the loop-free `graph` and the node `sitenodes[n]` of each site `n`
+# Checks the sites, the loop-free `graph` and the node `site_to_node[n]` of each site `n`
 function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::Graph{LFTNNode},
-                               sitenodes::Dict{Int, LFTNNode})::Nothing
+                               site_to_node::Dict{Int, LFTNNode})::Nothing
 
     numsites = length(sites)
     for b = 1 : numsites
@@ -97,16 +97,16 @@ function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::Gra
         end
     end
 
-    if length(sitenodes) != numsites
-        error("""`$fname()`: Size mismatch between `sites` and `sitenodes` !!""")
+    if length(site_to_node) != numsites
+        error("""`$fname()`: Size mismatch between `sites` and `site_to_node` !!""")
     end
 
     for b = 1 : numsites
-        if !(b in keys(sitenodes))
-            error("""`$fname()`: `sitenodes` does not have site "$b" !!""")
+        if !(b in keys(site_to_node))
+            error("""`$fname()`: `site_to_node` does not have site "$b" !!""")
         end
-        if !(sitenodes[b] in graph.nodes)
-            error("""`$fname()`: `sitenodes["$b"]` does not exist in `graph` !!""")
+        if !(site_to_node[b] in graph.nodes)
+            error("""`$fname()`: `site_to_node["$b"]` does not exist in `graph` !!""")
         end
     end
 
@@ -124,7 +124,7 @@ function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::Gra
 
     # A leaf without sites has nothing to hold
     for node in graph.nodes
-        if length(graph[node]) == 1 && !(node in values(sitenodes))
+        if length(graph[node]) == 1 && !(node in values(site_to_node))
             error("`$fname()`: Node $node is a leaf without sites !!")
         end
     end
@@ -134,17 +134,17 @@ end
 #################################################################################
 
 function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
-                              sitenodes::Dict{Int, LFTNNode}, linkdims::Int, qn::QN,
+                              site_to_node::Dict{Int, LFTNNode}, linkdims::Int, qn::QN,
                               numclean::Int)::Tuple{Dict{LFTNNode, ITensor}, LFTNNode} where T
 
-    _check_lftn_structure(fname, sites, graph, sitenodes)
+    _check_lftn_structure(fname, sites, graph, site_to_node)
     numsites = length(sites)
 
     # A node with two legs or fewer (sites and links) is redundant, and one without sites
     # can stop the bonds from growing. With fewer than 4 sites such a node cannot be avoided.
     if numsites >= 4
         for node in graph.nodes
-            numlegs = length(graph[node]) + count(x -> x == node, values(sitenodes))
+            numlegs = length(graph[node]) + count(x -> x == node, values(site_to_node))
             if numlegs <= 2
                 @warn "`$fname()`: Node $node has only $numlegs legs. It is redundant and can stop the bonds from growing !!"
             end
@@ -167,11 +167,11 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
         inds[node] = Index{T}[]
     end
     for b = 1 : numsites
-        node = sitenodes[b]
+        node = site_to_node[b]
         push!(inds[node], sites[b])
     end
 
-    center_node = find_eccentric_central_node(graph, collect(values(sitenodes)))
+    center_node = find_eccentric_central_node(graph, collect(values(site_to_node)))
     bfs_path = nodes_from_bfs(graph, center_node; reverse=true)
 
     for node in bfs_path[begin:end-1]
@@ -211,20 +211,32 @@ end
 
 """
     function random_lftn(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
-                         sitenodes::Dict{Int, LFTNNode};
+                         site_to_node::Dict{Int, LFTNNode};
                          linkdims::Int, qn::QN = QN(), numclean::Int = 100) where T
 
-Returns an `LFTN` with random elements on any loop-free `graph`, from the site `Index`s
-`sites`, `sitenodes::Dict{Int, LFTNNode}` that maps each site to its node, the initial bond
+Returns an `LFTN` with random elements on any loop-free `graph`, from the site indices
+`sites`, `site_to_node::Dict{Int, LFTNNode}` that maps each site to its node, the initial bond
 dimension `linkdims` and (optional) global QN sector `qn`.
+
+#### Named arguments and their default values:
+ - `linkdims::Int` (required): Initial bond dimension.
+ - `qn::QN = QN()`: Global QN sector.
+ - `numclean::Int = 100`: Number of passes that bring the link dimensions of a QN-conserving
+   network close to `linkdims`. Not used without QNs.
 
 **Note**: For QN conserving networks, the bond dimension might be off by one or two from
 `linkdims`.
+
+#### Example:
+    graph, site_to_node = fork_graph([4, 4, 4])
+    sites = siteinds("Electron", 12; conserve_qns = true)
+    psi = random_lftn(sites, graph, site_to_node; linkdims = 16,
+                      qn = QN(("Nf", 12, -1), ("Sz", 0)))
 """
 function random_lftn(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
-                     sitenodes::Dict{Int, LFTNNode};
+                     site_to_node::Dict{Int, LFTNNode};
                      linkdims::Int, qn::QN = QN(), numclean::Int = 100)::LFTN{T} where T
-    tensors, center_node = _random_lftn_tensors("random_lftn", sites, graph, sitenodes,
+    tensors, center_node = _random_lftn_tensors("random_lftn", sites, graph, site_to_node,
                                                 linkdims, qn, numclean)
     psi = LFTN(sites, graph, tensors, LFTNNode())
     orthogonalize!(psi, center_node; full = true, normalize = true, cutoff = 0.0,

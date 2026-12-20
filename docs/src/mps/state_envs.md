@@ -1,10 +1,12 @@
-# `StateEnvs`: A container to store the MPS and its environments
+# StateEnvs for MPS
 
-At the lowest-level of abstraction, TenNetLib.jl defines `StateEnvs` to hold an MPS and its
-environments to be modified in place.
+A `StateEnvs` holds an MPS together with its environments, and is updated in place by the
+sweeps. See the
+[DMRG tutorial](../tutorials/dmrg.md) and [Environments](../advanced/environments.md).
 
-See [Environments](../concepts/environments.md) for what the environments are, and how to
-write your own.
+**On this page:** [`StateEnvs`](@ref StateEnvs), [`getpsi`](@ref getpsi(sysenv::StateEnvs)), [`getenv`](@ref getenv(sysenv::StateEnvs)), [`updateH!`](@ref updateH!(sysenv::StateEnvs{<:ProjEnv}, H)), [`move_center!`](@ref move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)), [`nsite`](@ref nsite(sysenv::StateEnvs{<:ProjEnv})), [`set_nsite!`](@ref set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)), [`position!`](@ref position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)), [`product`](@ref TenNetLib.product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)), [`ProjPenalty`](@ref ProjPenalty), [`AbstractProjEnv`](@ref AbstractProjEnv), [`ProjEnv`](@ref ProjEnv), [`invalidate_env!`](@ref invalidate_env!(P::ITensorMPS.AbstractProjMPO, first::Int, last::Int)), [`ProjCouplingModel`](@ref ProjCouplingModel).
+
+## The state and its environments
 
 ```@docs
 StateEnvs
@@ -23,8 +25,8 @@ Base.length(sysenv::StateEnvs)
 
 ## Excited states
 
-For excited states, the environments of the Hamiltonian are combined with projectors onto
-the given penalty states.
+For excited states, the environment of the Hamiltonian is combined with projectors onto the
+penalty states.
 
 ```@docs
 ProjPenalty
@@ -33,9 +35,8 @@ ProjPenalty(H, mpsv::Vector{MPS}; weight=1.0)
 
 ## User-defined environments
 
-Any environment that is a subtype of `AbstractProjEnv` and defines the functions listed
-below can be used in DMRG and TDVP, e.g., `sysenv = StateEnvs(psi, P)` followed by
-`dmrg!(sysenv, params, 2)` or `engine = TDVPEngine(sysenv)`.
+Any subtype of `AbstractProjEnv` that defines the functions listed in its docstring can be used
+with `StateEnvs`, and so with every algorithm.
 
 ```@docs
 AbstractProjEnv
@@ -43,16 +44,14 @@ ProjEnv
 invalidate_env!(P::ITensorMPS.AbstractProjMPO, first::Int, last::Int)
 ```
 
-## Inbuilt environments
+## Built-in environments
 
-Besides `ProjMPO` of ITensorMPS (for an `MPO`), TenNetLib.jl defines the environments of a sum of
-MPOs, of a `CouplingModel`, and the projector onto an MPS used by `ProjPenalty`.
+Besides `ProjMPO` of ITensorMPS, which is used for an `MPO`, the library defines the
+environment of a `CouplingModel`, `ProjCouplingModel`, below. The environments of a vector of
+MPOs (`ProjMPOSum2`) and of the projector onto one penalty state (`ProjMPS2`) are described in
+the [Developer notes](../developer/internals.md).
 
 ```@docs
-ProjMPOSum2
-ProjMPOSum2(Hs::Vector{MPO})
 ProjCouplingModel
 ProjCouplingModel(M::CouplingModel)
-ProjMPS2
-ProjMPS2(M::MPS)
 ```

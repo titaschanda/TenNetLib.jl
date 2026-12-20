@@ -1,0 +1,127 @@
+# Choosing the parameters
+
+The parameters of a calculation trade accuracy against time. No set of values fits every
+model. This page explains what each parameter does, and how to check that a result does not
+depend on it. The values used in the tutorials are a reasonable start for a chain of a few
+tens of sites.
+
+!!! info "Assumes"
+    `H`, a Hamiltonian, and `psi0`, an initial MPS, as in the
+    [DMRG tutorial](../tutorials/dmrg.md).
+
+## Bond dimension
+
+`maxdim` is the largest number of states kept on a bond. It sets the accuracy and the cost of
+a calculation: the cost of an MPS update grows as the cube of the bond dimension. A result is
+converged only when it no longer changes as `maxdim` is raised.
+
+DMRG is faster and more stable when the bond dimension is raised in stages, from a small value
+to the final one, than when it starts at the final value. Each entry of the vectors of
+[`DMRGParams`](@ref) is one stage:
+
+```julia
+params = DMRGParams(; maxdim = [32, 64, 128, 256],
+                    nsweeps = [4, 4, 4, 4],
+                    cutoff = 1e-12)
+```
+
+A few sweeps per stage are usually enough. To check the convergence, compare the energies and
+the observables at the end of the last stages, and look at the largest truncation error of each
+sweep, `swdata.maxtruncerr`, in the [`SweepData`](@ref) returned by `dmrg!`.
+
+## Cutoff
+
+`cutoff` is the largest total weight that a truncation may discard, i.e., the sum of the
+discarded squared singular values relative to their total sum. A bond keeps the smallest number
+of states that respects `cutoff`, but never more than `maxdim`. A small `cutoff`, such as
+`1e-12`, lets `maxdim` decide; a larger one keeps fewer states where the state is little
+entangled. Without a `cutoff`, the value of [`Float64_threshold`](@ref), $10^{-15}$, is used.
+
+In DMRG of a loop-free network, `cutoff` acts only during the subspace expansion, i.e., while
+the noise is on.
+
+## Noise
+
+The noise helps DMRG to leave a local minimum, and lets the bonds of single-site updates grow.
+It is set per stage in `DMRGParams`:
+ - `noise`: the strength at the start of the stage;
+ - `noisedecay`: the noise is divided by this number after each sweep;
+ - `disable_noise_after`: the noise is switched off after this many sweeps of the stage.
+
+The last sweeps of a calculation must run without noise, since the noise changes the state. A
+common choice switches the noise off one sweep before the end of each stage, and runs the last
+stage without noise:
+
+```julia
+params = DMRGParams(; maxdim = [32, 64, 128],
+                    nsweeps = [4, 4, 4],
+                    cutoff = 1e-12,
+                    noise = [1e-4, 1e-6, 0.0],
+                    noisedecay = 2.0,
+                    disable_noise_after = [3, 3, -1])
+```
+
+The noise has a different meaning for an MPS and for a loop-free network, so the useful
+values differ:
+ - **MPS**: the noise is a perturbation of the reduced density matrix of each truncation. It is
+   needed in single-site DMRG (`dmrg1`) for every stage that raises `maxdim`. Two-site DMRG
+   (`dmrg2`) grows the bonds without it, but a small noise in the first sweeps can still help.
+ - **Loop-free network**: the noise is the norm, relative to the tensor, of the random tensors
+   by which the subspace expansion pads the two tensors of a link. The links grow only while
+   the noise is on, so every stage that raises `maxdim` needs noise. The keyword arguments
+   `expand_dim`, `max_expand_dim` and `expand_numiter` set how many states the expansion adds;
+   see [DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Step-by-step).
+
+## Ending a stage early
+
+With `energyErrGoal`, a stage ends as soon as the energy changes by less than the given value
+between two sweeps without noise. For an MPS, `entropyErrGoal` does the same for the
+entanglement entropy of the middle bond; if both are given, both conditions must hold. Without
+them, each stage runs all its sweeps.
+
+```julia
+energy, psi = dmrg2(psi0, H, params; energyErrGoal = 1e-10)
+```
+
+## Excited states
+
+The $k$-th excited state is the ground state of $H + w \sum_{i<k} |\psi_i\rangle\langle\psi_i|$.
+The `weight` $w$ must be larger than $E_k - E_0$; otherwise DMRG finds one of the states
+$|\psi_i\rangle$ again. `weight` has no default, and must be
+given whenever states are projected out.
+
+## Time step
+
+TDVP integrates the Schrödinger equation with a second-order method: halving the time step
+`dt` reduces the error of the integration by about a factor of four. Choose `dt` so that the
+results do not change when it is halved. The truncation adds a second error, controlled by
+`maxdim` and `cutoff`. In real time, the entanglement usually grows with time, and the time up
+to which the results can be trusted is reached when the bond dimension hits `maxdim`. The sum
+of the truncation errors so far, [`totalerror(engine)`](@ref totalerror), shows when this happens.
+
+Imaginary-time evolution towards a ground state needs no accuracy in time, and works with
+larger steps.
+
+## Dynamic TDVP
+
+With `nsite = "dynamic"`, a bond gets a two-site update only if that update would add a weight
+larger than `dynamic_threshold` to new basis states. Its default is `cutoff`. A larger value
+uses more single-site updates, which is cheaper and less accurate. With `extendat = n`, a
+Global Subspace Expansion is added at every $n$-th sweep.
+
+## Global Subspace Expansion
+
+[`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})) has three main options:
+ - `extension_krylovdim` (default `3`): the number of Krylov vectors
+   $H|\psi\rangle$, $H^2|\psi\rangle$ and so on;
+ - `extension_applyH_maxdim` (default: the largest bond dimension of the state plus 2): the
+   largest bond dimension of each Krylov vector;
+ - `extension_cutoff` (default `1e-7`): the cutoff of the step that adds the basis states of
+   the Krylov vectors to the bonds.
+
+Before the next truncation, a bond can grow by up to about `extension_krylovdim` times
+`extension_applyH_maxdim` states, so the expansion is expensive for large bond dimensions. In
+DMRG, run it once, after DMRG at a small bond dimension, to leave a local minimum (see
+[DMRG with MPS](../tutorials/dmrg.md#Global-Subspace-Expansion)). In single-site TDVP, run it
+every few time steps, followed by one sweep with `cutoff = 0.0` (see
+[Time evolution with TDVP](../tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion)).

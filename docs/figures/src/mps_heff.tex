@@ -1,0 +1,21 @@
+% The effective Hamiltonian at site j applied to a tensor v: the environments L and R, the
+% MPO tensor W_j, and v in place of the tensor of the MPS at site j (on top). The open legs
+% at the bottom are the indices of H_eff v.
+\begin{tikzpicture}[x = 1.1cm, y = 1.1cm]
+  \node[env, minimum height = 26mm, minimum width = 12mm] (L) at (0, 1) {$L_{j-1}$};
+  \node[env, minimum height = 26mm, minimum width = 12mm] (R) at (4, 1) {$R_{j+1}$};
+  \node[op, minimum size = 6mm] (W) at (2, 1) {};
+  \node[ctensor, minimum size = 8mm, font = \small] (v) at (2, 2) {$v$};
+  \node[font = \small, anchor = west] at (2.2, 0.75) {$W_j$};
+  % v joined to L, W_j and R
+  \draw[bond] (v) -- (v -| L.east);
+  \draw[bond] (v) -- (v -| R.west);
+  \draw[leg] (v) -- (W);
+  % operator links
+  \draw[bond, tnpurple] (W) -- (W -| L.east);
+  \draw[bond, tnpurple] (W) -- (W -| R.west);
+  % open legs (conjugate side)
+  \draw[bond] (L.east |- 0, 0) -- (1.1, 0) -- (1.1, -0.6);
+  \draw[leg] (W) -- (2, -0.6);
+  \draw[bond] (R.west |- 0, 0) -- (2.9, 0) -- (2.9, -0.6);
+\end{tikzpicture}

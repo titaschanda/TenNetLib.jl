@@ -11,7 +11,7 @@ gen_rand_id() = rand(ITensors.index_id_rng(), IDType)
 #################################################################################
 
 """
-    _divide_by_chunksize(vec::Vector{T}, size::Int) where T
+    function _divide_by_chunksize(vec::Vector{T}, size::Int) where T
 
 Helper function to divide a vector by chunksize `size`. After the division,
 remaining elements are put in another vector. Returns a `Vector2{T}`.
@@ -32,7 +32,7 @@ end
 #################################################################################
 
 """
-    _add_oplinks!(tensors::Vector{ITensor})
+    function _add_oplinks!(tensors::Vector{ITensor})
 
 Adds virtual links to the operator strings.
 """
@@ -63,7 +63,7 @@ end
 #################################################################################
 
 """
-    _directsum(ψ⃗::Vector2{ITensor})
+    function _directsum(ψ⃗::Vector2{ITensor})
 
 Internal function to perform directsum of vector of tensors (like summing MPS / MPO).
 Neighboring tensors must have one shared index. Copied from ITensor.jl.
@@ -134,7 +134,7 @@ end
 
 Combine a vector of `Index` into one (like ITensors.jl's `combiner`). `maxdim` is the maximum
 dimension of the output `Index`, `maxqnblocks` represents maximum number of QN blocks to retain
-in the output `Index`.
+in the output `Index`. The indices must be all dense (`Index{Int}`) or all with QNs.
 """
 function combineinds(inds::Vector{Index{Int}};
                      maxdim::Union{Nothing, Int} = nothing,
@@ -175,9 +175,11 @@ end
                                maxqnblocks::Union{Nothing, Int} = nothing,
                                kwargs...)
 
-Performs set intersection of two vectors of `Index`. `maxdim` is the maximum
-dimension of the output `Index`, `maxqnblocks` represents maximum number of QN blocks to retain
-in the output `Index`.
+Performs set intersection of two vectors of `Index`: the QN blocks that the combined indices
+of `inds1` and `inds2` have in common, each with the smaller of its two dimensions. `maxdim`
+is the maximum dimension of the output `Index`, `maxqnblocks` represents maximum number of QN
+blocks to retain in the output `Index`. The indices must be all dense (`Index{Int}`) or all
+with QNs.
 """
 function indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}};
                            maxdim::Union{Nothing, Int} = nothing,

@@ -6,16 +6,18 @@
 Solver to find the eigenvalue of "matrix" `env` chosen by `solver_which_eigenvalue` (by
 default the smallest real part), starting from the vector `phi0`.
 
-#### Named arguments for `solver` and their default values:
+#### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
- - `ishermitian::Bool = true`
- - `solver_which_eigenvalue::Symbol = :SR`: See `which` in `eigsolve` of KrylovKit.jl.
+ - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1E-14`.
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false`.
- - `solver_check_convergence::Bool = false`.
+ - `solver_check_convergence::Bool = false`: Raise an error if the solver has not
+   converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to target (see `which` in
+   `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Eigenvalue.
@@ -46,22 +48,25 @@ end
 #################################################################################
 
 """
-    function exp_solver(env, phi0::ITensor, time_step::Union{Float64, ComplexF64}; kwargs...)
+    function exp_solver(env, phi0::ITensor, time_step::Union{Float64, ComplexF64};
+                        kwargs...)
 
-Exponentiation solver to find `exp(time_step * env) * phi0`.
+Exponentiation solver: returns ``e^{\\tau H_{\\mathrm{eff}}} \\phi_0``, where ``\\tau`` is `time_step`,
+``H_{\\mathrm{eff}}`` the effective Hamiltonian `env` and ``\\phi_0`` the tensor `phi0`.
 
-#### Named arguments for `solver` and their default values:
+#### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
- - `ishermitian::Bool = true`
+ - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1E-12`.
  - `solver_krylovdim::Int = 30`.
  - `solver_maxiter::Int = 100`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = true`.
- - `solver_check_convergence::Bool = true`.
+ - `solver_check_convergence::Bool = true`: Raise an error if the solver has not
+   converged.
 
 #### Return values:
- - `::Float64`: `NaN`. 
+ - `::Float64`: `NaN`, in place of the energy, which `exp_solver` does not compute.
  - `::ITensor`: Exponentiated `ITensor`.
 """
 function exp_solver(env, phi0::ITensor,

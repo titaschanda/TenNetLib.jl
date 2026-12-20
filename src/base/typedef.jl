@@ -29,7 +29,7 @@ const IDTensors = Dict{IDType, ITensor}
 ################################################################################
 
 """
-    _scalartype(idt::IDTensors)
+    function _scalartype(idt::IDTensors)
 
 Internal helper function that returns the element type (e.g., `Float64` or `ComplexF64`) of the `IDTensors`.
 """

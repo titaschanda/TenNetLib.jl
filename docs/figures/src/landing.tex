@@ -1,0 +1,44 @@
+% Landing page: the three kinds of networks of TenNetLib.jl side by side, sites pointing down.
+\begin{tikzpicture}[x = 1cm, y = 1cm,
+  t/.style = {tensor, minimum size = 5.5mm},
+  h/.style = {htensor, minimum size = 5.5mm},
+  lab/.style = {font = \small, align = center}]
+  % matrix product state
+  \foreach \i in {0, ..., 5} {
+    \draw[leg] (0.8 * \i, 0) -- (0.8 * \i, -0.6);
+  }
+  \draw[bond] (0, 0) -- (4, 0);
+  \foreach \i in {0, ..., 5} \node[t] at (0.8 * \i, 0) {};
+  \node[lab] at (2, -1.9) {matrix product state};
+  % binary tree tensor network
+  \begin{scope}[xshift = 5.6cm]
+    \foreach \x in {0, 1.2, 2.4, 3.6} {
+      \draw[leg] (\x, 0) -- (\x - 0.25, -0.6);
+      \draw[leg] (\x, 0) -- (\x + 0.25, -0.6);
+    }
+    \draw[bond] (0, 0) -- (0.6, 0.9) -- (1.2, 0);
+    \draw[bond] (2.4, 0) -- (3.0, 0.9) -- (3.6, 0);
+    \draw[bond] (0.6, 0.9) -- (3.0, 0.9);
+    \foreach \x in {0, 1.2, 2.4, 3.6} \node[t] at (\x, 0) {};
+    \node[t] at (0.6, 0.9) {};
+    \node[t] at (3.0, 0.9) {};
+    \node[lab] at (1.8, -1.9) {binary tree tensor network};
+  \end{scope}
+  % fork tensor network
+  \begin{scope}[xshift = 10.8cm]
+    \foreach \y in {0.9, 0, -0.9} {
+      \draw[bond] (0, \y) -- (2.4, \y);
+      \draw[leg] (0, \y) -- (-0.35, \y - 0.45);
+      \draw[leg] (1.2, \y) -- (1.2, \y - 0.55);
+      \draw[leg] (2.4, \y) -- (2.15, \y - 0.55);
+      \draw[leg] (2.4, \y) -- (2.65, \y - 0.55);
+    }
+    \draw[bond] (0, 0.9) -- (0, -0.9);
+    \foreach \y in {0.9, 0, -0.9} {
+      \node[h] at (0, \y) {};
+      \node[t] at (1.2, \y) {};
+      \node[t] at (2.4, \y) {};
+    }
+    \node[lab] at (1.2, -1.9) {fork tensor network};
+  \end{scope}
+\end{tikzpicture}

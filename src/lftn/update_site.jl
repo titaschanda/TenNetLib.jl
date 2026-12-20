@@ -2,7 +2,8 @@
 #################################################################################
 
 """
-    function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode;
+    function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver,
+                              node::LFTNNode;
                               normalize::Bool = true,
                               maxdim::Int = typemax(Int),
                               mindim::Int = 1,
@@ -14,7 +15,8 @@ Moves the orthogonality center to `node` and updates the tensor at `node` by `so
 
 #### Arguments:
  - `sysenv::StateEnvs` holding an `AbstractLFTN`.
- - `solver`: Solver for update. Currently only `eig_solver` is supported.
+ - `solver`: Solver for update: `eig_solver`, or a user-defined solver with the same
+   signature (see `eig_solver`).
  - `node::LFTNNode`: The node to be updated.
 
 #### Named arguments and their default values:
@@ -22,9 +24,9 @@ Moves the orthogonality center to `node` and updates the tensor at `node` by `so
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`.
+ - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
 
-#### Named arguments for `solver` and their default values:
+#### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1E-14`.
@@ -32,10 +34,17 @@ See the documentation of KrylovKit.jl.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false`.
- - `solver_check_convergence::Bool = false`.
+ - `solver_check_convergence::Bool = false`: Raise an error if the solver has not
+   converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to target (see `which` in
+   `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
+
+#### Example:
+    sysenv = StateEnvs(psi0, H)
+    energy = update_position!(sysenv, eig_solver, (1, 2); maxdim = 64)
 """
 function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode;
                           normalize::Bool = true,
@@ -68,11 +77,25 @@ end
                               max_expand_dim::Int, noise::Float64)
 
 Enlarges the bond dimension between `node` and `nextnode` by at most `max_expand_dim` using
-the subspace expansion. The parameter `noise` controls strength of the perturbation.
+the subspace expansion. The tensors of both nodes are padded with random tensors whose norm,
+relative to the tensor, is `noise`.
 
 The tensors at `node` and `nextnode` are changed, so the network no longer has an
 orthogonality center: `orthocenter(psi)` is set to `LFTNNode()`, and the environments of the
 link between the two nodes must be invalidated with `invalidate_env!`.
+
+`fullsweep!` does this by itself while the noise is on.
+
+#### Example:
+    # sysenv: a StateEnvs; node and nextnode: neighboring nodes
+    move_center!(sysenv, node)
+    subspace_expand!(sysenv.psi, node, nextnode, 16, 1e-4)
+    invalidate_env!(sysenv.PH, LFTNLink(node, nextnode))
+    # declared center, so that the update at node restores the canonical form
+    sysenv.psi.orthocenter = nextnode
+    # alternate updates, starting at node, as in fullsweep!
+    update_position!(sysenv, eig_solver, node; maxdim = 64 + 16, cutoff = 1e-12)
+    update_position!(sysenv, eig_solver, nextnode; maxdim = 64, cutoff = 1e-12)
 """
 function subspace_expand!(psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
                           max_expand_dim::Int, noise::Float64)::Nothing

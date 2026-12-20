@@ -1,10 +1,12 @@
-# `CouplingModel`
+# CouplingModel
 
-A `CouplingModel` stores the terms of a Hamiltonian separately; the algorithms apply them one
-by one. The terms that act on the same sites are merged and compressed together. It can be used
-instead of an `MPO` in the MPS algorithms, and instead of an `LFTNO`/`BTTNO` in the tree
-algorithms. The terms can be applied in parallel with `using_threaded_loop(true)`. See
-[Hamiltonians and operators](../tutorials/hamiltonians.md) for when to use it.
+A `CouplingModel` keeps the terms of a Hamiltonian apart, and the algorithms apply them one at
+a time. Terms that act on the same sites are merged first. A `CouplingModel` can replace an
+`MPO` in the MPS algorithms, and an `LFTNO` or a `BTTNO` in the algorithms for loop-free tensor
+networks. Its terms can be applied in parallel over threads (see
+[`using_threaded_loop`](@ref)). See [Writing Hamiltonians](../howto/operators.md).
+
+**On this page:** [`CouplingModel`](@ref CouplingModel), [`siteinds`](@ref ITensorMPS.siteinds(model::CouplingModel)).
 
 ```@docs
 CouplingModel

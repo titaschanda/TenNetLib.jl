@@ -1,27 +1,32 @@
-% <psi|H|psi> for an MPS and an MPO, and the effective Hamiltonian at site j
-\begin{tikzpicture}[x = 1.25cm, y = 1.1cm]
-  % ket, MPO, bra
-  \foreach \i in {1, ..., 7} {
-    \node[tensor] (k\i) at (\i, 0) {};
-    \node[op] (h\i) at (\i, 1) {};
-    \node[tensor] (b\i) at (\i, 2) {};
+% <psi|H|psi> for an MPS and an MPO, split into the left environment, the site j and the
+% right environment. The bonds between the three parts are cut to show the parts. The state is
+% on top, with its sites pointing down, as in the figures of trees.
+\begin{tikzpicture}[x = 1.1cm, y = 1.1cm]
+  \foreach \i/\x in {1/1, 2/2, 3/3, 4/4.9, 5/6.8, 6/7.8, 7/8.8} {
+    \node[tensor, minimum size = 7mm] (k\i) at (\x, 2) {};
+    \node[op] (h\i) at (\x, 1) {};
+    \node[tensor, minimum size = 7mm] (b\i) at (\x, 0) {};
     \draw[leg] (k\i) -- (h\i) -- (b\i);
   }
-  \foreach \i [evaluate = \i as \j using int(\i + 1)] in {1, ..., 6} {
+  \foreach \i/\j in {1/2, 2/3, 5/6, 6/7} {
     \draw[bond] (k\i) -- (k\j);
     \draw[bond] (h\i) -- (h\j);
     \draw[bond] (b\i) -- (b\j);
   }
-  \node[font = \small, anchor = east] at (0.5, 0) {$|\psi\rangle$};
-  \node[font = \small, anchor = east] at (0.5, 1) {$H$};
-  \node[font = \small, anchor = east] at (0.5, 2) {$\langle\psi|$};
-  % environments
-  \begin{scope}[on background layer]
-    \node[fit = (k1) (b3), rounded corners = 4pt, fill = tnblue!20, draw = tnblue, inner sep = 1.2mm,
-          label = {[font = \small]below:$L_{j-1}$}] {};
-    \node[fit = (k5) (b7), rounded corners = 4pt, fill = tnblue!20, draw = tnblue, inner sep = 1.2mm,
-          label = {[font = \small]below:$R_{j+1}$}] {};
-    \node[fit = (k4) (b4), rounded corners = 4pt, fill = tnorange!25, draw = tnorange, inner sep = 0.8mm,
-          label = {[font = \small]below:site $j$}] {};
-  \end{scope}
+  % cut bonds
+  \foreach \r in {k, h, b} {
+    \draw[bond] (\r3) -- ++(0.65, 0);
+    \draw[bond] (\r4) -- ++(-0.65, 0);
+    \draw[bond] (\r4) -- ++(0.65, 0);
+    \draw[bond] (\r5) -- ++(-0.65, 0);
+  }
+  \node[font = \small, anchor = east] at (0.45, 2) {$|\psi\rangle$};
+  \node[font = \small, anchor = east] at (0.45, 1) {$H$};
+  \node[font = \small, anchor = east] at (0.45, 0) {$\langle\psi|$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt]
+    (0.7, -0.55) -- (3.3, -0.55) node[midway, below = 6pt, font = \small] {$L_{j-1}$: sites $1, \ldots, j-1$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt]
+    (4.55, -0.55) -- (5.25, -0.55) node[midway, below = 6pt, font = \small] {site $j$};
+  \draw[decorate, decoration = {brace, mirror, amplitude = 5pt}, line width = 0.8pt]
+    (6.5, -0.55) -- (9.1, -0.55) node[midway, below = 6pt, font = \small] {$R_{j+1}$: sites $j+1, \ldots, N$};
 \end{tikzpicture}
