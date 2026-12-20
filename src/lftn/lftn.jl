@@ -349,6 +349,52 @@ qnnode(psi::AbstractLFTN{Int}) = nothing
 #################################################################################
 
 """
+    function move_qnnode!(psi::AbstractLFTN, node::LFTNNode)
+
+Moves the dummy `Index` tagged `"QN"`, which fixes the QN sector of the network, to `node`, so
+that `qnnode(psi) == node` afterwards. On each link of the path, the dummy index is merged
+into the link index on one side and split off on the other, so the state, the bond dimensions,
+the canonical form and the orthogonality center do not change; only the link indices of the
+path are replaced (with the same tags). Raises an error for a network without QNs.
+
+To move the dummy index of the network inside a `StateEnvs`, use
+[`move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)`](@ref), which also
+discards the environments that change.
+
+#### Example:
+    move_qnnode!(psi, (2, 1))
+    qnnode(psi) == (2, 1)
+"""
+function move_qnnode!(psi::AbstractLFTN, node::LFTNNode)::AbstractLFTN
+    if !hasqns(psi)
+        error("`move_qnnode!()`: The network does not have QNs !!")
+    end
+    if !hasnode(psi, node)
+        error("`move_qnnode!()`: Node $node is not in the network !!")
+    end
+
+    qn_node = qnnode(psi)
+    qn_node == node && return psi
+
+    path = shortest_path(psi.graph, qn_node, node)
+    for ii = 1 : length(path) - 1
+        A = psi.tensors[path[ii]]
+        B = psi.tensors[path[ii+1]]
+        qind = only(filter(hastags("QN"), inds(A)))
+        lind = commonind(A, B)
+        C = combiner(lind, qind; tags = tags(lind))
+        psi.tensors[path[ii]] = A * C
+        # B * dag(C) would contract only part of the combiner, which ITensors does not allow.
+        # With the dim-1 identity onehot(dag(qind) => 1) * onehot(qind => 1), the combiner is
+        # contracted fully and `qind` is left free on B; the flux does not change.
+        psi.tensors[path[ii+1]] = ((B * onehot(dag(qind) => 1)) * dag(C)) * onehot(qind => 1)
+    end
+    return psi
+end
+
+#################################################################################
+
+"""
     function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode,
                                    node2::LFTNNode;
                                    kwargs...)
@@ -366,9 +412,10 @@ Does not normalize.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
 
 A QR decomposition is used if `cutoff <= 0` and the bond is not larger than `maxdim`.
+Returns the truncation error, `0.0` with QR.
 """
 function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode;
-                               kwargs...)::Nothing
+                               kwargs...)::Float64
 
     ignoreOC::Bool = get(kwargs, :ignore_orthocenter, false)
 
@@ -394,15 +441,17 @@ function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNo
     uinds = uniqueinds(A, B)
     tag = tags(comind)
 
+    truncerr = 0.0
     if cutoff > 0.0 || dim(comind) > maxdim
-        U, S, V = svd(A, uinds;
-                      maxdim = maxdim,
-                      mindim = mindim,
-                      cutoff = cutoff,
-                      alg = svd_alg,
-                      lefttags = tag)
+        U, S, V, spec = svd(A, uinds;
+                            maxdim = maxdim,
+                            mindim = mindim,
+                            cutoff = cutoff,
+                            alg = svd_alg,
+                            lefttags = tag)
         psi[node1] = U
         psi[node2] *= S*V
+        truncerr = spec.truncerr
     else
         U, V = qr(A, uinds,
                   tags = tag)
@@ -411,7 +460,7 @@ function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNo
     end
 
     psi.orthocenter = node2
-    return nothing
+    return truncerr
 end
 
 #################################################################################
@@ -434,6 +483,12 @@ A QR decomposition is used at a bond if `cutoff <= 0` and the bond is not larger
 `maxdim`.
 """
 function ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
+    _orthogonalize!(psi, node; kwargs...)
+    return psi
+end
+
+# `orthogonalize!` that returns the largest truncation error of the links on the way
+function _orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)::Float64
     if !hasnode(psi, node)
         error("`orthogonalize!()`: Node $node is not in the network !!")
     end
@@ -441,23 +496,26 @@ function ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
     full::Bool = get(kwargs, :full, false)
     normalize::Bool = get(kwargs, :normalize, false)
 
+    truncerr = 0.0
     if full || !hasnode(psi, orthocenter(psi))
         bfs_path = nodes_from_bfs(psi.graph, node; reverse=true)
         for ii = 1 : length(bfs_path)-1
             nextnode = nextnode_in_path(psi.graph, bfs_path[ii], node)
-            _move_center_to_next!(psi, bfs_path[ii], nextnode;
-                                  ignore_orthocenter = true, kwargs...)
+            err = _move_center_to_next!(psi, bfs_path[ii], nextnode;
+                                        ignore_orthocenter = true, kwargs...)
+            truncerr = max(err, truncerr)
         end
         psi.orthocenter = node
     elseif node != orthocenter(psi)
         direc = shortest_path(psi.graph, orthocenter(psi), node)
         for ii = 1 : length(direc) - 1
-            _move_center_to_next!(psi, direc[ii], direc[ii+1]; kwargs...)
+            err = _move_center_to_next!(psi, direc[ii], direc[ii+1]; kwargs...)
+            truncerr = max(err, truncerr)
         end
     end
 
     normalize && normalize!(psi)
-    return psi
+    return truncerr
 end
 
 #################################################################################

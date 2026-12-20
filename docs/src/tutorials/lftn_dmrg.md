@@ -148,9 +148,55 @@ overlap = inner(psi, psi1)
 energy = real(inner(psi, H, psi))
 ```
 
-`measure` moves the orthogonality center of the network that it is given. Gates and
+[`entropy`](@ref TenNetLib.entropy(::AbstractLFTN, ::LFTNLink)) gives the entanglement entropy
+across a link, given by its two nodes. In a `BTTN`, the link between the two top nodes cuts the
+chain in halves; the link between a node of the lowest layer and its parent separates the
+sites of that node from the rest.
+[`bond_spectrum`](@ref bond_spectrum(::AbstractLFTN, ::LFTNLink)) gives the eigenvalues of the
+reduced density matrix, by symmetry sector with `by_charge = true`:
+
+```julia
+top = numlayers(psi)
+S_half = entropy(psi, LFTNLink((top, 1), (top, 2)))   # sites 1 to N/2 against the rest
+S_all = entropy(psi)                                  # a Dict: the entropy of every link
+spec = bond_spectrum(psi, LFTNLink((top, 1), (top, 2)); by_charge = true)
+```
+
+`measure`, `entropy` and `bond_spectrum` move the orthogonality center of the network that
+they are given. Gates and
 operators are applied to a network with `apply`; see
 [Tasks with loop-free networks](../howto/lftn.md#Applying-a-Trotter-step).
+
+## Global Subspace Expansion
+
+With few states per link, the sweeps can stop in a local minimum, as for an MPS. The noise of
+the sweeps helps; [`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:AbstractLFTNProjEnv}))
+also enlarges every link at once with the directions of $H|\psi\rangle$, $H^2|\psi\rangle$
+and so on. It does not change the state: the sweeps that follow use the new directions. A
+calculation can therefore run DMRG at a small bond dimension, expand, and run DMRG again at the
+final bond dimension:
+
+```julia
+sysenv = StateEnvs(psi0, H)
+dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [5, 5], cutoff = 1e-12,
+                         noise = [1e-3, 1e-5], noisedecay = 2.0,
+                         disable_noise_after = [4, 4]))
+
+# at most 16 new states on each link
+krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 16)
+
+dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [5], cutoff = 1e-12))
+psi = getpsi(sysenv)
+```
+
+!!! warning "Set extension_maxdim"
+    In a binary tree, the cost of an update grows as $m^4$ with the bond dimension $m$ (as
+    $m^3$ in an MPS). Without `extension_maxdim`, a link can grow by up to about
+    `extension_krylovdim * extension_applyH_maxdim` states, and the next sweeps can become
+    far slower or run out of memory. Sweeps without noise bring a link back only to their
+    `maxdim`.
+
+`dmrg1` does not expand by itself.
 
 ## Lower levels
 

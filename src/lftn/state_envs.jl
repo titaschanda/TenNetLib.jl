@@ -53,26 +53,30 @@ bonds on the way are truncated with `maxdim` and `cutoff`.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `normalize::Bool = true`: Whether to normalize afterwards.
+
+#### Return values:
+ - `::Float64`: The largest truncation error of the bonds on the way (`0.0` if none was
+   truncated).
 """
 function position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
                    maxdim::Int = typemax(Int),
                    mindim::Int = 1,
                    cutoff::Float64 = Float64_threshold(),
                    svd_alg::String = "divide_and_conquer",
-                   normalize::Bool = true)::Nothing
+                   normalize::Bool = true)::Float64
 
     # Without an orthogonality center, every tensor changes
     !hasnode(sysenv.psi, orthocenter(sysenv.psi)) && invalidate_env!(sysenv.PH)
 
-    orthogonalize!(sysenv.psi, node;
-                   normalize=normalize,
-                   maxdim=maxdim,
-                   mindim=mindim,
-                   cutoff=cutoff,
-                   svd_alg=svd_alg)
+    truncerr = _orthogonalize!(sysenv.psi, node;
+                               normalize=normalize,
+                               maxdim=maxdim,
+                               mindim=mindim,
+                               cutoff=cutoff,
+                               svd_alg=svd_alg)
 
     position!(sysenv.PH, sysenv.psi, node)
-    return nothing
+    return truncerr
 end
 
 #################################################################################
@@ -92,6 +96,110 @@ function move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
     end
     recalcEnv && invalidate_env!(sysenv.PH)
     position!(sysenv, node; cutoff = 0.0, normalize = false)
+    return sysenv
+end
+
+#################################################################################
+
+"""
+    function move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
+
+Moves the dummy `Index` tagged `"QN"` of the network in `sysenv` to `node`, as
+[`move_qnnode!(psi::AbstractLFTN, node::LFTNNode)`](@ref), and discards the environments that
+contain the tensors that change. The orthogonality center does not move.
+
+#### Example:
+    sysenv = StateEnvs(psi0, H)
+    move_qnnode!(sysenv, (2, 1))
+    qnnode(getpsi(sysenv)) == (2, 1)
+"""
+function move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv},
+                      node::LFTNNode)::StateEnvs{<:AbstractLFTNProjEnv}
+    psi = sysenv.psi
+    if !hasqns(psi)
+        error("`move_qnnode!()`: The network does not have QNs !!")
+    end
+    if !hasnode(psi, node)
+        error("`move_qnnode!()`: Node $node is not in the network !!")
+    end
+
+    path = shortest_path(psi.graph, qnnode(psi), node)
+    move_qnnode!(psi, node)
+
+    # A link holds the side away from the center: it is outdated if a node of `path` is on
+    # that side, i.e., if the link is between the center and a node of `path`.
+    center = orthocenter(psi)
+    if !hasnode(psi, center)
+        invalidate_env!(sysenv.PH)
+    else
+        for x in path
+            direc = shortest_path(psi.graph, center, x)
+            for ii = 1 : length(direc) - 1
+                invalidate_env!(sysenv.PH, LFTNLink(direc[ii], direc[ii+1]))
+            end
+        end
+    end
+    return sysenv
+end
+
+#################################################################################
+
+"""
+    function updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H)
+    function updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H,
+                      Ms::Vector{<:AbstractLFTN}; weight::Float64)
+
+Updates the Hamiltonian `H` in `sysenv::StateEnvs`, and the penalty states `Ms` if given.
+`H` can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment of type
+`AbstractLFTNProjEnv`. All the environments are recalculated. With `Ms`, the named argument
+`weight::Float64` (`> 0`) is required: the weight of the penalty projectors.
+
+The new environment must be of the same type as the one `sysenv` was created with, e.g., a
+`CouplingModel` again for a `StateEnvs` created with a `CouplingModel`. The network must have
+an orthogonality center, as after any sweep.
+
+#### Example:
+    sysenv = StateEnvs(psi0, H(0.0))
+    for h in 0.1 : 0.1 : 1.0    # follow the ground state while a parameter changes
+        updateH!(sysenv, H(h))
+        dmrg!(sysenv, params)
+    end
+"""
+updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H) =
+    _replace_env!(sysenv, _lftn_projenv(_lftn_check_center("updateH!", sysenv.psi), H))
+
+function updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H, Ms::Vector{<:AbstractLFTN};
+                  weight::Float64)
+    if weight <= 0.0
+        error(string("`updateH!()`: `weight` parameter should be > 0.0",
+                     " (value passed was `weight=$weight`) !!"))
+    end
+    psi = _lftn_check_center("updateH!", sysenv.psi)
+    return _replace_env!(sysenv, LFTNProjPenalty(psi, _lftn_projenv(psi, H), Ms;
+                                                 weight = weight))
+end
+
+#################################################################################
+
+# Returns `psi` if it has an orthogonality center, and raises an error otherwise
+function _lftn_check_center(fname::String, psi::AbstractLFTN)::AbstractLFTN
+    if !hasnode(psi, orthocenter(psi))
+        error("`$fname()`: The network does not have an orthogonality center !!")
+    end
+    return psi
+end
+
+#################################################################################
+
+function _replace_env!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, PH::AbstractLFTNProjEnv)
+    if typeof(PH) != typeof(sysenv.PH)
+        error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
+    end
+    # An environment given by the user may already hold environments of another state, or
+    # have its center elsewhere
+    invalidate_env!(PH)
+    position!(PH, sysenv.psi, orthocenter(sysenv.psi))
+    sysenv.PH = PH
     return sysenv
 end
 

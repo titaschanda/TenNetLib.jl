@@ -1,7 +1,7 @@
 # TenNetLib.jl
 
 Tensor network algorithms for quantum many-body problems in Julia: DMRG and TDVP for matrix
-product states, and DMRG for tensor networks on any graph without loops. Built on
+product states and for tensor networks on any graph without loops. Built on
 [ITensors.jl](https://itensor.github.io/ITensors.jl/stable/) and
 [ITensorMPS.jl](https://itensor.github.io/ITensorMPS.jl/stable/).
 
@@ -43,7 +43,7 @@ TenNetLib.jl requires Julia 1.10 or later. Its source code is on
    time-dependent Hamiltonians.
  - **[Loop-free tensor networks](tutorials/lftn_networks.md)**
    Binary trees, fork tensor networks, stars and networks on any graph without loops, with
-   their own DMRG, operators and gates.
+   their own DMRG, single-site TDVP, Global Subspace Expansion, operators and gates.
  - **[Hamiltonians and fermions](tutorials/fermions.md)**
    Written once as an `OpStrings`, converted to an MPO, a `CouplingModel` or a tree operator.
    Jordan-Wigner strings are added automatically.
@@ -97,13 +97,14 @@ The same ground state on a binary tree tensor network is computed in the tutoria
 |:--|:--|:--|
 | Ground states | two-site and single-site DMRG | single-site DMRG with subspace expansion |
 | Excited states | DMRG with penalty states | DMRG with penalty states |
-| Leaving local minima | noise, Global Subspace Expansion | noise |
-| Time evolution | TDVP: two-site, single-site with Global Subspace Expansion, dynamic | Trotter gates with `apply` |
+| Leaving local minima | noise, Global Subspace Expansion | noise, Global Subspace Expansion |
+| Time evolution | TDVP: two-site, single-site with Global Subspace Expansion, dynamic | single-site TDVP with Global Subspace Expansion, Trotter gates with `apply` |
 | Hamiltonian | `MPO`, vector of MPOs, `CouplingModel` | `LFTNO`, `BTTNO`, `CouplingModel` |
-| Applying an operator | `apply` of ITensorMPS, `applyH` for a `CouplingModel` | `apply` |
+| Applying an operator | `apply` of ITensorMPS, `applyH` for a `CouplingModel` | `apply`, `applyH` for a `CouplingModel` |
 | Expectation values | `measure` | `measure` |
-| Entanglement | `entropy`, `bond_spectrum` | not available |
-| Changing the Hamiltonian | `updateH!` | a new `StateEnvs` |
+| Entanglement | `entropy`, `bond_spectrum` | `entropy`, `bond_spectrum` |
+| Sums of states | `+` of ITensorMPS | `+`, `add!` |
+| Changing the Hamiltonian | `updateH!` | `updateH!` |
 
 Both work with quantum numbers, add the Jordan-Wigner strings of fermionic operators
 automatically, accept user-defined environments and solvers, and can apply the terms of a

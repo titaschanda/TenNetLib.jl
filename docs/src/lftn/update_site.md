@@ -4,7 +4,7 @@ The update of one node, and the enlargement of one link by subspace expansion
 ([SciPost Phys. Lect. Notes 8 (2019)](https://scipost.org/10.21468/SciPostPhysLectNotes.8)).
 
 ```@docs
-update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode; normalize::Bool = true, maxdim::Int = typemax(Int), mindim::Int = 1, cutoff::Float64 = Float64_threshold(), svd_alg::String = "divide_and_conquer", kwargs...)
+update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode; time_step::Union{Float64, ComplexF64, Nothing} = nothing, normalize::Bool = true, maxdim::Int = typemax(Int), mindim::Int = 1, cutoff::Float64 = Float64_threshold(), svd_alg::String = "divide_and_conquer", kwargs...)
 ```
 
 ```@docs

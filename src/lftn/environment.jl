@@ -44,6 +44,7 @@ abstract type AbstractLFTNProjEnv end
 """
     mutable struct LFTNProjCouplingModel <: AbstractLFTNProjEnv
         tensors::_LinkTensors
+        opcache::Union{Nothing, Tuple{Float64, LFTNO}}
     end
 
     function LFTNProjCouplingModel(psi::AbstractLFTN, M::CouplingModel)
@@ -54,22 +55,30 @@ center. The environments are computed when `product` needs them.
 
 A network with QNs needs a `CouplingModel` with QNs. For a dense network, the QNs of the
 `CouplingModel` are removed.
+
+`opcache` keeps the operator network built from the terms by `applyH` (used by Global Subspace
+Expansion), with the cutoff of its compression, unless `applyH` is called with
+`cache_operator = false`.
 """
 mutable struct LFTNProjCouplingModel <: AbstractLFTNProjEnv
     tensors::_LinkTensors
+    opcache::Union{Nothing, Tuple{Float64, LFTNO}}
 end
 
+LFTNProjCouplingModel(tensors::_LinkTensors) = LFTNProjCouplingModel(tensors, nothing)
+
 LFTNProjCouplingModel(psi::AbstractLFTN, M::CouplingModel) =
-    LFTNProjCouplingModel(_LinkTensors(psi, M))
+    LFTNProjCouplingModel(_LinkTensors(psi, M), nothing)
 
 #################################################################################
 
 """
     function Base.copy(env::LFTNProjCouplingModel)
 
-Shallow copy of `LFTNProjCouplingModel`.
+Shallow copy of `LFTNProjCouplingModel`. The copy shares the kept operator network.
 """
-Base.copy(env::LFTNProjCouplingModel) = LFTNProjCouplingModel(Base.copy(env.tensors))
+Base.copy(env::LFTNProjCouplingModel) = LFTNProjCouplingModel(Base.copy(env.tensors),
+                                                              env.opcache)
 
 #################################################################################
 

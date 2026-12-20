@@ -99,15 +99,21 @@ const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :sv
                           :eigthreshold, :extendat, :dynamic_threshold,
                           :extension_krylovdim, :extension_applyH_cutoff,
                           :extension_applyH_maxdim, :extension_applyH_oversample,
-                          :extension_cutoff,
+                          :extension_cutoff, :extension_maxdim,
                           :ishermitian, :solver_tol, :solver_krylovdim, :solver_maxiter,
                           :solver_outputlevel, :solver_eager, :solver_check_convergence,
                           :solver_which_eigenvalue])
 
 # All the options of the LFTN functions that are passed down through `kwargs...`
-const _lftn_options = Set([:normalize, :maxdim, :mindim, :cutoff, :svd_alg,
-                          :noise, :expand_dim, :max_expand_dim, :expand_numiter, :sweeppath,
+const _lftn_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
+                          :noise, :reverse_step, :expand_dim, :max_expand_dim,
+                          :expand_numiter, :sweeppath,
                           :linkwise_maxdim, :outputlevel, :weight, :energyErrGoal,
+                          :extension_krylovdim, :extension_applyH_cutoff,
+                          :extension_applyH_maxdim, :extension_applyH_oversample,
+                          :extension_applyH_operator_cutoff,
+                          :extension_applyH_cache_operator,
+                          :extension_cutoff, :extension_maxdim,
                           :ishermitian, :solver_tol, :solver_krylovdim, :solver_maxiter,
                           :solver_outputlevel, :solver_eager, :solver_check_convergence,
                           :solver_which_eigenvalue])

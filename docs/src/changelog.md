@@ -23,6 +23,19 @@ needs changes where it uses trees or the removed names below.
    and `norm`.
  - User-defined environments for networks, as subtypes of [`AbstractLFTNProjEnv`](@ref).
  - The default sweep path goes depth-first through the network.
+ - New: single-site TDVP for networks, with `TDVPEngine` and `tdvpsweep!` (see
+   [TDVP for loop-free networks](lftn/tdvp.md)); `fullsweep!` and `update_position!` take
+   `time_step`.
+ - New: the Global Subspace Expansion for networks,
+   [`krylov_extend!`](@ref krylov_extend!(::AbstractLFTN, ::Any)), and
+   [`applyH`](@ref applyH(::CouplingModel, ::AbstractLFTN)). The environment of a
+   `CouplingModel` keeps the operator network that `applyH` builds.
+ - New: [`entropy`](@ref TenNetLib.entropy(::AbstractLFTN, ::LFTNLink)) and
+   [`bond_spectrum`](@ref bond_spectrum(::AbstractLFTN, ::LFTNLink)) at a link,
+   [`updateH!`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)), sums of networks
+   (`+`, `-`, `*`, `add!`) and [`move_qnnode!`](@ref move_qnnode!(::AbstractLFTN, ::LFTNNode)).
+ - The sweeps fill `maxtruncerr` of `SweepData`. `update_position!` returns the energy and the
+   largest truncation error; `position!` returns the largest truncation error.
 
 ### Matrix product states
 
@@ -35,6 +48,12 @@ needs changes where it uses trees or the removed names below.
  - The Global Subspace Expansion works with every environment that defines `applyH`: a vector
    of MPOs, a `CouplingModel`, penalty states and user-defined environments. New option
    `extension_applyH_oversample`.
+ - New option `extension_maxdim` of the Global Subspace Expansion: the largest number of
+   states added to each bond. `extension_cutoff` is now the absolute weight that may be left
+   out at a bond (before, it was relative to the weight outside the present basis, so the
+   expansion kept adding directions of negligible weight).
+ - `TDVPEngine` holds an MPS or a loop-free network: `TDVPEngine{T, S}`, with the methods of
+   MPS restricted to `TDVPEngine{<:ProjEnv}`.
  - New schedule of dynamic TDVP: Global Subspace Expansion at the first and at every
    `extendat`-th sweep, and a choice between single-site and two-site updates at each bond
    from the new option `dynamic_threshold`.
@@ -53,3 +72,5 @@ needs changes where it uses trees or the removed names below.
    tensors.
  - Several errors in the tree tensor networks: subspace expansion, measurements on dense
    networks, and options that were not checked.
+ - `random_bttn` and `random_lftn` with QNs and small `linkdims` could return a network of
+   norm zero. The link dimensions with QNs are now at most `linkdims`.

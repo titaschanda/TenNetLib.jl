@@ -36,13 +36,14 @@ end
                         swdata::SweepData;
                         kwargs...)
 
-Performs a full sweep of the loop-free tensor network with `solver`.
+Performs a full sweep of the loop-free tensor network with `solver`: DMRG with `eig_solver`,
+or one-site TDVP with `exp_solver` and `time_step`.
 
 #### Arguments:
  - `sysenv::StateEnvs` holding an `AbstractLFTN`.
- - `solver`: Solver for update: `eig_solver`, or a user-defined solver with the same
-   signature (see `eig_solver`).
- - `swdata::SweepData`. Only `sweepcount`, `maxchi` and `energy` are filled.
+ - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
+   user-defined solver with the same signature (see `eig_solver`).
+ - `swdata::SweepData`. Only `sweepcount`, `maxchi`, `energy` and `maxtruncerr` are filled.
 
 #### Named arguments and their default values:
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
@@ -66,19 +67,26 @@ Performs a full sweep of the loop-free tensor network with `solver`.
    of particular links. Used only when `noise > 0`.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for one-site TDVP,
+   with `solver = exp_solver`: the sweep applies ``e^{2\\tau H}``, each half sweep
+   ``e^{\\tau H}`` (``\\tau`` = `time_step`). With a time step, the truncation and noise
+   options are not used (noise raises an error), and every node of `sweeppath` after the
+   first must be a neighbor of an earlier node.
+ - `reverse_step::Bool = true`: Only with `time_step`: whether to evolve the bonds backward,
+   as TDVP needs.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14`.
- - `solver_krylovdim::Int = 5`.
- - `solver_maxiter::Int = 2`.
+ - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
+ - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
+ - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
- - `solver_eager::Bool = false`.
- - `solver_check_convergence::Bool = false`: Raise an error if the solver has not
-   converged.
- - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to target (see `which` in
-   `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
+ - `solver_eager::Bool = false` if `eig_solver`, `true` if `exp_solver`.
+ - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`: Raise an
+   error if the solver has not converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Only for `eig_solver`. Which eigenvalue to target
+   (see `which` in `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Change of the energy since the previous sweep (`NaN` after
@@ -100,6 +108,11 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
     sweeppath::Vector{LFTNNode} = get(kwargs, :sweeppath, default_sweeppath(sysenv.psi))
     if !issetequal(sysenv.psi.graph.nodes, Set(sweeppath))
         error("`fullsweep!()`: `sweeppath` must contain every node of the network and no other node !!")
+    end
+
+    # One-site TDVP
+    if !isnothing(get(kwargs, :time_step, nothing))
+        return _tdvp_fullsweep!(sysenv, solver, swdata; kwargs...)
     end
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
@@ -132,6 +145,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
     end
 
     energy = NaN
+    maxtruncerr = 0.0
     swdata.sweepcount += 1
     sw_time = NaN
 
@@ -144,13 +158,14 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
     if abs(noise) < 100 * Float64_threshold()
         sw_time = @elapsed begin
             for node in [sweeppath; reverse(sweeppath)]
-                energy =  update_position!(sysenv, solver, node;
-                                           kwargs...,
-                                           normalize = normalize,
-                                           maxdim = maxdim,
-                                           mindim = mindim,
-                                           cutoff = -1.0,
-                                           svd_alg = svd_alg)
+                energy, err = update_position!(sysenv, solver, node;
+                                               kwargs...,
+                                               normalize = normalize,
+                                               maxdim = maxdim,
+                                               mindim = mindim,
+                                               cutoff = -1.0,
+                                               svd_alg = svd_alg)
+                maxtruncerr = max(err, maxtruncerr)
 
                 if (outputlevel > 1)
                     println("At sweep $(swdata.sweepcount) updated node ($(node[1]),$(node[2])) => ",
@@ -167,13 +182,14 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                 node = sweeppath[ii]
 
                 if node == central_node
-                    energy =  update_position!(sysenv, solver, node;
-                                               kwargs...,
-                                               normalize = normalize,
-                                               maxdim = maxdim,
-                                               mindim = mindim,
-                                               cutoff = -1.0,
-                                               svd_alg = svd_alg)
+                    energy, err = update_position!(sysenv, solver, node;
+                                                   kwargs...,
+                                                   normalize = normalize,
+                                                   maxdim = maxdim,
+                                                   mindim = mindim,
+                                                   cutoff = -1.0,
+                                                   svd_alg = svd_alg)
+                    maxtruncerr = max(err, maxtruncerr)
                     if (outputlevel > 1)
                         println("At sweep $(swdata.sweepcount) updated node ($(node[1]),$(node[2])) => ",
                                 "Energy $(string(energy)), MaxLinkDim $(ITensors.maxdim(sysenv.psi[node]))")
@@ -183,12 +199,13 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                     nextnode = nextnode_in_path(sysenv.psi.graph,
                                                 node, central_node)
 
-                    position!(sysenv, node;
-                              normalize = normalize,
-                              maxdim = maxdim,
-                              mindim = mindim,
-                              cutoff = -1.0,
-                              svd_alg = svd_alg)
+                    err = position!(sysenv, node;
+                                    normalize = normalize,
+                                    maxdim = maxdim,
+                                    mindim = mindim,
+                                    cutoff = -1.0,
+                                    svd_alg = svd_alg)
+                    maxtruncerr = max(err, maxtruncerr)
 
                     subspace_expand!(sysenv.psi, node, nextnode, max_expand_dim, noise)
                     sysenv.psi.orthocenter = nextnode
@@ -206,13 +223,14 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                             linkmaxdim + max_expand_dim : linkmaxdim + expand_dim)
                         newnode = dummy % 2 == 1 ? node : nextnode
 
-                        energy =  update_position!(sysenv, solver, newnode;
-                                                   kwargs...,
-                                                   normalize = normalize,
-                                                   maxdim = newmaxdim,
-                                                   mindim = mindim,
-                                                   cutoff = cutoff,
-                                                   svd_alg = svd_alg)
+                        energy, err = update_position!(sysenv, solver, newnode;
+                                                       kwargs...,
+                                                       normalize = normalize,
+                                                       maxdim = newmaxdim,
+                                                       mindim = mindim,
+                                                       cutoff = cutoff,
+                                                       svd_alg = svd_alg)
+                        maxtruncerr = max(err, maxtruncerr)
 
                         if (outputlevel > 1)
                             println("At sweep $(swdata.sweepcount) updated node ($(newnode[1]), $(newnode[2])) => ",
@@ -227,6 +245,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
+    push!(swdata.maxtruncerr, maxtruncerr)
     if (swdata.sweepcount > 1)
         enerr = swdata.energy[end] - swdata.energy[end-1]
     else
@@ -241,6 +260,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                 "Noise=$(round(noise, sigdigits=2))")
         println("At sweep $(swdata.sweepcount) => ",
                 "ΔE=$(enerr), ",
+                "MaxErr=$(round(maxtruncerr, sigdigits=2)), ",
                 "Time=$(round(sw_time, digits=3))")
         println("-----------------------------------------------------------------------------------")
         flush(stdout)

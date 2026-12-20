@@ -95,7 +95,7 @@ step by step, down to the update of a single site, and continued with other para
    each local update, and `outputlevel = 0` prints nothing.
  - A sweep of an MPS goes from left to right and back. A sweep of a loop-free network goes
    along a path through all nodes and back.
- - [`tdvpsweep!(engine, time_step)`](@ref tdvpsweep!) applies $e^{\tau H}$, where $\tau$ is
+ - [`tdvpsweep!(engine, time_step)`](@ref tdvpsweep!(::TDVPEngine{<:ProjEnv}, ::Union{Float64, ComplexF64})) applies $e^{\tau H}$, where $\tau$ is
    `time_step`. A real-time step `dt` is therefore `time_step = -im * dt`, and an
    imaginary-time step is `time_step = -dt`. The `engine` is a [`TDVPEngine`](@ref), which
    holds the state during the evolution.

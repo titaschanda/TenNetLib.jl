@@ -4,6 +4,7 @@
 """
     function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver,
                               node::LFTNNode;
+                              time_step::Union{Float64, ComplexF64, Nothing} = nothing,
                               normalize::Bool = true,
                               maxdim::Int = typemax(Int),
                               mindim::Int = 1,
@@ -15,11 +16,13 @@ Moves the orthogonality center to `node` and updates the tensor at `node` by `so
 
 #### Arguments:
  - `sysenv::StateEnvs` holding an `AbstractLFTN`.
- - `solver`: Solver for update: `eig_solver`, or a user-defined solver with the same
-   signature (see `eig_solver`).
+ - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
+   user-defined solver with the same signature (see `eig_solver`).
  - `node::LFTNNode`: The node to be updated.
 
 #### Named arguments and their default values:
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP, passed to
+   the solver: `exp_solver` applies ``e^{\\tau H_{\\mathrm{eff}}}`` with ``\\tau`` = `time_step`.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -29,45 +32,50 @@ Moves the orthogonality center to `node` and updates the tensor at `node` by `so
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14`.
- - `solver_krylovdim::Int = 5`.
- - `solver_maxiter::Int = 2`.
+ - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
+ - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
+ - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
- - `solver_eager::Bool = false`.
- - `solver_check_convergence::Bool = false`: Raise an error if the solver has not
-   converged.
- - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to target (see `which` in
-   `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
+ - `solver_eager::Bool = false` if `eig_solver`, `true` if `exp_solver`.
+ - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`: Raise an
+   error if the solver has not converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Only for `eig_solver`. Which eigenvalue to target
+   (see `which` in `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
- - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
+ - `::Union{Float64, ComplexF64}`: Energy (`NaN` with `exp_solver`). It is complex if
+   `ishermitian == false`.
+ - `::Float64`: The largest truncation error of the bonds on the way to `node` (`0.0` if
+   none was truncated).
 
 #### Example:
     sysenv = StateEnvs(psi0, H)
-    energy = update_position!(sysenv, eig_solver, (1, 2); maxdim = 64)
+    energy, truncerr = update_position!(sysenv, eig_solver, (1, 2); maxdim = 64)
 """
 function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node::LFTNNode;
+                          time_step::Union{Float64, ComplexF64, Nothing} = nothing,
                           normalize::Bool = true,
                           maxdim::Int = typemax(Int),
                           mindim::Int = 1,
                           cutoff::Float64 = Float64_threshold(),
                           svd_alg::String = "divide_and_conquer",
-                          kwargs...)::Union{Float64, ComplexF64}
+                          kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
 
     _check_options("update_position!", solver, kwargs, _lftn_options)
 
-    position!(sysenv, node;
-              normalize=normalize,
-              maxdim=maxdim,
-              mindim=mindim,
-              cutoff=cutoff,
-              svd_alg=svd_alg)
+    truncerr = position!(sysenv, node;
+                         normalize=normalize,
+                         maxdim=maxdim,
+                         mindim=mindim,
+                         cutoff=cutoff,
+                         svd_alg=svd_alg)
 
     phi = sysenv.psi[node]
 
-    energy, phi = solver(sysenv, phi, nothing; kwargs...)
+    energy, phi = solver(sysenv, phi, time_step; kwargs...)
+    !isnothing(time_step) && normalize && normalize!(phi)
     sysenv.psi[node] = phi
-    return energy
+    return energy, truncerr
 end
 
 #################################################################################

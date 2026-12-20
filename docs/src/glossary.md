@@ -46,7 +46,7 @@ one node. Operators of loop-free networks must have zero flux.
 
 ### Global Subspace Expansion (GSE)
 
-Adds to every bond of an MPS new basis states taken from
+Adds to every bond of an MPS, or every link of a loop-free network, new basis states taken from
 the Krylov vectors $H|\psi\rangle$, $H^2|\psi\rangle$ and so on, without changing the state
 ([`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv}))). Used in DMRG to leave a local
 minimum, and in TDVP to let single-site updates grow the bonds.

@@ -163,6 +163,13 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 uncommon_tensor = haskey(L, id) ? L[id] : P.M[ll+1][id]
                 ind1 = commonind(phi, uncommon_tensor)
                 ind2 = commonind(phi, psi[ll+2])
+
+                # Zero-site environment of one-site TDVP: `psi[ll+1]` already holds the new
+                # left factor, and `psi[ll+2]` does not yet share its link index
+                if isnothing(ind2)
+                    ind2 = ll == 0 ? uniqueind(phi, uncommon_tensor, siteinds(P.M)) :
+                        uniqueind(phi, psi[ll], siteinds(P.M))
+                end
                 phidag = dag(prime(phi, [ind1, ind2]))
                 phidag *= uncommon_tensor;
                 phidag *= phi;
@@ -247,6 +254,13 @@ function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 uncommon_tensor = haskey(R, id) ? R[id] : P.M[rl-1][id]
                 ind1 = commonind(phi, uncommon_tensor)
                 ind2 = commonind(phi, psi[rl-2])
+
+                # Zero-site environment of one-site TDVP: `psi[rl-1]` already holds the new
+                # right factor, and `psi[rl-2]` does not yet share its link index
+                if isnothing(ind2)
+                    ind2 = rl == N+1 ? uniqueind(phi, uncommon_tensor, siteinds(P.M)) :
+                        uniqueind(phi, psi[rl], siteinds(P.M))
+                end
                 phidag = dag(prime(phi, [ind1, ind2]))
                 phidag *= uncommon_tensor;
                 phidag *= phi;

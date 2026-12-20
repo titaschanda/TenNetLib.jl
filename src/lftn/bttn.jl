@@ -267,8 +267,8 @@ Automatically handles situations where the number of sites is not a power of 2.
  - `numclean::Int = 100`: Number of passes that bring the link dimensions of a QN-conserving
    network close to `linkdims`. Not used without QNs.
 
-**Note**: For QN conserving networks, the bond dimension might be off by one or two from
-`linkdims`.
+**Note**: For QN conserving networks, the bond dimension can be smaller than `linkdims`:
+the QN sectors of each link are limited to those that the sites can form.
 
 #### Example:
     sites = siteinds("S=1/2", 16; conserve_qns = true)

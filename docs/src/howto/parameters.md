@@ -111,16 +111,22 @@ Global Subspace Expansion is added at every $n$-th sweep.
 
 ## Global Subspace Expansion
 
-[`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})) has three main options:
+[`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})) has four main options:
  - `extension_krylovdim` (default `3`): the number of Krylov vectors
    $H|\psi\rangle$, $H^2|\psi\rangle$ and so on;
  - `extension_applyH_maxdim` (default: the largest bond dimension of the state plus 2): the
    largest bond dimension of each Krylov vector;
- - `extension_cutoff` (default `1e-7`): the cutoff of the step that adds the basis states of
-   the Krylov vectors to the bonds.
+ - `extension_cutoff` (default `1e-7`): the largest total weight of the Krylov vectors that
+   may be left out at each bond;
+ - `extension_maxdim` (default: no limit): the largest number of states added to each bond.
+   With QNs, a group of degenerate states is not split, so a few more states can be added.
 
-Before the next truncation, a bond can grow by up to about `extension_krylovdim` times
-`extension_applyH_maxdim` states, so the expansion is expensive for large bond dimensions. In
+Without `extension_maxdim`, a bond can grow by up to about `extension_krylovdim` times
+`extension_applyH_maxdim` states before the next truncation, so the expansion is expensive for
+large bond dimensions. For a loop-free network, always give `extension_maxdim`: the cost of
+an update grows as $m^4$ in a binary tree, and a sweep without noise brings a link back only
+to its `maxdim` (see
+[DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion)). In
 DMRG, run it once, after DMRG at a small bond dimension, to leave a local minimum (see
 [DMRG with MPS](../tutorials/dmrg.md#Global-Subspace-Expansion)). In single-site TDVP, run it
 every few time steps, followed by one sweep with `cutoff = 0.0` (see

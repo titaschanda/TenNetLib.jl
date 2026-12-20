@@ -57,6 +57,7 @@ settings = Dict(
                     "Local updates of loop-free networks" => "lftn/update_site.md",
                     "Sweeps of loop-free networks" => "lftn/sweep.md",
                     "DMRG for loop-free networks" => "lftn/dmrg.md",
+                    "TDVP for loop-free networks" => "lftn/tdvp.md",
                     "Measurements of loop-free networks" => "lftn/measure.md"
                 ],
                 "Base" => [

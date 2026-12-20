@@ -1,8 +1,9 @@
 # TDVP for MPS
 
-See the [TDVP tutorial](../tutorials/tdvp.md).
+See the [TDVP tutorial](../tutorials/tdvp.md). The engine also holds loop-free networks: see
+[TDVP for loop-free networks](../lftn/tdvp.md).
 
-**On this page:** [`TDVPEngine`](@ref TDVPEngine), [`tdvpsweep!`](@ref tdvpsweep!), [`getpsi`](@ref getpsi(engine::TDVPEngine)), [`sweepcount`](@ref sweepcount(engine::TDVPEngine)), [`getenergy`](@ref getenergy(engine::TDVPEngine)), [`getentropy`](@ref getentropy(engine::TDVPEngine)), [`maxchi`](@ref maxchi(engine::TDVPEngine)), [`totalerror`](@ref totalerror(engine::TDVPEngine)), [`sweeperror`](@ref sweeperror(engine::TDVPEngine)), [`krylov_extend!`](@ref krylov_extend!(engine::TDVPEngine; kwargs...)), [`sweepdata`](@ref sweepdata(engine::TDVPEngine)), [`abstime`](@ref abstime(engine::TDVPEngine)), [`updateH!`](@ref updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}).
+**On this page:** [`TDVPEngine`](@ref TDVPEngine), [`tdvpsweep!`](@ref tdvpsweep!(engine::TDVPEngine{<:ProjEnv}, time_step::Union{Float64, ComplexF64})), [`getpsi`](@ref getpsi(engine::TDVPEngine)), [`sweepcount`](@ref sweepcount(engine::TDVPEngine)), [`getenergy`](@ref getenergy(engine::TDVPEngine)), [`getentropy`](@ref getentropy(engine::TDVPEngine{<:ProjEnv})), [`maxchi`](@ref maxchi(engine::TDVPEngine)), [`totalerror`](@ref totalerror(engine::TDVPEngine)), [`sweeperror`](@ref sweeperror(engine::TDVPEngine)), [`krylov_extend!`](@ref krylov_extend!(engine::TDVPEngine; kwargs...)), [`sweepdata`](@ref sweepdata(engine::TDVPEngine)), [`abstime`](@ref abstime(engine::TDVPEngine)), [`updateH!`](@ref updateH!(engine::TDVPEngine{<:ProjEnv}, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}).
 
 ## The engine
 
@@ -16,10 +17,10 @@ TDVPEngine(sysenv::StateEnvs{<:ProjEnv})
 ## Time steps
 
 ```@docs
-tdvpsweep!
+tdvpsweep!(engine::TDVPEngine{<:ProjEnv}, time_step::Union{Float64, ComplexF64})
 krylov_extend!(engine::TDVPEngine; kwargs...)
-updateH!(engine::TDVPEngine, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
-updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS}; weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+updateH!(engine::TDVPEngine{<:ProjEnv}, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
+updateH!(engine::TDVPEngine{<:ProjEnv}, H::T, Ms::Vector{MPS}; weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 ```
 
 ## The state and the data of the sweeps
@@ -28,7 +29,7 @@ updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS}; weight::Float64) where T <: 
 getpsi(engine::TDVPEngine)
 sweepcount(engine::TDVPEngine)
 getenergy(engine::TDVPEngine)
-getentropy(engine::TDVPEngine)
+getentropy(engine::TDVPEngine{<:ProjEnv})
 maxchi(engine::TDVPEngine)
 totalerror(engine::TDVPEngine)
 sweeperror(engine::TDVPEngine)

@@ -74,7 +74,7 @@ history of the sweeps:
 engine = TDVPEngine(psi0, H)
 ```
 
-Each call of [`tdvpsweep!`](@ref) runs one sweep, which evolves the state by one time step.
+Each call of [`tdvpsweep!`](@ref tdvpsweep!(::TDVPEngine{<:ProjEnv}, ::Union{Float64, ComplexF64})) runs one sweep, which evolves the state by one time step.
 
 !!! info "Convention"
     `tdvpsweep!(engine, time_step)` applies $e^{\tau H}$ to the state, where $\tau$ is
@@ -232,3 +232,9 @@ engine = TDVPEngine(sysenv)
 
 The options of `exp_solver` start with `solver_` and are passed to `exponentiate` of
 [KrylovKit.jl](https://jutho.github.io/KrylovKit.jl/stable/).
+
+## Loop-free networks
+
+`TDVPEngine` and `tdvpsweep!` also evolve a loop-free network, with single-site updates only;
+see [Tasks with loop-free networks](../howto/lftn.md#Evolving-in-time) and
+[TDVP for loop-free networks](../lftn/tdvp.md).

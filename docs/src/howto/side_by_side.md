@@ -24,7 +24,7 @@ column works for both `LFTN` and `BTTN`.
 |:-----|:----|:------------------|
 | Ground state | `dmrg2(psi0, H, params)`, `dmrg1(psi0, H, params)` | `dmrg1(psi0, H, params)` |
 | Excited state | `dmrg2(psi0, H, [psi], params; weight)` | `dmrg1(psi0, H, [psi], params; weight)` |
-| Leaving a local minimum | noise, `krylov_extend!(sysenv)` | noise |
+| Leaving a local minimum | noise, `krylov_extend!(sysenv)` | noise, `krylov_extend!(sysenv)` |
 
 ## Lower levels
 
@@ -35,19 +35,20 @@ column works for both `LFTN` and `BTTN`.
 | DMRG on it | `dmrg!(sysenv, params, nsite)` | `dmrg!(sysenv, params)` |
 | One sweep | `fullsweep!(sysenv, solver, nsite, swdata)` | `fullsweep!(sysenv, solver, swdata)` |
 | One local update | `update_position!(sysenv, solver, pos, nsite, ortho)` | `update_position!(sysenv, solver, node)` |
-| Enlarging bonds | `krylov_extend!(sysenv)` | `subspace_expand!(sysenv.psi, node, nextnode, maxadd, noise)` |
+| Enlarging bonds | `krylov_extend!(sysenv)` | `krylov_extend!(sysenv)`, `subspace_expand!(sysenv.psi, node, nextnode, maxadd, noise)` |
 | Moving the center | `move_center!(sysenv, pos)` | `move_center!(sysenv, node)` |
 | Moving the center of a state without environments | `orthogonalize!(psi, j)` (ITensorMPS) | `orthogonalize!(psi, node)` |
 | Environments at a place | `position!(sysenv, pos)`, without moving the center | `position!(sysenv, node)`, which moves the center |
-| New Hamiltonian | `updateH!(sysenv, H)` | a new `StateEnvs(psi, H)` |
+| New Hamiltonian | `updateH!(sysenv, H)` | `updateH!(sysenv, H)` |
 
 ## Time evolution, gates and operators
 
 | Task | MPS | Loop-free network |
 |:-----|:----|:------------------|
-| Time evolution | `TDVPEngine(psi0, H)`, `tdvpsweep!(engine, time_step)` | Trotter gates with `apply(gates, psi)` |
+| Time evolution | `TDVPEngine(psi0, H)`, `tdvpsweep!(engine, time_step)` | `TDVPEngine(psi0, H)`, `tdvpsweep!(engine, time_step)` (single-site only), Trotter gates with `apply(gates, psi)` |
 | Applying a gate | `apply(gate, psi)` (ITensorMPS) | `apply(gate, psi)` |
-| Applying an operator | `apply(H, psi)` (ITensorMPS), `applyH(model, psi)` | `apply(H, psi)` |
+| Applying an operator | `apply(H, psi)` (ITensorMPS), `applyH(model, psi)` | `apply(H, psi)`, `applyH(model, psi)` |
+| Sum of states | `+(psi, phi; maxdim, cutoff)` (ITensorMPS) | `+(psi, phi; maxdim, cutoff)`, `add!(psi, phi; maxdim, cutoff)` |
 
 ## Measurements
 
@@ -58,4 +59,4 @@ column works for both `LFTN` and `BTTN`.
 | Overlap | `inner(phi, psi)` (ITensorMPS) | `inner(phi, psi)` |
 | Matrix element of `H` | `inner(psi', H, psi)` (ITensorMPS) | `inner(psi, H, psi)` |
 | Norm | `norm(psi)` (ITensorMPS) | `norm(psi)` |
-| Entanglement entropy and spectrum | `entropy(psi, b)`, `bond_spectrum(psi, b)` | not available |
+| Entanglement entropy and spectrum | `entropy(psi, b)`, `bond_spectrum(psi, b)` | `entropy(psi, link)`, `bond_spectrum(psi, link)` |

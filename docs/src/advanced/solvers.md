@@ -80,5 +80,6 @@ for sweep = 1 : 10
 end
 ```
 
-Solvers are used in the same way for loop-free tensor networks, where they are always called
-with `time_step = nothing`.
+Solvers are used in the same way for loop-free tensor networks. In the backward steps of
+their TDVP, `env` is a function that applies the Hamiltonian of a link to the tensor of that
+link, so a solver for time evolution must only call `env(v)`.

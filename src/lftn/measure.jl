@@ -168,5 +168,214 @@ end
 
 measure(psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}}; isfermions::Bool = true) =
     measure(ComplexF64, psi, oppairs; isfermions)
+
 #################################################################################
 
+# The links of the network, each once, sorted
+function _lftn_links(psi::AbstractLFTN)::Vector{LFTNLink}
+    links = LFTNLink[]
+    for node in sort(collect(psi.graph.nodes)), x in sort(collect(psi.graph[node]))
+        node < x && push!(links, LFTNLink(node, x))
+    end
+    return links
+end
+
+# A link must join two neighboring nodes of the network
+function _check_link(fname::String, psi::AbstractLFTN, link::LFTNLink)::Nothing
+    for node in (link.first, link.second)
+        if node[1] == 0
+            error(string("`$fname()`: $node stands for site $(node[2]), not for a node: ",
+                         "use the node of the site, `sitenode(psi, $(node[2]))` !!"))
+        end
+        if !hasnode(psi, node)
+            error("`$fname()`: Node $node is not in the network !!")
+        end
+    end
+    if !isneighbor(psi, link.first, link.second)
+        error(string("`$fname()`: Nodes $(link.first) and $(link.second) are not neighbors ",
+                     "(the neighbors of a node are `getgraph(psi)[node]`) !!"))
+    end
+    return nothing
+end
+
+#################################################################################
+
+function _bond_spectrum(psi::AbstractLFTN, link::LFTNLink,
+                        fname::String = "bond_spectrum")::Vector{Float64}
+
+    _check_link(fname, psi, link)
+    node, nextnode = link.first, link.second
+
+    orthogonalize!(psi, node)
+    _, _, _, spec = svd(psi[node], uniqueinds(psi[node], psi[nextnode]))
+
+    return spec.eigs
+end
+
+function _bond_spectrum_by_charge(psi::AbstractLFTN,
+                                  link::LFTNLink)::Vector{Pair{QN, Vector{Float64}}}
+
+    _check_link("bond_spectrum", psi, link)
+    if !hasqns(psi)
+        error("`bond_spectrum()`: `by_charge` cannot be `true` for a network without QNs !!")
+    end
+    node, nextnode = link.first, link.second
+
+    orthogonalize!(psi, node)
+    U, S, _ = svd(psi[node], uniqueinds(psi[node], psi[nextnode]))
+    # The index between U and S, as it appears in U
+    u = commonind(U, S)
+
+    # Charge of the dummy QN index, if it is on the side of `node`
+    qn_node = qnnode(psi)
+    qnshift = QN()
+    if qn_node == node || node in shortest_path(psi.graph, qn_node, nextnode)
+        qind = only(filter(hastags("QN"), inds(psi[qn_node])))
+        qnq = first(space(qind)[1])
+        qnshift = dir(qind) == ITensors.Out ? qnq : QN() - qnq
+    end
+
+    fluxU = flux(U)
+    ret::Vector{Pair{QN, Vector{Float64}}} = []
+    for b in nzblocks(S)
+        # QN of the sites on the side of `node`
+        qnu = first(space(u)[b[1]])
+        dirqnu = dir(u) == ITensors.Out ? qnu : QN() - qnu
+        push!(ret, (fluxU - dirqnu - qnshift) => diag(S[b]).^2)
+    end
+    return ret
+end
+
+#################################################################################
+
+"""
+    function entropy(psi::AbstractLFTN, link::LFTNLink)
+
+Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natural logarithm) of
+the network `psi` at `link`, where ``\\lambda_k`` are the eigenvalues of the reduced density
+matrix of either side of the link. Moves the orthogonality center of `psi` to `link.first`.
+
+`link = LFTNLink(node1, node2)` must join two neighboring nodes of the network (the
+neighbors of `node1` are `getgraph(psi)[node1]`). Cutting this link splits the sites into two
+parts; the order of the two nodes does not matter. Raises an error if a node is not in the
+network, if the nodes are not neighbors, or for a node `(0, n)`, which stands for site `n` in
+the links of the environments: use the node of the site, `sitenode(psi, n)`.
+
+#### Example:
+    # psi: a BTTN of 16 sites (binary_tree_graph(16)). The node (1, 1) holds
+    # the sites 1 and 2, and its parent is (2, 1). The two top nodes (3, 1)
+    # and (3, 2) are linked.
+    S = entropy(psi, LFTNLink((1, 1), (2, 1)))   # the sites 1 and 2 against the rest
+    S = entropy(psi, LFTNLink((3, 1), (3, 2)))   # the sites 1 to 8 against 9 to 16
+
+    # the link from the node of site 5 toward the node of site 12
+    node = sitenode(psi, 5)
+    toward = nextnode_in_path(getgraph(psi), node, sitenode(psi, 12))
+    S = entropy(psi, LFTNLink(node, toward))
+
+    # psi: an LFTN on chain_graph(N), the same network as an MPS: the node
+    # (1, j) holds site j + 1 (and (1, 1) also site 1), so this is the bond
+    # j + 1 of an MPS
+    S = entropy(psi, LFTNLink((1, j), (1, j + 1)))
+
+    entropy(psi, LFTNLink((1, 1), (3, 1)))       # error: the nodes are not neighbors
+    entropy(psi, LFTNLink((0, 1), (1, 1)))       # error: (0, 1) is site 1, not a node
+"""
+function entropy(psi::AbstractLFTN, link::LFTNLink)::Float64
+    eigs = _bond_spectrum(psi, link, "entropy")
+    return _entropy(eigs)
+end
+
+#################################################################################
+
+"""
+    function entropy(psi::AbstractLFTN; links::Union{Nothing, Vector{LFTNLink}} = nothing)
+
+Computes the von Neumann entropies (natural logarithm) of the network `psi` at all the links,
+or at the links given by `links`. Moves the orthogonality center of `psi`.
+
+#### Return values:
+ - `::Dict{LFTNLink, Float64}`: The entropy of each link. A link can be looked up with its
+   nodes in either order.
+
+#### Example:
+    S = entropy(psi)                         # every link of the network
+    S[LFTNLink((3, 2), (3, 1))]              # the same as S[LFTNLink((3, 1), (3, 2))]
+    S = entropy(psi; links = [LFTNLink((1, 1), (2, 1)), LFTNLink((3, 1), (3, 2))])
+"""
+function entropy(psi::AbstractLFTN;
+                 links::Union{Nothing, Vector{LFTNLink}} = nothing)::Dict{LFTNLink, Float64}
+    links_to_evaluate = isnothing(links) ? _lftn_links(psi) : links
+    return Dict{LFTNLink, Float64}(link => entropy(psi, link) for link in links_to_evaluate)
+end
+
+#################################################################################
+
+"""
+    function bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)
+
+Computes the eigenvalue spectrum ``\\{ \\lambda_k \\}`` of the reduced density matrix obtained by
+cutting the network `psi` at `link`. Moves the orthogonality center of `psi` to `link.first`.
+
+If `by_charge == false`, the function returns the full spectrum as a `Vector{Float64}`.
+
+If `by_charge == true`, the spectrum is grouped into different QN sectors, and the result is
+returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN label and its
+associated eigenvalue spectrum. The QN label is the total QN of the sites on the side of
+`link.first`, so the order of the two nodes matters here (and only here).
+
+`link` must join two neighboring nodes, as in
+[`entropy(psi::AbstractLFTN, link::LFTNLink)`](@ref), which also lists the errors.
+
+#### Example:
+    # psi: a BTTN of 16 sites (binary_tree_graph(16)), where the link between
+    # the two top nodes (3, 1) and (3, 2) cuts the system in halves
+    spec = bond_spectrum(psi, LFTNLink((3, 1), (3, 2)))
+    # the same spectrum by QN sector, labelled by the QN of the sites 1 to 8 ...
+    spec = bond_spectrum(psi, LFTNLink((3, 1), (3, 2)); by_charge = true)
+    # ... or by the QN of the sites 9 to 16
+    spec = bond_spectrum(psi, LFTNLink((3, 2), (3, 1)); by_charge = true)
+"""
+function bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)
+    if by_charge == false
+        return _bond_spectrum(psi, link)
+    else
+        return _bond_spectrum_by_charge(psi, link)
+    end
+end
+
+#################################################################################
+
+"""
+    function bond_spectrum(psi::AbstractLFTN;
+                           links::Union{Nothing, Vector{LFTNLink}} = nothing,
+                           by_charge::Bool = false)
+
+Computes the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices obtained by
+cutting the network `psi` at all the links, or at the links given by `links`. Moves the
+orthogonality center of `psi`.
+
+Returns a `Dict` with the spectrum of each link. The type of the spectra depends on
+`by_charge`, as in [`bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)`](@ref).
+Without `links`, each link is `LFTNLink(node1, node2)` with `node1 < node2`, so the QN labels
+are those of the sites on the side of the smaller node. Give `links` to choose the sides.
+
+#### Example:
+    spec = bond_spectrum(psi)                  # every link of the network
+    spec[LFTNLink((3, 1), (3, 2))]
+    spec = bond_spectrum(psi; links = [LFTNLink((3, 2), (3, 1))], by_charge = true)
+"""
+function bond_spectrum(psi::AbstractLFTN;
+                       links::Union{Nothing, Vector{LFTNLink}} = nothing,
+                       by_charge::Bool = false)
+    links_to_evaluate = isnothing(links) ? _lftn_links(psi) : links
+    if by_charge == false
+        return Dict{LFTNLink, Vector{Float64}}(link => _bond_spectrum(psi, link)
+                                               for link in links_to_evaluate)
+    else
+        return Dict{LFTNLink, Vector{Pair{QN, Vector{Float64}}}}(
+            link => _bond_spectrum_by_charge(psi, link) for link in links_to_evaluate)
+    end
+end
+
+#################################################################################

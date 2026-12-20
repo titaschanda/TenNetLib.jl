@@ -283,7 +283,10 @@ See the documentation of KrylovKit.jl.
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
+ - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
+   largest total weight of the Krylov vectors that may be left out at each bond.
+ - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
+   GSE.
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Change of the energy since the previous sweep (`NaN` after
@@ -534,11 +537,18 @@ any environment that defines `applyH`.
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
+ - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
+   largest total weight of the Krylov vectors that may be left out at each bond.
+ - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond. The
+   states with the largest weights are kept, whatever their QN sector. With QNs, states
+   (nearly) degenerate with the last one kept are left out together with it, so that a
+   multiplet is never split. If this would leave out every state (the largest weights are
+   degenerate and more than `extension_maxdim`), the whole degenerate group is added: a few
+   states more than `extension_maxdim`.
 
 #### Example:
     psi = MPS(sites, [isodd(n) ? "Up" : "Dn" for n = 1 : N])   # a product state
-    krylov_extend!(psi, H; extension_applyH_maxdim = 32)
+    krylov_extend!(psi, H; extension_applyH_maxdim = 32, extension_maxdim = 16)
 """
 function krylov_extend!(psi::MPS, H; kwargs...)
 
@@ -552,6 +562,11 @@ function krylov_extend!(psi::MPS, H; kwargs...)
     extension_applyH_oversample::Int = get(kwargs, :extension_applyH_oversample, 10)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
                                     1E-7)
+    extension_maxdim::Int = get(kwargs, :extension_maxdim, typemax(Int))
+
+    if extension_maxdim < 0
+        error("`krylov_extend!()`: `extension_maxdim` cannot be negative !!")
+    end
 
     P = _projenv(H)
     phis = MPS[]
@@ -566,7 +581,7 @@ function krylov_extend!(psi::MPS, H; kwargs...)
         push!(phis, normalize!(phi))
     end
     length(phis) == 0 && return nothing
-    _krylov_addbasis!(psi, phis, extension_cutoff)
+    _krylov_addbasis!(psi, phis, extension_cutoff, extension_maxdim)
     return nothing
 end
 
@@ -588,7 +603,10 @@ updates (`nsite = 2`).
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE.
+ - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
+   largest total weight of the Krylov vectors that may be left out at each bond.
+ - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
+   GSE.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints the options, the largest bond
    dimension after the expansion and its time.
 
@@ -596,8 +614,8 @@ updates (`nsite = 2`).
     sysenv = StateEnvs(psi0, H)
     # DMRG up to a small bond dimension
     dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12), 2)
-    # expansion, to leave a local minimum
-    krylov_extend!(sysenv; extension_applyH_maxdim = 64)
+    # expansion, to leave a local minimum: at most 32 more states on each bond
+    krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 32)
     # DMRG with the final bond dimension
     dmrg!(sysenv, DMRGParams(; maxdim = [64, 128], nsweeps = [4, 4], cutoff = 1e-12), 2)
 """
@@ -614,6 +632,7 @@ function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)::Nothing
                                        maxlinkdim(sysenv.psi) + 2)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
                                     1E-7)
+    extension_maxdim::Int = get(kwargs, :extension_maxdim, typemax(Int))
 
     kr_time = @elapsed begin
 
@@ -630,6 +649,7 @@ function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)::Nothing
                 "applyH MaxDim=$extension_applyH_maxdim")
 
         println("Global Subspace Expansion: Cutoff=$(round(extension_cutoff, sigdigits=2)), ",
+                "MaxAdded=$(extension_maxdim == typemax(Int) ? "none" : extension_maxdim), ",
                 "MaxLinkDim=$(maxlinkdim(sysenv.psi)), Time=$(round(kr_time, digits=3))")
         println("-----------------------------------------------------------------------------------")
         flush(stdout)
@@ -641,8 +661,14 @@ end
 #################################################################################
 """
 Copied from https://github.com/ITensor/ITensorTDVP.jl/pull/24/files#diff-d7e5dafa1fb67b61b1e780001c8066ef3f01409e70877cd8647d62ab692c1169.
+
+At each bond, at most `extension_maxdim` states are added: the eigenvectors of the projected
+density matrix of the Krylov vectors with the largest eigenvalues, taken over all the QN
+sectors together. The density matrix has trace one, so its eigenvalues are absolute weights,
+and `extension_cutoff` bounds the total weight that is left out.
 """
-function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float64)::MPS
+function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float64,
+                           extension_maxdim::Int = typemax(Int))::MPS
     N = length(psi)
 
     orthogonalize!(psi, N)
@@ -675,18 +701,46 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
         # Apply projector
         PrhoP = apply(apply(P, rho), P)
 
-        if norm(PrhoP) > 1E-14
+        # Weight of the Krylov vectors outside the right basis of psi
+        if extension_maxdim > 0 && real(tr(PrhoP)) > extension_cutoff
             # Diagonalize projected density matrix PrhoP
             # to compute Bphi, which spans part of right basis
-            # of phis which is orthogonal to right basis of psi
+            # of phis which is orthogonal to right basis of psi.
+            # The eigenvalues of all the QN blocks are sorted together; with QNs, ITensors
+            # drops a (nearly) degenerate pair at the cut together.
             D, Bphi = eigen(PrhoP;
-                            cutoff=extension_cutoff,
-                            ishermitian=true,
-                            righttags="bϕ_$j,Link")
+                            cutoff = extension_cutoff,
+                            maxdim = extension_maxdim,
+                            use_relative_cutoff = false,
+                            ishermitian = true,
+                            righttags = "bϕ_$j,Link")
+            bϕ = commonind(Bphi, D)
+
+            # Every state was left out (with QNs, the cut went through a group of degenerate
+            # weights at the top): the cut at `extension_maxdim` and the cutoff, by hand, then
+            # moved to the end of the degenerate group, a few states more than
+            # `extension_maxdim`
+            if isnothing(bϕ) || dim(bϕ) == 0
+                _, _, spec = eigen(PrhoP; ishermitian = true)
+                eigs = sort(abs.(spec.eigs); rev = true)
+                n = min(extension_maxdim, length(eigs))
+                truncerr = sum(eigs[n + 1 : end]; init = 0.0)
+                while n > 1 && truncerr + eigs[n] <= extension_cutoff
+                    truncerr += eigs[n]
+                    n -= 1
+                end
+                while n < length(eigs) && abs(eigs[n] - eigs[n + 1]) < 1e-3 * eigs[n]
+                    n += 1
+                end
+                D, Bphi = eigen(PrhoP;
+                                maxdim = n,
+                                ishermitian = true,
+                                righttags = "bϕ_$j,Link")
+                bϕ = commonind(Bphi, D)
+            end
 
             # Form direct sum of B and Bphi over left index
             bψ = commonind(B, S)
-            bϕ = commonind(Bphi, D)
             Bx, _ = directsum(B => bψ, Bphi => bϕ; tags = "Link,l=$(j-1)")
         else
             Bx = B

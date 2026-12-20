@@ -24,9 +24,12 @@ Matrix product states (MPS):
 
 Loop-free tensor networks (LFTN), i.e., tensor networks on graphs without loops, such as binary
 trees (`BTTN`), fork tensor networks or stars, with physical sites on any node:
- - ground and excited states by single-site DMRG with subspace expansion,
- - application of gates and of operators,
- - expectation values of products of operators.
+ - ground and excited states by single-site DMRG with subspace expansion, and Global Subspace
+   Expansion (GSE) to leave local minima,
+ - real- and imaginary-time evolution by single-site TDVP,
+ - application of gates and of operators, and sums of networks,
+ - expectation values of products of operators, entanglement entropies, and entanglement
+   spectra resolved by symmetry sector.
 
 Hamiltonians are written once, as `OpStrings`, and converted to an `MPO`, to a
 `CouplingModel` (a list of terms that can be applied in parallel), or to an `LFTNO`/`BTTNO`

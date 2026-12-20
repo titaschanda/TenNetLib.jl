@@ -52,7 +52,7 @@ sweep data.
 
 [`dmrg!`](@ref dmrg!(::StateEnvs{<:ProjEnv}, ::DMRGParams, ::Int)) runs the stages of a
 `DMRGParams` on a `StateEnvs`: for each stage the number of sweeps, the bond dimension, the
-cutoff and the noise, and the criteria for ending a stage early. [`tdvpsweep!`](@ref) advances
+cutoff and the noise, and the criteria for ending a stage early. [`tdvpsweep!`](@ref tdvpsweep!(::TDVPEngine{<:ProjEnv}, ::Union{Float64, ComplexF64})) advances
 a `TDVPEngine` by one time step, with one TDVP sweep.
 
 ## Sweeps
@@ -61,10 +61,10 @@ a `TDVPEngine` by one time step, with one TDVP sweep.
 `update_position!` on every bond, site or node, first in one direction and then back. It
 records the data of each sweep in a [`SweepData`](@ref): for an MPS the energy, the largest
 bond dimension, the entanglement entropy of the middle bond and the largest truncation error,
-for a loop-free network the energy and the largest bond dimension.
-[`dynamic_fullsweep!`](@ref) chooses between single-site and two-site updates at each bond.
-[`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})), the Global Subspace
-Expansion, also acts on the whole MPS, and belongs to this level.
+for a loop-free network the energy, the largest bond dimension and the largest truncation
+error. [`dynamic_fullsweep!`](@ref) chooses between single-site and two-site updates at each
+bond. [`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})), the Global Subspace
+Expansion, also acts on the whole state, and belongs to this level.
 
 ## Local updates
 

@@ -89,6 +89,10 @@ include("lftn/update_site.jl")
 include("lftn/sweep.jl")
 include("lftn/dmrg.jl")
 include("lftn/apply.jl")
+include("lftn/add.jl")
+include("lftn/applyH.jl")
+include("lftn/gse.jl")
+include("lftn/tdvp.jl")
 
 
 ##**************************************************

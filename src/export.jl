@@ -156,6 +156,7 @@ export
     nodesites,
     linkind,
     qnnode,
+    move_qnnode!,
     orthogonalize!,
 
     # lftn/generators.jl

@@ -174,6 +174,16 @@ H = CouplingModel(os, sites)
 Hpsi = applyH(H, psi_mps; maxdim = 64)
 ```
 
+For a loop-free network, [`applyH`](@ref applyH(::CouplingModel, ::AbstractLFTN)) joins the
+terms into an operator network with the structure of the state, compresses it with
+`operator_cutoff`, and applies it with `apply`. The random method of the MPS would need
+tensors too large for a node with three or more links. Every tensor of a term must have zero
+flux, as the tensors that `CouplingModel` builds have:
+
+```julia
+Hpsi = applyH(CouplingModel(os, sites), psi; maxdim = 64, cutoff = 1e-12)
+```
+
 ### Gates
 
 A gate is an `ITensor` on a few sites. For an MPS, gates are applied by `apply` of

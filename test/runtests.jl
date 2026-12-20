@@ -26,7 +26,7 @@ end
                  "test_ground_bosons.jl", "test_graphs.jl", "test_excited.jl",
                  "test_measure.jl", "test_checks.jl", "test_envs.jl",
                  "test_bttno.jl", "test_bttno_dmrg.jl",
-                 "test_lftno.jl", "test_apply.jl")
+                 "test_lftno.jl", "test_apply.jl", "test_features.jl")
         run_isolated(joinpath("lftn", file))
     end
 end

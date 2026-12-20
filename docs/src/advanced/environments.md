@@ -154,10 +154,10 @@ For a loop-free network,
 [`invalidate_env!(sysenv.PH, link)`](@ref invalidate_env!(::ProjLFTNO, ::LFTNLink)) discards
 only the environments of one link.
 
-To change the Hamiltonian of an MPS calculation, use
-[`updateH!(sysenv, H)`](@ref updateH!(::StateEnvs{<:ProjEnv}, ::Any)), which replaces the
-Hamiltonian and recomputes all environments. For a loop-free network, build a new
-`StateEnvs(psi, H)`.
+To change the Hamiltonian, use
+[`updateH!(sysenv, H)`](@ref updateH!(::StateEnvs{<:ProjEnv}, ::Any)), for a loop-free network
+[`updateH!(sysenv, H)`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)), which
+replaces the Hamiltonian and recomputes all environments.
 
 ## User-defined environments
 
@@ -260,8 +260,10 @@ An environment of a loop-free network is a subtype of [`AbstractLFTNProjEnv`](@r
 | `invalidate_env!(P, link)` | after the tensors on one side of `link` change | discard the environments of `link` |
 | `invalidate_env!(P)` | with `recalcEnv = true` in `move_center!`, and when the network has no orthogonality center | discard all the environments |
 | `copy(P)` | when a `StateEnvs` is built or copied | copy |
+| [`applyH(P, phi)`](@ref applyH(::ProjLFTNO, ::AbstractLFTN)) | in Global Subspace Expansion | return $H\vert\phi\rangle$ for a whole network (optional) |
 
-The same shifted Hamiltonian for a loop-free network:
+Time evolution needs nothing more: the backward steps of TDVP use `product`. The same shifted
+Hamiltonian for a loop-free network:
 
 ```julia
 # uses the imports of the MPS example above
@@ -298,4 +300,11 @@ the tutorial [DMRG on loop-free networks](../tutorials/lftn_dmrg.md):
 ```julia
 sysenv = StateEnvs(psi0, ShiftedTreeEnv(ProjLFTNO(psi0, H), 2.0))
 swdata = dmrg!(sysenv, params)
+
+# time evolution
+engine = TDVPEngine(StateEnvs(psi0, ShiftedTreeEnv(ProjLFTNO(psi0, H), 2.0)))
 ```
+
+For the Global Subspace Expansion, it would also define
+`applyH(P::ShiftedTreeEnv, phi::AbstractLFTN; kwargs...) = applyH(P.PH, phi; kwargs...)`. The
+expansion calls it with `maxdim` and `cutoff` only.

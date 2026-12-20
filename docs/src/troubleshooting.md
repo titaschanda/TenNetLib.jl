@@ -13,8 +13,9 @@ correlation function that breaks a symmetry of the Hamiltonian. Remedies, from t
  - switch on the noise in the first sweeps of each stage (see
    [Choosing the parameters](howto/parameters.md#Noise));
  - for an MPS, use two-site DMRG (`dmrg2`) instead of single-site DMRG;
- - for an MPS, run a Global Subspace Expansion after DMRG at a small bond dimension, and
-   continue DMRG afterwards (see [DMRG with MPS](tutorials/dmrg.md#Global-Subspace-Expansion)).
+ - run a Global Subspace Expansion after DMRG at a small bond dimension, and continue DMRG
+   afterwards (see [DMRG with MPS](tutorials/dmrg.md#Global-Subspace-Expansion) and
+   [DMRG on loop-free networks](tutorials/lftn_dmrg.md#Global-Subspace-Expansion)).
 
 ### The bond dimension does not grow
 
@@ -28,7 +29,10 @@ dmrg!(): Stage ... raises maxdim to ... without noise. The bonds cannot grow wit
 
 For a loop-free network, also start from links of dimension at least 2 (`linkdims` of
 `random_bttn` and `random_lftn`), since links of dimension 1 cannot be enlarged by the subspace
-expansion.
+expansion of the sweeps; `krylov_extend!` can enlarge them.
+
+With QNs, `random_bttn` and `random_lftn` can give links smaller than `linkdims`: a link
+carries only the symmetry sectors that the sites on each side of it can form.
 
 ### Single-site TDVP does not evolve the state
 
@@ -36,6 +40,16 @@ Single-site TDVP keeps the bond dimension of the initial state. A product state,
 have dimension one, does not evolve at all. Use the default `nsite = "dynamic"`, two-site TDVP,
 or expand the state with `krylov_extend!` before single-site sweeps (see
 [Time evolution with TDVP](tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion)).
+For a loop-free network, TDVP is always single-site: call `krylov_extend!(engine)` every few
+steps (see [Tasks with loop-free networks](howto/lftn.md#Evolving-in-time)).
+
+### Sweeps are very slow after a Global Subspace Expansion
+
+Without `extension_maxdim`, `krylov_extend!` can enlarge a bond by up to about
+`extension_krylovdim * extension_applyH_maxdim` states. For a loop-free network, the cost of
+an update grows as $m^4$ with the bond dimension $m$ in a binary tree, and a sweep without noise
+brings a link back only to its `maxdim`. Give `extension_maxdim`, the number of states that the
+next sweeps can afford.
 
 ### Results change after a measurement
 
@@ -91,6 +105,19 @@ The automatic Global Subspace Expansion is part of the dynamic sweeps only. With
 or `nsite = 2`, call `krylov_extend!(engine)` yourself, as in
 [Time evolution with TDVP](tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion).
 
+### TDVP of loop-free networks
+
+```text
+tdvpsweep!(): Only nsite = 1 is available for loop-free networks (nsite = ... was given) !!
+getentropy(): Not available for loop-free networks; use entropy(getpsi(engine), link) !!
+fullsweep!(): noise cannot be used with time_step !!
+fullsweep!(): With time_step, every node of sweeppath after the first must be a neighbor of an earlier node (node ... is not) !!
+```
+
+Loop-free networks have only single-site TDVP, and no middle bond whose entropy the sweeps
+record. A TDVP sweep cannot use noise, and its path must reach each node from a node already
+visited, as the default path does.
+
 ### The exponential has not converged
 
 ```text
@@ -127,7 +154,33 @@ updateH!(): StateEnvs was created with ..., not with ... !!
 ```
 
 `updateH!` replaces the Hamiltonian by one of the same form, e.g., an `MPO` by an `MPO`. For a
-Hamiltonian of another form, build a new `StateEnvs`.
+Hamiltonian of another form, build a new `StateEnvs`. For a loop-free network, `updateH!` also
+needs an orthogonality center, which every sweep leaves:
+
+```text
+updateH!(): The network does not have an orthogonality center !!
+```
+
+### Networks that cannot be added
+
+```text
++(): The networks must have the same structure and sites !!
++(): The networks are in different global QN sectors (... and ...) !!
+```
+
+Loop-free networks can be added only if they have the same graph, the same sites on each node
+and, with QNs, the same symmetry sector. The node of the index that fixes the sector may
+differ.
+
+### A link that is not a link
+
+```text
+entropy(): Nodes ... and ... are not neighbors (the neighbors of a node are getgraph(psi)[node]) !!
+entropy(): ... stands for site ..., not for a node: use the node of the site, sitenode(psi, ...) !!
+```
+
+`entropy` and `bond_spectrum` of a loop-free network take a link between two neighboring
+nodes. Find the node of a site with `sitenode`, and its neighbors with `getgraph(psi)[node]`.
 
 ### The sector cannot be reached
 
@@ -149,6 +202,13 @@ Every term of the operator of a loop-free network with QNs must have zero flux, 
 change the quantum numbers. An operator such as $S^x$ changes $S^z$; on QN-conserving sites,
 write the Hamiltonian with $S^+$ and $S^-$ (see
 [Writing Hamiltonians](howto/operators.md#Writing-the-Heisenberg-chain)).
+
+For the same reason, `applyH` and `krylov_extend!` of a network with QNs need a
+`CouplingModel` with QNs:
+
+```text
+applyH(): The network conserves QNs, but some terms of the CouplingModel at site ... do not !!
+```
 
 ### An odd number of fermionic operators
 
