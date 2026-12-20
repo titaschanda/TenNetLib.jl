@@ -78,7 +78,7 @@ end
 #################################################################################
 
 """
-    function DMRGParams(; maxdim::Vector{Int}, nsweeps::Vector{Int}, 
+    function DMRGParams(; maxdim::Vector{Int}, nsweeps::Vector{Int},
                          cutoff::Union{Vector{<:Real}, Real} = Float64_threshold(),
                          noise::Union{Vector{<:Real}, Real} = 0.0,
                          noisedecay::Union{Vector{<:Real}, Real} = 1.0,
@@ -105,12 +105,12 @@ Constructor for `DMRGParams`. Takes only named arguments.
                         noise = [1e-4, 0.0], noisedecay = 2.0,
                         disable_noise_after = [3, -1])
 """
-function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int}, 
+function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int},
                     cutoff::Union{Vector{<:Real}, Real} = Float64_threshold(),
                     noise::Union{Vector{<:Real}, Real} = 0.0,
                     noisedecay::Union{Vector{<:Real}, Real} = 1.0,
                     disable_noise_after::Union{Vector{Int}, Int} = -1)
-    
+
     cutoffVec = typeof(cutoff) <: Real ?
         fill(Float64(cutoff), length(nsweeps)) : Float64.(cutoff)
 
@@ -119,17 +119,17 @@ function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int},
 
     noisedecayVec = typeof(noisedecay) <: Real ?
         fill(Float64(noisedecay), length(nsweeps)) : Float64.(noisedecay)
-    
+
     disable_noise_afterVec = typeof(disable_noise_after) == Int ?
         fill(disable_noise_after, length(nsweeps)) : disable_noise_after
-        
+
     sanitycheck = length(nsweeps) == length(maxdim) ==
         length(cutoffVec) == length(noiseVec) == length(noisedecayVec) ==
         length(disable_noise_afterVec)
-    
+
     if !sanitycheck
         error(string("`DMRGParams()`: Size mismatch in input vectors !! \n",
-                     "Lengths of `maxdim` and `nsweeps` must be same !!\n",            
+                     "Lengths of `maxdim` and `nsweeps` must be same !!\n",
                      "`cutoff`, `noise`, `noisedecay`, `disable_noise_after` ",
                      "can be either scalar or vector having length = `length(maxdim)` !!"))
     end
@@ -198,7 +198,7 @@ See the documentation of KrylovKit.jl.
 """
 function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                kwargs...)::SweepData
-    
+
     _check_options("dmrg!", eig_solver, kwargs)
     for key in (:maxdim, :cutoff, :noise)
         haskey(kwargs, key) &&
@@ -208,9 +208,9 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
     outputlevel = get(kwargs, :outputlevel, 1)
     enerrgoal = get(kwargs, :energyErrGoal, nothing)
     enterrgoal = get(kwargs, :entropyErrGoal, nothing)
-    
+
     swdata = SweepData()
-    
+
     for ii = 1 : length(params.nsweeps)
         errGoalMet = false
         maxdim = params.maxdim[ii]
@@ -222,23 +222,23 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
         if outputlevel > 0
             @printf("-----------------------------------------------------------------------------------\n")
             @printf("DMRG level=%d => maxdim=%d, nsweeps=%d, cutoff=%0.2E\n",
-                     ii, maxdim, params.nsweeps[ii], cutoff)   
+                     ii, maxdim, params.nsweeps[ii], cutoff)
             @printf("DMRG level=%d => noise=%0.2E, noisedecay=%0.3f, disable_noise_after=%d\n",
                     ii, noise, noisedecay, disable_noise_after)
             @printf("-----------------------------------------------------------------------------------\n")
             flush(stdout)
         end
 
-        
+
         for jj = 1 : params.nsweeps[ii]
-            
-            enerr, enterr = fullsweep!(sysenv, eig_solver, nsite, swdata; 
+
+            enerr, enterr = fullsweep!(sysenv, eig_solver, nsite, swdata;
                                        maxdim=maxdim,
                                        cutoff=cutoff,
                                        noise=noise,
                                        kwargs...)
-            
-            if !isnothing(enerrgoal) ||  !isnothing(enterrgoal)            
+
+            if !isnothing(enerrgoal) ||  !isnothing(enterrgoal)
                 if !isnothing(enerrgoal) &&  !isnothing(enterrgoal)
                     errGoalMet = (abs(enerr) < abs(enerrgoal)) && (abs(enterr) < abs(enterrgoal))
                 elseif !isnothing(enerrgoal)
@@ -247,12 +247,12 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                     errGoalMet = (abs(enterr) < abs(enterrgoal))
                 end
             end
-            
+
             if errGoalMet && abs(noise) < Float64_threshold()
                 if outputlevel > 0
                     @printf("-----------------------------------------------------------------------------------\n")
                     @printf("Error goal for maxdim=%d met at sweep %d \n",
-                            params.maxdim[ii], swdata.sweepcount)                    
+                            params.maxdim[ii], swdata.sweepcount)
                     if ii != length(params.nsweeps)
                         @printf("Continuing with maxdim=%d \n",
                                 params.maxdim[ii+1])
@@ -264,8 +264,8 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                 end
                 break
             end
-            
-            if jj == disable_noise_after            
+
+            if jj == disable_noise_after
                 if outputlevel > 0
                     @printf("-----------------------------------------------------------------------------------\n")
                     @printf("Disabling noise after %d sweeps. Last noise level = %0.2E\n",
@@ -280,7 +280,7 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
         end
     end
     return swdata
-end  
+end
 
 #################################################################################
 

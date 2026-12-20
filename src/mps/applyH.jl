@@ -26,13 +26,13 @@ end
 # The terms are between two different states: `bra` (already conjugated), and the ket `phi`.
 function _move_env(env::IDTensors, ov::ITensor, terms::IDTensors,
                    phi::ITensor, bra::ITensor)::Tuple{IDTensors, ITensor}
-    
+
     newenv = IDTensors()
     ovphi = ov * phi
     braprime = prime(bra, "Site")
     local_tensor = ITensor()
     idkeys = collect(union(keys(env), keys(terms)))
-    
+
     using_threaded_loop() && (mutex = Threads.SpinLock())
     @threaded_loop for id in idkeys
         temp = haskey(env, id) ? env[id] * phi : ovphi
@@ -45,7 +45,7 @@ function _move_env(env::IDTensors, ov::ITensor, terms::IDTensors,
             order(temp) > 2 ? (newenv[id] = temp) : (local_tensor += temp)
         end
     end
-    
+
     order(local_tensor) != 0 && (newenv[gen_rand_id()] = local_tensor)
     return newenv, ovphi * bra
 end
@@ -55,10 +55,10 @@ end
 # Site tensor of `H|phi>` between the left and right environments
 function _site_tensor(lenv::IDTensors, lov::ITensor, terms::IDTensors, phi::ITensor,
                       renv::IDTensors, rov::ITensor)::ITensor
-    
+
     sum_tensor = ITensor()
     idkeys = collect(union(keys(lenv), keys(terms), keys(renv)))
-    
+
     using_threaded_loop() && (mutex = Threads.SpinLock())
     @threaded_loop for id in idkeys
         temp = (haskey(lenv, id) ? lenv[id] : lov) * phi
@@ -91,7 +91,7 @@ from the environments between a random MPS and `phi` (randomize-then-orthogonali
    the accuracy of applying an MPO.
 """
 function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
-    
+
     maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi) + 2)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
     oversample::Int = get(kwargs, :oversample, 10)
@@ -110,7 +110,7 @@ function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
     for ii = 1 : N-1
         lenvs[ii+1], lovs[ii+1] = _move_env(lenvs[ii], lovs[ii], H[ii], phi[ii], bra[ii])
     end
-    
+
     Hphi = Vector{ITensor}(undef, N)
     renv, rov = IDTensors(), ITensor(1.0)
     for ii = reverse(2 : N)
@@ -159,7 +159,7 @@ applyH(P::ProjCouplingModel, phi::MPS; kwargs...)::MPS = applyH(P.M, phi; kwargs
 function applyH(P::ProjPenalty, phi::MPS; kwargs...)::MPS
     maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi) + 2)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
-    
+
     states = MPS[_applyH(P.PH, phi; kwargs...)]
     for p in P.pm
         overlap = inner(p.M, phi)

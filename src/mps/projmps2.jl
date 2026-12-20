@@ -62,7 +62,7 @@ Base.copy(P::ProjMPS2) = ProjMPS2(P.lpos, P.rpos, P.nsite, Base.copy(P.M), Base.
     function set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
 
 Set `nsite` of the `ProjMPS2` object.
-""" 
+"""
 function set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
     P.nsite = nsite
     P.proj = nothing
@@ -117,7 +117,7 @@ function makeL!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
 end
 
 #################################################################################
-    
+
 function _makeR!(P::ProjMPS2, psi::MPS, k::Int)::Union{ITensor, Nothing}
     P.proj = nothing
     rl = P.rpos
@@ -228,7 +228,7 @@ function product(P::ProjMPS2, v::ITensor)::ITensor
             ),
         )
     end
-    return Pv 
+    return Pv
 end
 
 #################################################################################

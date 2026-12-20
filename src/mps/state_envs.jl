@@ -166,7 +166,7 @@ nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
 
 Sets the `nsite` of the environment: `1` for a single-site environment and `2` for a
 two-site environment.
-""" 
+"""
 function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
     set_nsite!(sysenv.PH, nsite)
     return sysenv

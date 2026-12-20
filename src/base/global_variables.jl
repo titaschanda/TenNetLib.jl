@@ -82,7 +82,7 @@ macro threaded_loop(code)
                 blas_nthreads > 1 && BLAS.set_num_threads(1)
                 using_threaded_bsp && ITensors.disable_threaded_blocksparse()
                 strd_nthreads > 1 && ITensors.Strided.set_num_threads(1)
-                
+
                 $(esc(:(Base.Threads.@threads $code)))
             finally
                 # Restore the settings even if the loop throws an error

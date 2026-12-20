@@ -13,7 +13,7 @@ import DataStructures:
 
 
 import ITensors:
-    QNBlocks,    
+    QNBlocks,
     scalartype,
     OneITensor
 
@@ -100,5 +100,5 @@ include("export.jl")
 end
 
 
-    
+
 

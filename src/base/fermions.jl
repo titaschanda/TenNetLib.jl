@@ -52,13 +52,13 @@ function bosonize(oppair::Vector{Pair{String, Int}},
     end
 
     numperm = _parity_sign(parity_pos)
-    
+
     #************************************************************
 
     if fsize != 0
         sort!(oppair, by = x -> x.second)
         minpos = oppair[begin].second
-        maxpos = oppair[end].second    
+        maxpos = oppair[end].second
         oppairNew = Vector{Pair{String, Int}}()
         fermion_on_left = false
         for ii = minpos : maxpos
@@ -93,9 +93,9 @@ function bosonize(oppair::Vector{Pair{String, Int}},
     oppairNew =
         Pair{String, Int}[value => key for (key, value) in merged_dict]
     sort!(oppairNew, by = x -> x.second)
-    
+
     #************************************************************
-      
+
     return numperm, oppairNew
 end
 

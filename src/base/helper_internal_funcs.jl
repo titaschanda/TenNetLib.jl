@@ -38,7 +38,7 @@ Adds virtual links to the operator strings.
 """
 function _add_oplinks!(tensors::Vector{ITensor})::Nothing
 
-    N = length(tensors)    
+    N = length(tensors)
     if hasqns(tensors[1])
         lflux = QN()
         for j in 1:(N - 1)
@@ -69,7 +69,7 @@ Internal function to perform directsum of vector of tensors (like summing MPS / 
 Neighboring tensors must have one shared index. Copied from ITensor.jl.
 """
 function _directsum(ψ⃗::Vector2{ITensor})::Vector{ITensor}
-    
+
     n = length(first(ψ⃗))
     @assert all(ψᵢ -> length(first(ψ⃗)) == length(ψᵢ), ψ⃗)
 
@@ -83,7 +83,7 @@ function _directsum(ψ⃗::Vector2{ITensor})::Vector{ITensor}
                           tags=[tags(first(l⃗j))])
     ljm_prev = lj
     ϕ[j] = ϕj
-    
+
     for j in 2:(n - 1)
         l⃗jm = map(ψᵢ -> commonind(ψᵢ[j], ψᵢ[j-1]), ψ⃗)
         l⃗j = map(ψᵢ -> commonind(ψᵢ[j], ψᵢ[j+1]), ψ⃗)
@@ -93,7 +93,7 @@ function _directsum(ψ⃗::Vector2{ITensor})::Vector{ITensor}
         ljm_prev = lj
         ϕ[j] = ϕj
     end
-    
+
     j = n
     l⃗jm = map(ψᵢ -> commonind(ψᵢ[j], ψᵢ[j-1]), ψ⃗)
     ϕj, (ljm,) = directsum((ψ⃗[i][j] => (l⃗jm[i],) for i in 1:length(ψ⃗))...;
@@ -128,7 +128,7 @@ end
 
 """
     function combineinds(inds::Vector{Index};
-                         maxdim::Union{Nothing, Int} = nothing, 
+                         maxdim::Union{Nothing, Int} = nothing,
                          maxqnblocks::Union{Nothing, Int} = nothing,
                          kwargs...)
 
@@ -140,15 +140,15 @@ function combineinds(inds::Vector{Index{Int}};
                      maxdim::Union{Nothing, Int} = nothing,
                      maxqnblocks::Union{Nothing, Int} = nothing,
                      kwargs...)::Index{Int}
-    proddim = prod(x -> dim(x), inds)     
+    proddim = prod(x -> dim(x), inds)
     !isnothing(maxdim) && proddim > maxdim && (proddim = maxdim)
     return Index(proddim; kwargs...)
 end
 
 function combineinds(inds::Vector{Index{QNBlocks}};
-                     maxdim::Union{Nothing, Int} = nothing, 
+                     maxdim::Union{Nothing, Int} = nothing,
                      maxqnblocks::Union{Nothing, Int} = nothing,
-                     kwargs...)::Index{QNBlocks}    
+                     kwargs...)::Index{QNBlocks}
 
     combind = combinedind(combiner(inds; kwargs...))
 
@@ -158,7 +158,7 @@ function combineinds(inds::Vector{Index{QNBlocks}};
         combblocks = copy(space(combind))
 
         if !isnothing(maxqnblocks)
-            sort!(combblocks, lt = (x, y) -> x.second > y.second)        
+            sort!(combblocks, lt = (x, y) -> x.second > y.second)
             maxqnblocks < length(combblocks) && (combblocks = combblocks[1:maxqnblocks])
         end
 
@@ -194,20 +194,20 @@ function indexintersection(inds1::Vector{Index{QNBlocks}},
                            inds2::Vector{Index{QNBlocks}};
                            maxdim::Union{Nothing, Int} = nothing,
                            maxqnblocks::Union{Nothing, Int} = nothing,
-                           kwargs...)::Index{QNBlocks}    
-    
+                           kwargs...)::Index{QNBlocks}
+
     combind1 = combinedind(combiner(inds1))
     combind2 = combinedind(combiner(inds2))
-    
+
     combblocks1 = space(combind1)
     combblocks2 = space(combind2)
 
     sameQN(qn1::QN, qn2::QN) = dir(combind1) == dir(combind2) ?
         qn1 == qn2 : qn1 + qn2 == QN()
-    
+
     newblocks = QNBlocks()
     for block in combblocks1
-        loc = findall(x -> sameQN(block.first, x.first), combblocks2)        
+        loc = findall(x -> sameQN(block.first, x.first), combblocks2)
         if length(loc) > 1
             error("`indexintersection()`: Multiple QN blocks with same QN !!")
         elseif length(loc) == 1
@@ -221,7 +221,7 @@ function indexintersection(inds1::Vector{Index{QNBlocks}},
     end
 
     if !isnothing(maxqnblocks)
-        sort!(newblocks, lt = (x, y) -> x.second > y.second)      
+        sort!(newblocks, lt = (x, y) -> x.second > y.second)
         maxqnblocks < length(newblocks) && (newblocks = newblocks[1:maxqnblocks])
     end
 

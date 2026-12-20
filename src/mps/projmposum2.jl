@@ -6,7 +6,7 @@
         PHs::Vector{ProjMPO}
     end
 
-Holds the environments of a sum of MPOs. 
+Holds the environments of a sum of MPOs.
 """
 mutable struct ProjMPOSum2 <: AbstractProjEnv
     PHs::Vector{ProjMPO}
@@ -56,7 +56,7 @@ nsite(P::ProjMPOSum2) = nsite(P.PHs[begin])
     function set_nsite!(P::ProjMPOSum2, nsite::Int)::ProjMPOSum2
 
 Set `nsite` of the `ProjMPOSum2` object.
-""" 
+"""
 function set_nsite!(Ps::ProjMPOSum2, nsite::Int)::ProjMPOSum2
     for P in Ps.PHs
         set_nsite!(P, nsite)

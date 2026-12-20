@@ -24,7 +24,7 @@ See the documentation of KrylovKit.jl.
  - `::ITensor`: Eigenstate corresponding to the eigenvalue.
 """
 function eig_solver(env, phi0::ITensor,
-                    time_step::Nothing; 
+                    time_step::Nothing;
                     kwargs...)::Tuple{Union{Float64, ComplexF64}, ITensor}
     howmany = 1
     which = get(kwargs, :solver_which_eigenvalue, :SR)
@@ -70,7 +70,7 @@ See the documentation of KrylovKit.jl.
  - `::ITensor`: Exponentiated `ITensor`.
 """
 function exp_solver(env, phi0::ITensor,
-                    time_step::Union{Float64, ComplexF64}; 
+                    time_step::Union{Float64, ComplexF64};
                     kwargs...)::Tuple{Float64, ITensor}
     solver_kwargs = (;
                      ishermitian = get(kwargs, :ishermitian, true),
@@ -88,7 +88,7 @@ function exp_solver(env, phi0::ITensor,
     end
 
     return NaN, psi
-end  
+end
 
 #################################################################################
 

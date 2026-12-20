@@ -35,7 +35,7 @@ end
 
 Constructor of the `ProjCouplingModel`.
 """
-ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M, 
+ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M,
                                                         Vector{IDTensors}(undef, length(M)),
                                                         nothing)
 
@@ -56,7 +56,7 @@ Base.copy(P::ProjCouplingModel) = ProjCouplingModel(P.lpos, P.rpos, P.nsite,
     function set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
 
 Set `nsite` of the `ProjCouplingModel` object.
-""" 
+"""
 function set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
     P.nsite = nsite
     P.local_terms = nothing
@@ -77,7 +77,7 @@ nsite(P::ProjCouplingModel) = P.nsite
 """
     function site_range(P::ProjCouplingModel)
 
-Returns the range of sites where the Environments are acting. 
+Returns the range of sites where the Environments are acting.
 """
 site_range(P::ProjCouplingModel) = (P.lpos + 1):(P.rpos - 1)
 
@@ -138,26 +138,26 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
         P.lpos = k
         return nothing
     end
-    
+
     ll = max(ll, 0)
     L = lproj(P)
     while ll < k
-        
+
         P.LR[ll + 1] = IDTensors()
         idkeys = collect(union(keys(L), keys(P.M[ll+1])))
 
         local_tensor = ITensor()
 
-        using_threaded_loop() && (mutex = Threads.SpinLock())        
+        using_threaded_loop() && (mutex = Threads.SpinLock())
         @threaded_loop for id in idkeys
-            
-            if haskey(L, id) && haskey(P.M[ll+1], id) 
+
+            if haskey(L, id) && haskey(P.M[ll+1], id)
                 phi = psi[ll+1]
                 phidag = dag(prime(phi))
                 phidag *= L[id]
                 phidag *= P.M[ll+1][id]
                 phidag *= phi
-                
+
             elseif haskey(L, id) || haskey(P.M[ll+1], id)
                 phi = psi[ll+1]
                 uncommon_tensor = haskey(L, id) ? L[id] : P.M[ll+1][id]
@@ -167,7 +167,7 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 phidag *= uncommon_tensor;
                 phidag *= phi;
             else
-                error("`position!()`: The environment has neither the left nor the right term !!")            
+                error("`position!()`: The environment has neither the left nor the right term !!")
             end
 
             if using_threaded_loop()
@@ -176,7 +176,7 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                         P.LR[ll+1][id] = phidag
                     else
                         local_tensor += phidag
-                    end                    
+                    end
                 end
             else
                 if order(phidag) > 2
@@ -185,7 +185,7 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                     local_tensor += phidag
                 end
             end
-            
+
         end
 
         if order(local_tensor) != 0
@@ -221,38 +221,38 @@ function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
         P.rpos = k
         return nothing
     end
-    
+
     N = length(P)
     rl = min(rl, N + 1)
     R = rproj(P)
     while rl > k
-        
+
         P.LR[rl - 1] = IDTensors()
         idkeys = collect(union(keys(R), keys(P.M[rl-1])))
-        
+
         local_tensor = ITensor()
 
         using_threaded_loop() && (mutex = Threads.SpinLock())
         @threaded_loop for id in idkeys
-            
-            if haskey(R, id) && haskey(P.M[rl-1], id) 
+
+            if haskey(R, id) && haskey(P.M[rl-1], id)
                 phi = psi[rl-1]
                 phidag = dag(prime(phi))
                 phidag *= R[id]
                 phidag *= P.M[rl-1][id]
                 phidag *= phi
-                
+
             elseif haskey(R, id) || haskey(P.M[rl-1], id)
                 phi = psi[rl-1]
                 uncommon_tensor = haskey(R, id) ? R[id] : P.M[rl-1][id]
                 ind1 = commonind(phi, uncommon_tensor)
                 ind2 = commonind(phi, psi[rl-2])
-                phidag = dag(prime(phi, [ind1, ind2]))     
+                phidag = dag(prime(phi, [ind1, ind2]))
                 phidag *= uncommon_tensor;
                 phidag *= phi;
-                
+
             else
-                error("`position!()`: The environment has neither the left nor the right term !!")            
+                error("`position!()`: The environment has neither the left nor the right term !!")
             end
 
             if using_threaded_loop()
@@ -272,7 +272,7 @@ function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
             end
         end
 
-        
+
         if order(local_tensor) != 0
             newid = gen_rand_id()
             P.LR[rl-1][newid] = local_tensor
@@ -313,11 +313,11 @@ end
 
 # Tensors of each term at the current position, ordered from left to right
 function _term_tensors(P::ProjCouplingModel)::Dict{IDType, Vector{ITensor}}
-    
+
     idtensor_map = IDTensors[lproj(P)]
     append!(idtensor_map, P.M[site_range(P)])
     push!(idtensor_map, rproj(P))
-    
+
     idtens = Dict{IDType, Vector{ITensor}}()
     for it in idtensor_map
         for term in it
@@ -344,10 +344,10 @@ end
 # Sum of the terms of one side, each made of tensors `ts` of the environment (`env`) and of
 # the site (`site`). A missing part is replaced by the identity.
 function _sum_side(terms::Vector{Vector{ITensor}}, env::IDTensors, site::IDTensors)::ITensor
-    
+
     envid = length(env) == 0 ? nothing : _identity_like(first(values(env)))
     siteid = _identity_like(first(values(site)))
-    
+
     sum_tensor = ITensor()
     for ts in terms
         T = ITensors.contract(ts...; sequence = ITensors.default_sequence())
@@ -364,16 +364,16 @@ end
 # Terms that act only on the left side (the left environment and the first site), or only on
 # the right side, are summed into one tensor for each side, when there are enough of them.
 function _local_terms(P::ProjCouplingModel)::Vector{Vector{ITensor}}
-    
+
     idtens = _term_tensors(P)
     range = site_range(P)
     (length(range) == 0 || length(range) > 2) && return collect(values(idtens))
-    
+
     L = lproj(P)
     R = rproj(P)
     lsite = P.M[first(range)]
     rsite = P.M[last(range)]
-    
+
     left = Vector{ITensor}[]
     right = Vector{ITensor}[]
     local_terms = Vector{ITensor}[]
@@ -386,7 +386,7 @@ function _local_terms(P::ProjCouplingModel)::Vector{Vector{ITensor}}
             push!(local_terms, ts)
         end
     end
-    
+
     sites = siteinds(P.M)
     for (side, env, site, n) in ((left, L, lsite, first(range)),
                                  (right, R, rsite, last(range)))
@@ -402,18 +402,18 @@ end
 #################################################################################
 
 function _contract(P::ProjCouplingModel, v::ITensor)::ITensor
-    
+
     isnothing(P.local_terms) && (P.local_terms = _local_terms(P))
     local_terms = P.local_terms
-    
-    sum_tensor = ITensor()    
+
+    sum_tensor = ITensor()
 
     using_threaded_loop() && (mutex = Threads.SpinLock())
     @threaded_loop for ts in local_terms
-        
+
         Hv = ITensors.contract(v, ts...;
                                sequence = ITensors.default_sequence())
-        
+
         if using_threaded_loop()
             lock(mutex) do
                 sum_tensor += noprime(Hv)
@@ -423,7 +423,7 @@ function _contract(P::ProjCouplingModel, v::ITensor)::ITensor
         end
     end
 
-    
+
     return sum_tensor
 end
 
@@ -439,7 +439,7 @@ function product(P::ProjCouplingModel, v::ITensor)::ITensor
     if order(Pv) != order(v)
         error(
             string(
-                "The order of the ProjCouplingModel-ITensor product P*v ", 
+                "The order of the ProjCouplingModel-ITensor product P*v ",
                 "is not equal to the order of the ITensor v, ",
                 "this is probably due to an index mismatch.\nCommon reasons for this error: \n",
                 "(1) You are trying to multiply the ProjCouplingModel with the $(nsite(P))-site ",
@@ -466,7 +466,7 @@ end
 
 # Link index of `phi` at its left or right end, found from the environments
 function _outer_link(P::ProjCouplingModel, phi::ITensor, side::String)::Union{Index, Nothing}
-    
+
     range = site_range(P)
     has_left = first(range) > 1
     has_right = last(range) < length(P)
@@ -475,13 +475,13 @@ function _outer_link(P::ProjCouplingModel, phi::ITensor, side::String)::Union{In
 
     links = uniqueinds(phi, siteinds(P.M))
     length(links) == 1 && return links[1]
-    
+
     for (env, envside) in ((lproj(P), "left"), (rproj(P), "right"))
         length(env) == 0 && continue
         link = commonind(phi, first(values(env)))
         return envside == side ? link : only(filter(x -> x != link, links))
     end
-    
+
     # No environment on both sides: the link tag is the only information left
     number = side == "left" ? first(range) - 1 : last(range)
     link = filter(x -> hastags(x, "l=$number"), links)
@@ -498,17 +498,17 @@ function ITensorMPS.noiseterm(P::ProjCouplingModel, phi::ITensor, ortho::String)
     if ortho != "left" && ortho != "right"
         error("`noiseterm()`: `ortho` must be \"left\" or \"right\", not \"$ortho\" !!")
     end
-    
+
     site = ortho == "left" ? first(site_range(P)) : last(site_range(P))
     idtensor_map = IDTensors[ortho == "left" ? lproj(P) : rproj(P), P.M[site]]
-    
+
     # These indices must be primed, also for the terms that do not act on them
     toprime = Index[siteinds(P.M)[site]]
     link = _outer_link(P, phi, ortho)
     !isnothing(link) && push!(toprime, link)
     primeids = ITensors.id.(toprime)
     phiids = ITensors.id.(inds(phi))
-    
+
     idtens = Dict{IDType, Vector{ITensor}}()
     for it in idtensor_map
         for term in it
@@ -519,13 +519,13 @@ function ITensorMPS.noiseterm(P::ProjCouplingModel, phi::ITensor, ortho::String)
             end
         end
     end
-        
-    nt = ITensor()        
+
+    nt = ITensor()
     idkeys = collect(keys(idtens))
 
     using_threaded_loop() && (mutex = Threads.SpinLock())
     @threaded_loop for id in idkeys
-            
+
         phitemp = ITensors.contract(phi, idtens[id]...;
                                     sequence = ITensors.default_sequence())
 
@@ -533,8 +533,8 @@ function ITensorMPS.noiseterm(P::ProjCouplingModel, phi::ITensor, ortho::String)
         (length(oplinkinds) != 0) && setprime!(phitemp, 0, oplinkinds)
         pinds = filter(x -> ITensors.id(x) in primeids, inds(phitemp))
         (length(pinds) != 0) && setprime!(phitemp, 1, pinds)
-            
-        phitemp *= dag(noprime(phitemp))          
+
+        phitemp *= dag(noprime(phitemp))
 
         if using_threaded_loop()
             lock(mutex) do

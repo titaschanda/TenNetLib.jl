@@ -140,12 +140,12 @@ as needed. See [`bosonize`](@ref).
 """
 function bosonize(opstr::OpString{T1},
                   sites::Vector{Index{T2}}
-                  )::OpString{T1} where {T1 <: Number, T2}    
+                  )::OpString{T1} where {T1 <: Number, T2}
     coeff = opstr.coeff
     numperm, ops = bosonize(opstr.ops, sites)
     return OpString(numperm * coeff, ops)
 end
-    
+
 
 #################################################################################
 
@@ -210,23 +210,23 @@ end
 
 ITensorMPS.add!(os::OpStrings, ops::Vector{Pair{String, Int}}) = add!(os, 1.0, ops)
 
-ITensorMPS.add!(os::OpStrings, 
-                coeff::Number, 
-                op1::Pair{String, Int}, 
+ITensorMPS.add!(os::OpStrings,
+                coeff::Number,
+                op1::Pair{String, Int},
                 ops::Pair{String, Int}...) = add!(os, coeff, [op1, ops...])
 
-ITensorMPS.add!(os::OpStrings, 
-                op1::Pair{String, Int}, 
+ITensorMPS.add!(os::OpStrings,
+                op1::Pair{String, Int},
                 ops::Pair{String, Int}...) = add!(os, 1.0, [op1, ops...])
 
 ITensorMPS.add!(os::OpStrings, term::Tuple) = add!(os, term...)
 
 #################################################################################
 
-Base.:+(os::OpStrings, 
+Base.:+(os::OpStrings,
         term::Tuple{Number, Vararg{Pair{String, Int}}}) = add!(copy(os), term)
 
-Base.:+(os::OpStrings, 
+Base.:+(os::OpStrings,
         term::Tuple{Vararg{Pair{String, Int}}}) = add!(copy(os), term)
 
 Base.:+(os::OpStrings, term::Pair{String, Int}) = add!(copy(os), term)
@@ -272,7 +272,7 @@ strings have been merged by adding the coefficients. The terms are then sorted (
 `Base.isless(::OpString, ::OpString)`): by the site of their first operator, then by their
 number of operators.
 """
-function mergeterms(os::OpStrings{T})::OpStrings{T} where T <: Number   
+function mergeterms(os::OpStrings{T})::OpStrings{T} where T <: Number
     merged_dict = Dict{Vector{Pair{String, Int}}, T}()
     for term in os
         if haskey(merged_dict, operators(term))
@@ -281,9 +281,9 @@ function mergeterms(os::OpStrings{T})::OpStrings{T} where T <: Number
             merged_dict[operators(term)] = term.coeff
         end
     end
-    
+
     osnew = OpString{T}[OpString(coeff, ops) for (ops, coeff) in merged_dict]
-    sort!(osnew, lt = isless)    
+    sort!(osnew, lt = isless)
     return osnew
 end
 

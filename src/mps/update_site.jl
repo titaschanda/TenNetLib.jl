@@ -26,7 +26,7 @@ end
 
 function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho::String,
                            time_step::Union{Float64, ComplexF64, Nothing},
-                           normalize::Bool,                
+                           normalize::Bool,
                            maxdim::Int,
                            mindim::Int,
                            cutoff::Float64,
@@ -38,26 +38,26 @@ function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
                                              Float64, Vector{Float64}}
     # Sanity check
     @assert pos > 0 && pos < length(sysenv)
-    @assert (orthocenter(sysenv.psi) == pos && ortho == "left") || 
+    @assert (orthocenter(sysenv.psi) == pos && ortho == "left") ||
         (orthocenter(sysenv.psi) == pos+1 && ortho == "right")
-    
+
     ishermitian = get(kwargs, :ishermitian, true)
     nsite = 2
     set_nsite!(sysenv, nsite)
     phi = sysenv.psi[pos] * sysenv.psi[pos+1]
-    position!(sysenv, pos)        
+    position!(sysenv, pos)
     energy, phi = solver(sysenv, phi, time_step; kwargs...)
     normalize && normalize!(phi)
 
     # The energy is computed only if it is asked for, and not by the reverse step
     backward = reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
     isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
-    
+
     drho = nothing
     if abs(noise) > Float64_threshold()
         drho = noise * noiseterm(sysenv.PH, phi, ortho)
     end
-    
+
     spec = replacebond!(
         sysenv.psi,
         pos,
@@ -71,7 +71,7 @@ function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
         which_decomp=nothing,
         svd_alg=svd_alg
     )
-    
+
     if backward
         pos1 = ortho == "left" ? pos+1 : pos
         energy = _backward_site!(sysenv, solver, pos1, time_step, normalize;
@@ -144,7 +144,7 @@ end
 
 function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho::String,
                            time_step::Union{Float64, ComplexF64, Nothing},
-                           normalize::Bool,                
+                           normalize::Bool,
                            maxdim::Int,
                            mindim::Int,
                            cutoff::Float64,
@@ -177,11 +177,11 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
 
     truncerr = 0.0
-    eigs::Vector{Float64} = Float64[]         
+    eigs::Vector{Float64} = Float64[]
 
     if halfsweep_done(length(sysenv), pos, nsite, ortho)
         sysenv.psi[pos] = phi
-    else   
+    else
         posnext = ortho == "left" ? pos+1 : pos-1
         pos0 = ortho == "left" ? pos : pos-1
 
@@ -208,26 +208,26 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
             eigs = spec.eigs
             set_nsite!(sysenv, nsite)
 
-        else            
+        else
             uinds = uniqueinds(phi, sysenv.psi[posnext])
-            origtag = tags(commonind(sysenv.psi[pos], sysenv.psi[posnext]))    
+            origtag = tags(commonind(sysenv.psi[pos], sysenv.psi[posnext]))
 
             U, S, V, spec = svd(
-                phi, uinds; 
+                phi, uinds;
                 maxdim=maxdim,
                 mindim=mindim,
                 cutoff=cutoff,
                 alg = svd_alg,
                 lefttags = origtag)
-            
+
             normalize && normalize!(S)
             sysenv.psi[pos] = U
-            phi0 = S*V        
+            phi0 = S*V
             ortho == "left" && setleftlim!(sysenv.psi, pos)
-            ortho == "right" && setrightlim!(sysenv.psi, pos)            
+            ortho == "right" && setrightlim!(sysenv.psi, pos)
             truncerr = spec.truncerr
             eigs = spec.eigs
-            
+
             if backward
                 pos1 = ortho == "left" ? pos + 1 : pos
                 set_nsite!(sysenv, nsite - 1)
@@ -258,7 +258,7 @@ Updates the `StateEnvs` at position `pos` with `solver`.
  - `ortho::String`: Direction of the sweep. Either `"left"` or `"right"`.
 
 #### Named arguments and their default values:
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP. 
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -298,7 +298,7 @@ See the documentation of KrylovKit.jl.
     end
 """
 update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
-                 pos::Int, nsite::Int, ortho::String; 
+                 pos::Int, nsite::Int, ortho::String;
                  kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64, Vector{Float64}} =
                      _update_position!(sysenv, solver, pos, nsite, ortho; kwargs...)
 
@@ -316,30 +316,30 @@ function _update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
                                              Float64, Vector{Float64}}
 
     _check_options("update_position!", solver, kwargs)
-    
+
     time_step::Union{Float64, ComplexF64, Nothing} = get(kwargs, :time_step, nothing)
     normalize::Bool = get(kwargs, :normalize, true)
-    
-    # SVD/Decomp Algs    
+
+    # SVD/Decomp Algs
     maxdim::Int = get(kwargs, :maxdim, typemax(Int))
     mindim::Int = get(kwargs, :mindim, 1)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
-    svd_alg::String = get(kwargs, :svd_alg, "divide_and_conquer")    
-    
+    svd_alg::String = get(kwargs, :svd_alg, "divide_and_conquer")
+
     noise::Float64 = get(kwargs, :noise, 0.0)
     reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
-    
+
     if noise > 0 && reverse_step
         error(string("`update_position!()`: `noise=$noise` cannot be greater than zero",
                      " for `reverse_step=$reverse_step` !!"))
     end
-    
+
     # Make sure that the orthogonality center is where the update needs it
     if (nsite == 1 || nsite == 2) && 1 <= pos <= length(sysenv) - nsite + 1
         center = (nsite == 2 && ortho == "right") ? pos + 1 : pos
         !_has_center(sysenv, center) && move_center!(sysenv, center)
     end
-    
+
     if nsite == 2
         return _update_two_site!(sysenv, solver, pos, ortho,
                                  time_step,
@@ -367,7 +367,7 @@ function _update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
                                  kwargs...)
     else
         error("`update_position!()`: `nsite=$nsite` is not implemented !!")
-    end    
+    end
 end
 
 #################################################################################

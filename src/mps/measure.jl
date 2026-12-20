@@ -24,7 +24,7 @@ end
 function _bond_spectrum(psi::MPS, bond::Int)::Vector{Float64}
 
     @assert bond > 0 && bond < length(psi)
-    
+
     orthogonalize!(psi, bond)
     inds = uniqueinds(psi[bond], psi[bond+1])
     _, _, _, spec = svd(psi[bond], inds)
@@ -50,7 +50,7 @@ function _bond_spectrum_by_charge(psi::MPS, bond::Int)::Vector{Pair{QN, Vector{F
         qnu = first(space(u)[b[1]])
         qn = dir(u) == ITensors.Out ? qnu : QN() - qnu
         push!(ret, qn => diag(S[b]).^2)
-    end    
+    end
     return ret
 end
 
@@ -79,8 +79,8 @@ Optionally, for specific bonds, keyword argument `bonds` can be specified, e.g.,
 `bonds = [1, 2, 3]`.
 """
 function entropy(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing)::Vector{Float64}
-    N = length(psi)    
-    bonds_to_evaluate = isnothing(bonds) ? collect(1:N-1) : bonds 
+    N = length(psi)
+    bonds_to_evaluate = isnothing(bonds) ? collect(1:N-1) : bonds
     return map(bond -> entropy(psi, bond), bonds_to_evaluate)
 end
 
@@ -130,7 +130,7 @@ and its associated eigenvalue spectrum. The QN label is the total QN of the left
 system, i.e., of the sites `1:bond`.
 """
 function bond_spectrum(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing, by_charge = false)
-    N = length(psi)    
+    N = length(psi)
     bonds_to_evaluate = isnothing(bonds) ? collect(1:N-1) : bonds
     return map(bond -> bond_spectrum(psi, bond; by_charge), bonds_to_evaluate)
 end
@@ -156,7 +156,7 @@ function measure(::Type{T}, psi::MPS,
         error("`measure()`: Error in operator tensors !!")
     end
     removeqn = !hasqns(opten) && hasqns(psi) ? true : false
-    
+
     conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
 
     orthogonalize!(psi, pos)
@@ -164,7 +164,7 @@ function measure(::Type{T}, psi::MPS,
     bra = dag(prime(ket; tags = "Site"))
     # Divided by the norm, so the state need not be normalized
     val = complex(scalar(bra * opten * ket)) / norm(psi[pos])^2
-    
+
     if T <: Complex
         return val
     else
@@ -222,7 +222,7 @@ measure(psi::MPS, opstr::String; kwargs...) =
 
 """
     function measure(::Type{T} = ComplexF64, psi::MPS, optens::Vector{ITensor})
-    
+
 Returns (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`)
 of a given MPS `psi::MPS` for a given vector of single-site operators
 (`optens::Vector{ITensor}`), i.e., ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle``. Operators on the
@@ -237,7 +237,7 @@ function measure(::Type{T}, psi::MPS,
     oppairs = Vector{Pair{ITensor, Int}}()
     removeqn = false
     for o in optens
-        pos = findsite(psi, o) 
+        pos = findsite(psi, o)
         pass = hasind(o, siteind(psi, pos)) &&
             hasind(o, siteind(psi, pos)') &&
             ndims(o) == 2
@@ -248,9 +248,9 @@ function measure(::Type{T}, psi::MPS,
         push!(oppairs, o => pos)
     end
     conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
-    
+
     #************************************************************
-    
+
     opdict = Dict{Int, ITensor}()
     for o in oppairs
         if !haskey(opdict, o.second)
@@ -261,11 +261,11 @@ function measure(::Type{T}, psi::MPS,
             opdict[o.second] = mapprime(opdict[o.second], 2, 1)
         end
     end
-    
+
     #************************************************************
-    
+
     if length(opdict) == 1
-        fkey = first(keys(opdict)) 
+        fkey = first(keys(opdict))
         return measure(T, psi, opdict[fkey])
     end
 
@@ -273,7 +273,7 @@ function measure(::Type{T}, psi::MPS,
 
     minpos = minimum(keys(opdict))
     maxpos = maximum(keys(opdict))
-    
+
     #************************************************************
 
     orthogonalize!(psi, minpos)
@@ -297,7 +297,7 @@ function measure(::Type{T}, psi::MPS,
 
     # Divided by the norm, so the state need not be normalized
     val = complex(scalar(C)) / norm(psi[minpos])^2
-    
+
     if T <: Complex
         return val
     else
@@ -335,14 +335,14 @@ For `T = Float64`, a warning is printed if the expectation value is complex.
 """
 function measure(::Type{T}, psi::MPS, oppairs::Vector{Pair{String, Int}};
                  isfermions::Bool = true)::T where T <: Union{ComplexF64, Float64}
-    
+
     sites = siteinds(psi)
     if isfermions
         perm, oppairs = bosonize(oppairs, sites)
     end
-    
+
     optens = ITensor[op(x.first, siteind(psi, x.second)) for x in oppairs]
-    return isfermions ? perm * measure(T, psi, optens) : measure(T, psi, optens) 
+    return isfermions ? perm * measure(T, psi, optens) : measure(T, psi, optens)
 end
 
 measure(psi::MPS, oppairs::Vector{Pair{String, Int}}; isfermions::Bool = true) =

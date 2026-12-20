@@ -34,7 +34,7 @@ Graph{T}() where T = Graph{T}(Set{T}(), Dict{T, Set{T}}())
 
 Constructor of a `Graph` with the given `nodes` and no edges.
 """
-Graph{T}(nodes::Set{T}) where T = 
+Graph{T}(nodes::Set{T}) where T =
     Graph{T}(nodes, Dict(key => Set{T}() for key in nodes))
 
 Graph{T}(nodes::Vector{T}) where T = Graph{T}(Set(nodes))
@@ -50,7 +50,7 @@ function Base.copy(graph::Graph{T}) where T
     newedges = Dict{T, Set{T}}()
     for (key, value) in graph.edges
         newedges[key] = Base.copy(value)
-    end    
+    end
     return Graph{T}(Base.copy(graph.nodes), newedges)
 end
 
@@ -145,7 +145,7 @@ end
 Adds an edge between `node1` and `node2`. If `node1` or `node2` are not present in
 the `Graph`, they are added. If `node1` and `node2` are same, throws an error.
 """
-function addedge!(graph::Graph{T}, node1::T, node2::T)::Nothing where T    
+function addedge!(graph::Graph{T}, node1::T, node2::T)::Nothing where T
     if node1 == node2
         error("`addedge!()`: Cannot add an edge between `node=$node1` and itself !!")
     end
@@ -165,7 +165,7 @@ end
 Removes the edge between `node1` and `node2`. If `node1` or `node2` are not present in
 the `Graph`, throws an error. If the edge does not exist, nothing is changed.
 """
-function removeedge!(graph::Graph{T}, node1::T, node2::T)::Nothing where T    
+function removeedge!(graph::Graph{T}, node1::T, node2::T)::Nothing where T
     if !hasnode(graph, node1) || !hasnode(graph, node2)
         error("`removeedge!()`: `node1=$node1` and/or `node2=$node2` do not exist in the graph !!")
     end
@@ -189,7 +189,7 @@ function isneighbor(graph::Graph{T}, node1::T, node2::T)::Bool where T
     end
     if !hasnode(graph, node2)
         error("`isneighbor()`: Input `node=$node2` does not exist in the `Graph` !!")
-    end    
+    end
     return node2 in graph[node1] && node1 in graph[node2]
 end
 
@@ -209,27 +209,27 @@ Performs a BFS starting from the node `source` (and optionally, to the `destinat
 function bfs(graph::Graph{T},
              source::T,
              destination::Union{Nothing, T} = nothing
-             )::Tuple{Dict{T, Int}, Dict{T, T}} where T 
+             )::Tuple{Dict{T, Int}, Dict{T, T}} where T
 
     q = Deque{T}()
-    push!(q, source)    
+    push!(q, source)
     visited = Set{T}()
     parents = Dict{T, T}()
     distances = Dict{T, Int}()
     distances[source] = 0
 
     push!(visited, source)
-    
+
     while !isempty(q)
         node = first(q)
-        popfirst!(q)        
+        popfirst!(q)
         for neighbor in graph[node]
             if !(neighbor in visited)
                 push!(q, neighbor)
                 push!(visited, neighbor)
                 distances[neighbor] = distances[node] + 1
                 parents[neighbor] = node
-                
+
                 if !isnothing(destination) && neighbor == destination
                     return distances, parents
                 end
@@ -264,14 +264,14 @@ function nodes_from_bfs(graph::Graph{T}, source::T,
                         reverse::Bool = false)::Vector{T} where T
 
     distances, parents = bfs(graph, source)
-    
+
     for dest_node in destinations
         if  dest_node !=source && !(dest_node in keys(parents))
             error(string("`nodes_from_bfs()`: `destination=$dest_node` is not reachable ",
                          "from `source=$source` !!"))
         end
     end
-    
+
     result_nodes = Set{T}()
     for dest_node in destinations
         if dest_node != source
@@ -285,7 +285,7 @@ function nodes_from_bfs(graph::Graph{T}, source::T,
             push!(result_nodes, source)
         end
     end
-    
+
     nodevec = collect(result_nodes)
     sort!(nodevec; by = x -> distances[x], rev = reverse)
     return nodevec
@@ -302,14 +302,14 @@ function shortest_path(graph::Graph{T}, source::T, destination::T)::Vector{T} wh
     if source == destination
         return [source]
     end
-    
+
     _, parents = bfs(graph, source, destination)
-    
+
     if  destination !=source && !(destination in keys(parents))
         error(string("`shortest_path()`: `destination=$destination` is not reachable ",
                      "from `source=$source` !!"))
     end
-    
+
     nodelist = Vector{T}()
     push!(nodelist, destination)
     while haskey(parents, destination)
@@ -328,7 +328,7 @@ end
 Returns the next node in the shortest path between `source` and `destination` in a `Graph`.
 Optionally, finds `n`th next-node in the path.
 """
-nextnode_in_path(graph::Graph{T}, source::T, destination::T, n=1) where T = 
+nextnode_in_path(graph::Graph{T}, source::T, destination::T, n=1) where T =
     shortest_path(graph, source, destination)[n+1]
 
 #################################################################################
@@ -339,7 +339,7 @@ nextnode_in_path(graph::Graph{T}, source::T, destination::T, n=1) where T =
 
 Internal helper function to check whether a `Graph` has cycles/loops in it.
 """
-function _has_cycle_dfs(graph::Graph{T}, node::T, parents::Union{Nothing, T}, 
+function _has_cycle_dfs(graph::Graph{T}, node::T, parents::Union{Nothing, T},
                         visited::Dict{T, Bool})::Bool where T
     visited[node] = true
     for neighbor in graph[node]
@@ -395,19 +395,19 @@ function find_sum_central_node(graph::Graph{T},
     if isempty(graph.nodes) || has_cycle(graph) || !_is_connected(graph)
         error("`find_sum_central_node()`: Graph is empty, not connected or contains cycles !!")
     end
-    
+
     center_node::T = first(graph.nodes)
     min_sum_distances::Int = typemax(Int)
-    
+
     for node in graph.nodes
-        distances, _ = bfs(graph, node)        
+        distances, _ = bfs(graph, node)
         !isnothing(nodes) && (distances = filter(x -> x.first in nodes, distances))
         sum_distances = sum(values(distances))
         if sum_distances < min_sum_distances
             center_node = node
             min_sum_distances = sum_distances
         end
-    end 
+    end
     return center_node
 end
 
@@ -432,10 +432,10 @@ function find_eccentric_central_node(graph::Graph{T},
         error(string("`find_eccentric_central_node()`: Graph is empty, not connected or ",
                      "contains cycles !!"))
     end
-    
+
     center_node::T = first(graph.nodes)
     max_distances::Int = typemax(Int)
-    
+
     for node in graph.nodes
         distances, _ = bfs(graph, node)
         !isnothing(nodes) && (distances = filter(x -> x.first in nodes, distances))
@@ -444,7 +444,7 @@ function find_eccentric_central_node(graph::Graph{T},
             center_node = node
             max_distances = max_dist
         end
-    end 
+    end
     return center_node
 end
 

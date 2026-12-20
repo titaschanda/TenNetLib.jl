@@ -10,7 +10,7 @@
 A Hamiltonian stored as a list of terms, built from an `OpStrings` or from MPOs, on the site
 indices `sites::Vector{Index{T}}`.
  - `sites::Vector{Index{T}}`: Site indices.
- - `terms::Vector{IDTensors}`: Collection of Hamiltonian terms. 
+ - `terms::Vector{IDTensors}`: Collection of Hamiltonian terms.
 """
 struct CouplingModel{T}
     sites::Vector{Index{T}}
@@ -86,16 +86,16 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                             mindim::Int,
                             cutoff::Float64,
                             svd_alg::String)::Vector{ITensor}
-    
+
     if length(cmterms) <= chunksize
         # A single term is compressed too, so that its links have the same arrows as those of
         # the compressed chunks it is summed with
         summed_cmterms = length(cmterms) == 1 ? copy(cmterms[begin]) : _directsum(cmterms)
         numsites = length(summed_cmterms)
-        
+
         for dir = ["left", "right"]
-            locs = dir == "left" ? (1 : numsites - 1) : reverse(1 : numsites - 1) 
-            for b in locs                
+            locs = dir == "left" ? (1 : numsites - 1) : reverse(1 : numsites - 1)
+            for b in locs
 
                 phi = summed_cmterms[b] * summed_cmterms[b+1]
                 uinds = uniqueinds(summed_cmterms[b],
@@ -115,7 +115,7 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                     V *= S
                 else
                     U *= S
-                end                
+                end
                 summed_cmterms[b] = U * norm^0.5
                 summed_cmterms[b+1] = V * norm^0.5
             end
@@ -126,7 +126,7 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                                       chunksize)
         new_cmterms = Vector2{ITensor}(undef, length(chunks))
 
-        @threaded_loop for ii = 1 : length(chunks)          
+        @threaded_loop for ii = 1 : length(chunks)
             new_cmterms[ii] = _chunksum_cm_terms(cmterms[chunks[ii]],
                                                  chunksize,
                                                  maxdim,
@@ -176,7 +176,7 @@ function _initCouplingModel(os::OpStrings{T1},
                             svd_alg::String = "divide_and_conquer",
                             chunksize::Int = 12
                             )::Vector{IDTensors} where {T1 <: Number, T2}
-    
+
     numsites::Int = length(sites)
     collected_tensors = Dict{Vector{Int}, Vector2{ITensor}}()
 
@@ -191,29 +191,29 @@ function _initCouplingModel(os::OpStrings{T1},
     os = bosonize(os, sites)
     os = mergeterms(os)
     os = removeIdsZeros(os) # Terms may cancel each other after merging
-    
+
     for term in os
-        
+
         coeff = coefficient(term)
         # A real coefficient stored as complex must keep the tensors real
         isreal(coeff) && (coeff = real(coeff))
         ops = operators(term)
 
         positions = Int[x.second for x in ops]
-        tensors = ITensor[op(x.first, sites[x.second]) for x in ops]    
+        tensors = ITensor[op(x.first, sites[x.second]) for x in ops]
         signcoeff = sign(coeff)
         abscoeff = abs(coeff)^(1.0/length(term))
         tensors .*= abscoeff
         tensors[begin] *= signcoeff
-        
-        _add_oplinks!(tensors)        
-        
+
+        _add_oplinks!(tensors)
+
         if !haskey(collected_tensors, positions)
             collected_tensors[positions] = Vector2{ITensor}()
             push!(collected_tensors[positions], tensors)
         else
             if length(positions) == 1
-                collected_tensors[positions][begin] .+= tensors                
+                collected_tensors[positions][begin] .+= tensors
             else
                 push!(collected_tensors[positions], tensors)
             end
@@ -224,11 +224,11 @@ function _initCouplingModel(os::OpStrings{T1},
     for ii = 1 : numsites
         terms[ii] = IDTensors()
     end
-    
+
     if merge
-        termdict = Dict{Vector{Int}, Vector{ITensor}}()    
+        termdict = Dict{Vector{Int}, Vector{ITensor}}()
         for (positions, tensors) in collected_tensors
-            
+
             if length(tensors) == 1
                 termdict[positions] = tensors[begin]
             else
@@ -240,9 +240,9 @@ function _initCouplingModel(os::OpStrings{T1},
                                                          svd_alg)
             end
         end
-        
+
         for (positions, tensors) in termdict
-            id = gen_rand_id()            
+            id = gen_rand_id()
             for ii = 1 : length(positions)
                 b = positions[ii]
                 terms[b][id] = tensors[ii]
@@ -251,7 +251,7 @@ function _initCouplingModel(os::OpStrings{T1},
     else
         for positions in keys(collected_tensors)
             for tensors in collected_tensors[positions]
-                id = gen_rand_id()            
+                id = gen_rand_id()
                 for ii = 1 : length(positions)
                     b = positions[ii]
                     terms[b][id] = tensors[ii]
@@ -259,7 +259,7 @@ function _initCouplingModel(os::OpStrings{T1},
             end
         end
     end
-    
+
     return terms
 end
 
@@ -358,7 +358,7 @@ function CouplingModel(os::OpStrings{T1},
                        svd_alg::String = "divide_and_conquer",
                        chunksize::Int = 12
                        )::CouplingModel where {T1 <: Number}
-    
+
     sites = dag.(siteinds(first, mpo; plev = 0))
     numsites = length(sites)
     terms = _initCouplingModel(os, sites;
@@ -375,7 +375,7 @@ function CouplingModel(os::OpStrings{T1},
     for b = 1 : numsites
         terms[b][id] = mpo[b]
     end
-    
+
     return CouplingModel(sites, terms)
 end
 
@@ -396,7 +396,7 @@ function CouplingModel(mpos::MPO...)::CouplingModel
     if !all(mpo -> dag.(siteinds(first, mpo; plev = 0)) == sites, mpos)
         error("`CouplingModel()`: The MPOs have different sites !!")
     end
-    
+
     numsites = length(sites)
     terms::Vector{IDTensors} = Vector{IDTensors}(undef, numsites)
     for ii = 1 : numsites
@@ -410,7 +410,7 @@ function CouplingModel(mpos::MPO...)::CouplingModel
             terms[b][id] = mpo[b]
         end
     end
-    
+
     return CouplingModel(sites, terms)
 end
 

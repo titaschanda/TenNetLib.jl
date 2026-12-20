@@ -36,7 +36,7 @@ Internal helper function that returns the element type (e.g., `Float64` or `Comp
 function _scalartype(idt::IDTensors)
     if length(idt) == 0
         return Bool
-    else        
+    else
         return scalartype(collect(values(idt)))
     end
 end

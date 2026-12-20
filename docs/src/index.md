@@ -111,9 +111,11 @@ automatically, accept user-defined environments and solvers, and can apply the t
 
 ## Citing
 
-If you use TenNetLib.jl in your work, please cite the repository,
-[github.com/titaschanda/TenNetLib.jl](https://github.com/titaschanda/TenNetLib.jl), and
-ITensor, on which it is built:
+If you use TenNetLib.jl in your work, please cite it as
+
+T. Chanda, [https://titaschanda.github.io/TenNetLib.jl/](https://titaschanda.github.io/TenNetLib.jl/)
+
+and ITensor, on which it is built:
 
 M. Fishman, S. R. White and E. M. Stoudenmire, *The ITensor Software Library for Tensor
 Network Calculations*, [SciPost Phys. Codebases 4 (2022)](https://scipost.org/10.21468/SciPostPhysCodeb.4).

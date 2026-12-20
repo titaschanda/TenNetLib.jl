@@ -19,6 +19,28 @@ ProjMPS2
 ProjMPS2(M::MPS)
 ```
 
+### Methods of the built-in MPS environments
+
+The methods through which `StateEnvs` uses these environments, and `ProjCouplingModel` and
+`ProjPenalty`. They implement the interface of [`AbstractProjEnv`](@ref).
+
+```@docs
+TenNetLib.product(P::ProjMPOSum2, v::ITensor)
+TenNetLib.product(P::ProjMPS2, v::ITensor)
+TenNetLib.product(P::ProjCouplingModel, v::ITensor)
+TenNetLib.product(P::ProjPenalty, v::ITensor)
+position!(P::ProjMPOSum2, psi::MPS, k::Int)
+position!(P::ProjMPS2, psi::MPS, k::Int)
+position!(P::ProjCouplingModel, psi::MPS, pos::Int)
+position!(P::ProjPenalty, psi::MPS, pos::Int)
+nsite(P::ProjMPOSum2)
+nsite(P::ProjCouplingModel)
+set_nsite!(P::ProjMPOSum2, nsite::Int)
+set_nsite!(P::ProjCouplingModel, nsite::Int)
+set_nsite!(P::ProjMPS2, nsite::Int)
+TenNetLib.contract(P::ProjMPS2, v::ITensor)
+```
+
 ## Building blocks of the operators and networks
 
 ```@docs

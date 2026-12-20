@@ -65,7 +65,7 @@ Performs a full sweep (left-to-right and right-to-left) with `solver`.
  - `swdata::SweepData`.
 
 #### Named arguments and their default values:
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP. 
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -107,33 +107,33 @@ See the documentation of KrylovKit.jl.
 """
 function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::SweepData;
                     kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
-    
+
     _check_options("fullsweep!", solver, kwargs)
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
     noise = get(kwargs, :noise, 0.0)
-    
+
     !_has_center(sysenv, 1) && move_center!(sysenv, 1)
-    
+
     @assert isortho(sysenv.psi) && orthocenter(sysenv.psi) == 1
-    
+
     energy = NaN
     maxtruncerr = 0.0
-    swdata.sweepcount += 1   
+    swdata.sweepcount += 1
     N = length(sysenv)
     lasteigs = Vector{Vector{Float64}}(undef, N-1)
-    
+
     if (outputlevel > 1)
         @printf("###################################################################################\n")
         flush(stdout)
     end
-    
+
     sw_time = @elapsed begin
         for bond = 1 : N-1
             # Only the energy of the last update is needed, unless it is printed
             energy, err, _ = _update_position!(sysenv, solver, bond, nsite, "left";
                                                calc_energy = outputlevel > 1, kwargs...)
-            maxtruncerr = max(err, maxtruncerr)    
+            maxtruncerr = max(err, maxtruncerr)
             if (outputlevel > 1)
                 println("At left sweep $(swdata.sweepcount) bond $bond => Energy $energy, ",
                         "Err $(round(err, sigdigits=2))")
@@ -142,11 +142,11 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
             if nsite == 1 && bond == N-1
                 energy, _, _ = _update_position!(sysenv, solver, bond+1, nsite, "left";
                                                  calc_energy = outputlevel > 1, kwargs...)
-            end 
+            end
         end
 
         for bond = (N-1) : -1 : 1
-            site = nsite == 1 ? bond+1 : bond            
+            site = nsite == 1 ? bond+1 : bond
             calc_energy = outputlevel > 1 || (nsite == 2 && bond == 1)
             energy, err, eigs = _update_position!(sysenv, solver, site, nsite, "right";
                                                   calc_energy, kwargs...)
@@ -161,17 +161,17 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
             end
             if nsite == 1 && bond == 1
                 energy, _, _ = update_position!(sysenv, solver, bond, nsite, "right"; kwargs...)
-            end 
+            end
         end
     end
-    
+
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
     mideigs = lasteigs[N ÷ 2]
     push!(swdata.entropy, _entropy(mideigs / sum(mideigs)))
     push!(swdata.maxtruncerr, maxtruncerr)
     swdata.lasteigs = lasteigs
-    
+
     if (swdata.sweepcount > 1)
         enerr = swdata.energy[end] - swdata.energy[end-1]
         enterr = swdata.entropy[end] - swdata.entropy[end-1]
@@ -187,18 +187,18 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
                 "S=$(swdata.entropy[end]), ",
                 "MaxLinkDim=$(swdata.maxchi[end]), ",
                 "Noise=$(round(noise, sigdigits=2))")
-        
+
         println("At sweep $(swdata.sweepcount) => ",
                 "ΔE=$(enerr), ",
                 "ΔS=$(enterr), ",
                 "MaxErr=$(round(maxtruncerr, sigdigits=2)), ",
                 "Time=$(round(sw_time, digits=3))")
-        
+
         println("-----------------------------------------------------------------------------------")
         flush(stdout)
     end
-    
-    
+
+
     if (outputlevel > 1)
         println("###################################################################################")
         flush(stdout)
@@ -240,7 +240,7 @@ below `eigthreshold`.
  - `swdata::SweepData`.
 
 #### Named arguments and their default values:
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP. 
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -319,7 +319,7 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
     if noise > 0 && reverse_step
         error("`dynamic_fullsweep!()`: `noise` cannot be greater than zero for `reverse_step = true` !!")
     end
-    
+
     # Global Subspace Expansion followed by a one-site sweep without cutoff
     if (swdata.sweepcount == 0 ||
         (!isnothing(extendat) && (swdata.sweepcount+1) % extendat == 0))
@@ -333,23 +333,23 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
     end
 
     !_has_center(sysenv, 1) && move_center!(sysenv, 1)
-    
+
     @assert isortho(sysenv.psi) && orthocenter(sysenv.psi) == 1
-    
+
     energy = NaN
     maxtruncerr = 0.0
-    swdata.sweepcount += 1   
+    swdata.sweepcount += 1
     N = length(sysenv)
 
     # `grown[bond]` is `1` (`-1`) if the two-site update at `bond` in the left-to-right
     # halfsweep has (has not) grown the bond, `0` otherwise
     grown = zeros(Int, N-1)
-    
+
     if (outputlevel > 1)
         @printf("###################################################################################\n")
         flush(stdout)
     end
-    
+
     sw_time = @elapsed begin
         for ortho in ("left", "right")
             energy, err = _dynamic_halfsweep!(sysenv, solver, swdata, ortho, grown,
@@ -358,14 +358,14 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
             maxtruncerr = max(err, maxtruncerr)
         end
     end
-    
+
     lasteigs = swdata.lasteigs
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
     mideigs = lasteigs[N ÷ 2]
     push!(swdata.entropy, _entropy(mideigs / sum(mideigs)))
     push!(swdata.maxtruncerr, maxtruncerr)
-    
+
     if (swdata.sweepcount > 1)
         enerr = swdata.energy[end] - swdata.energy[end-1]
         enterr = swdata.entropy[end] - swdata.entropy[end-1]
@@ -373,25 +373,25 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
         enerr = NaN
         enterr = NaN
     end
-    
+
     if (outputlevel > 0)
         println("-----------------------------------------------------------------------------------")
         println("At sweep $(swdata.sweepcount) => ",
                 "E=$(swdata.energy[end]), ",
                 "S=$(swdata.entropy[end]), ",
                 "MaxLinkDim=$(swdata.maxchi[end]), ",
-                "Noise=$(round(noise, sigdigits=2))")        
+                "Noise=$(round(noise, sigdigits=2))")
         println("At sweep $(swdata.sweepcount) => ",
                 "ΔE=$(enerr), ",
                 "ΔS=$(enterr), ",
                 "MaxErr=$(round(maxtruncerr, sigdigits=2)), ",
                 "Time=$(round(sw_time, digits=3))")
-        
+
         println("-----------------------------------------------------------------------------------")
         flush(stdout)
     end
-    
-    
+
+
     if (outputlevel > 1)
         println("###################################################################################")
         flush(stdout)
@@ -420,14 +420,14 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
     maxtruncerr = 0.0
     lasteigs = Vector{Vector{Float64}}(undef, N-1)
     bonds = ortho == "left" ? (1 : N-1) : ((N-1) : -1 : 1)
-    
+
     # `true` if the reverse step of the previous two-site update has not been done yet
     pending = false
-    
+
     for bond in bonds
         nsite = _dynamic_nsite(sysenv, swdata, bond, ortho, grown,
                                eigthreshold, dynamic_threshold; kwargs...)
-        
+
         # The reverse step at the site shared with the previous two-site update, followed
         # by a one-site update at that site, gives back the same tensor: skip both
         evolve = true
@@ -441,7 +441,7 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
             end
             pending = false
         end
-        
+
         # Only the energy of the last update is needed, unless it is printed
         calc_energy = (outputlevel > 1 ||
                        (ortho == "right" && nsite == 2 && bond == bonds[end]))
@@ -462,7 +462,7 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
             energy, err, eigs = _update_position!(sysenv, solver, site, nsite, ortho;
                                                   evolve, calc_energy, kwargs...)
         end
-        
+
         lasteigs[bond] = eigs
         maxtruncerr = max(err, maxtruncerr)
         if (outputlevel > 1)
@@ -470,7 +470,7 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
                     "Err $(round(err, sigdigits=2)), nsite $nsite")
             flush(stdout)
         end
-        
+
         if nsite == 1 && bond == bonds[end]
             site = ortho == "left" ? N : 1
             energy, _, _ = _update_position!(sysenv, solver, site, nsite, ortho;
@@ -479,7 +479,7 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
         end
     end
     swdata.lasteigs = lasteigs
-    
+
     return energy, maxtruncerr
 end
 
@@ -552,10 +552,10 @@ function krylov_extend!(psi::MPS, H; kwargs...)
     extension_applyH_oversample::Int = get(kwargs, :extension_applyH_oversample, 10)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
                                     1E-7)
-    
+
     P = _projenv(H)
     phis = MPS[]
-        
+
     for k in 1 : extension_krylovdim
         prev = k == 1 ? psi : phis[k - 1]
         phi = _applyH(P, prev;
@@ -569,7 +569,7 @@ function krylov_extend!(psi::MPS, H; kwargs...)
     _krylov_addbasis!(psi, phis, extension_cutoff)
     return nothing
 end
-    
+
 #################################################################################
 
 """
@@ -614,27 +614,27 @@ function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)::Nothing
                                        maxlinkdim(sysenv.psi) + 2)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
                                     1E-7)
-    
+
     kr_time = @elapsed begin
 
         krylov_extend!(sysenv.psi, sysenv.PH; kwargs...)
         invalidate_env!(sysenv.PH, 1, length(sysenv))
         set_nsite!(sysenv, 2)
     end
-    
+
     outputlevel::Int = get(kwargs, :outputlevel, 1)
     if (outputlevel > 0)
         println("-----------------------------------------------------------------------------------")
         println("Global Subspace Expansion: KrylovDim=$extension_krylovdim, ",
                 "applyH Cutoff=$(round(extension_applyH_cutoff, sigdigits=2)), ",
                 "applyH MaxDim=$extension_applyH_maxdim")
-        
+
         println("Global Subspace Expansion: Cutoff=$(round(extension_cutoff, sigdigits=2)), ",
                 "MaxLinkDim=$(maxlinkdim(sysenv.psi)), Time=$(round(kr_time, digits=3))")
         println("-----------------------------------------------------------------------------------")
         flush(stdout)
     end
-    
+
     return nothing
 end
 
@@ -677,7 +677,7 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
 
         if norm(PrhoP) > 1E-14
             # Diagonalize projected density matrix PrhoP
-            # to compute Bphi, which spans part of right basis 
+            # to compute Bphi, which spans part of right basis
             # of phis which is orthogonal to right basis of psi
             D, Bphi = eigen(PrhoP;
                             cutoff=extension_cutoff,
@@ -701,7 +701,7 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
             phi[j] = Bx
         end
     end
-    orthogonalize!(psi, 1)    
+    orthogonalize!(psi, 1)
     return psi
 end
 

@@ -72,15 +72,15 @@ settings = Dict(
         prettyurls = get(ENV, "CI", nothing) == "true",
         collapselevel = 1,
         description = "A Tensor Network Library (TenNetLib.jl) built on top of ITensors.jl and ITensorMPS.jl for quantum many-body problems.",
-        assets = ["assets/favicon.ico", "assets/tennetlib.css", "assets/sidebar.js"]),    
+        assets = ["assets/favicon.ico", "assets/tennetlib.css", "assets/sidebar.js"]),
     :doctest => true,
-    :checkdocs => :none,
+    :checkdocs => :exports,
 )
 
-                
 ############################################################################
 
 makedocs(;sitename=sitename,
+         modules = [TenNetLib],
          authors = "Titas Chanda",
          settings...)
 

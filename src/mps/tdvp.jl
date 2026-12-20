@@ -226,7 +226,7 @@ updateH!(engine::TDVPEngine, H::T, Ms::Vector{MPS};
 
 """
     function tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64};
-                        nsite::Union{Int, String} = "dynamic", 
+                        nsite::Union{Int, String} = "dynamic",
                         solver = exp_solver,
                         kwargs...)::Nothing
 
@@ -290,15 +290,15 @@ Only for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
     tdvpsweep!(engine, -im * dt; nsite = "dynamic", maxdim = 128, cutoff = 1e-12,
                extendat = 5)
 """
-function tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64}; 
-                    nsite::Union{Int, String} = "dynamic", 
+function tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64};
+                    nsite::Union{Int, String} = "dynamic",
                     solver = exp_solver,
                     kwargs...)
-    
+
     if solver != exp_solver
         error("`tdvpsweep!()`: `solver` must be `exp_solver` !!")
     end
-    
+
     _check_options("tdvpsweep!", solver, kwargs)
 
     if nsite == "dynamic"
@@ -312,7 +312,7 @@ function tdvpsweep!(engine::TDVPEngine, time_step::Union{Float64, ComplexF64};
         if !isnothing(extendat)
             error("`tdvpsweep!()`: `extendat` must be `nothing` for `nsite == 2` or `nsite == 1`. \n Manually call `krylov_extend!(engine.sysenv; kwargs...)` for global subspace expansion.")
         end
-            
+
         fullsweep!(engine.sysenv, solver, nsite, engine.swdata;
                    time_step = 0.5 * time_step,
                    reverse_step=true,
