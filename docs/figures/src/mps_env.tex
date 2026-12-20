@@ -3,9 +3,9 @@
 % on top, with its sites pointing down, as in the figures of trees.
 \begin{tikzpicture}[x = 1.1cm, y = 1.1cm]
   \foreach \i/\x in {1/1, 2/2, 3/3, 4/4.9, 5/6.8, 6/7.8, 7/8.8} {
-    \node[tensor, minimum size = 7mm] (k\i) at (\x, 2) {};
+    \node[tensor, minimum size = 6mm] (k\i) at (\x, 2) {};
     \node[op] (h\i) at (\x, 1) {};
-    \node[tensor, minimum size = 7mm] (b\i) at (\x, 0) {};
+    \node[tensor, minimum size = 6mm] (b\i) at (\x, 0) {};
     \draw[leg] (k\i) -- (h\i) -- (b\i);
   }
   \foreach \i/\j in {1/2, 2/3, 5/6, 6/7} {

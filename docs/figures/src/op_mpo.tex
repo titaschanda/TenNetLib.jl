@@ -3,8 +3,8 @@
 \begin{tikzpicture}[x = 1cm, y = 1cm]
   % left: MPO on top of MPS
   \foreach \i in {1, ..., 5} {
-    \node[tensor, minimum size = 6.5mm] (k\i) at (\i, 1) {};
-    \node[op, minimum size = 5mm] (h\i) at (\i, 0) {};
+    \node[tensor, minimum size = 6mm] (k\i) at (\i, 1) {};
+    \node[op, minimum size = 4.5mm] (h\i) at (\i, 0) {};
     \draw[leg] (k\i) -- (h\i) -- (\i, -0.65);
   }
   \foreach \i [evaluate = \i as \j using int(\i + 1)] in {1, ..., 4} {
@@ -18,7 +18,7 @@
   \node[font = \Large] at (6.2, 0.5) {$=$};
   % right: the product
   \foreach \i in {1, ..., 5} {
-    \node[tensor, minimum size = 6.5mm, fill = tnorange!80] (p\i) at (\i + 6.4, 0.5) {};
+    \node[tensor, minimum size = 6mm, fill = tnorange!80] (p\i) at (\i + 6.4, 0.5) {};
     \draw[leg] (p\i) -- (\i + 6.4, -0.15);
   }
   \foreach \i [evaluate = \i as \j using int(\i + 1)] in {1, ..., 4}
