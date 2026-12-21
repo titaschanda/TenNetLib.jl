@@ -38,8 +38,8 @@ TenNetLib.applyH(P::BTTNOnlyEnv, phi::BTTN; kwargs...) = apply(P.H, phi; kwargs.
               1e-10
         P = LFTNProjPenalty(psi, LFTNProjCouplingModel(psi, Hq), [M]; weight = 2.0)
         @test relerr(statevector(applyH(P, psi; maxdim = 256)), ex + 2.0 * dot(vm, v) * vm) < 1e-9
-        @test TNL._has_applyH(P)
-        @test !TNL._has_applyH(ShiftedTreeEnv(LFTNProjCouplingModel(psi, Hq), 1.0))
+        @test TNL._has_applyH(P, psi)
+        @test !TNL._has_applyH(ShiftedTreeEnv(LFTNProjCouplingModel(psi, Hq), 1.0), psi)
         # A long-range model on a dense fork network, with a compressed operator
         lr = long_range(N)
         pf = random_lftn(sd, fg, fs; linkdims = 4)

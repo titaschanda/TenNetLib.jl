@@ -107,8 +107,11 @@ end
         @test_throws "`ProjPenalty()`: `weight` must be > 0" ProjPenalty(MPO(opsum(terms), s), [M];
                                                                        weight = -1)
         @test ProjPenalty(MPO(opsum(terms), s), [M]; weight = 3).weight === 3.0
-        # updateH! with penalty states and an integer weight
-        se = StateEnvs(psi, coupling_model(terms, s))
+        # updateH! with penalty states and an integer weight. The new environment has the
+        # type of the old one: penalty states cannot be added to a `StateEnvs` without them
+        @test_throws "`StateEnvs` was created with" updateH!(
+            StateEnvs(psi, coupling_model(terms, s)), coupling_model(terms, s), [M]; weight = 2)
+        se = StateEnvs(psi, coupling_model(terms, s), [M]; weight = 1.0)
         updateH!(se, coupling_model(terms, s), [M]; weight = 2)
         @test se.PH.weight === 2.0
         @test worst_energy(se, Epen) < 1e-10
