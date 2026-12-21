@@ -146,7 +146,8 @@ end
                    kwargs...)
 
 Runs the DMRG stages of `params` on `sysenv`, in place, with single-site (`nsite = 1`) or
-two-site (`nsite = 2`) updates.
+two-site (`nsite = 2`) updates. Single-site updates grow the bonds only while the noise is
+on: with `nsite = 1`, a stage that raises `maxdim` without noise prints a warning.
 
 #### Arguments:
  - `sysenv::StateEnvs`: Holds the MPS and its environments. Modified.
@@ -220,6 +221,12 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
         noise = params.noise[ii]
         noisedecay = params.noisedecay[ii]
         disable_noise_after = params.disable_noise_after[ii]
+
+        # Single-site updates cannot grow the bonds without noise
+        prevmaxdim = ii == 1 ? maxlinkdim(sysenv.psi) : params.maxdim[ii-1]
+        if nsite == 1 && abs(noise) < 100 * Float64_threshold() && maxdim > prevmaxdim
+            @warn "`dmrg!()`: Stage $ii raises `maxdim` to $maxdim without noise. The bonds cannot grow without noise !!"
+        end
 
         if outputlevel > 0
             @printf("-----------------------------------------------------------------------------------\n")

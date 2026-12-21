@@ -21,8 +21,8 @@ correlation function that breaks a symmetry of the Hamiltonian. Remedies, from t
 
 Without noise, single-site updates cannot enlarge the bond dimension. In single-site DMRG of
 an MPS (`dmrg1`) and in DMRG of a loop-free network, the bonds grow only while the noise is on:
-every stage that raises `maxdim` needs noise. For a loop-free network, `dmrg!` warns about such
-a stage:
+every stage that raises `maxdim` needs noise. `dmrg!` (and so `dmrg1`) warns about such a
+stage:
 
 ```text
 `dmrg!()`: Stage ... raises `maxdim` to ... without noise. The bonds cannot grow without noise !!

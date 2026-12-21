@@ -98,8 +98,13 @@ include("helpers.jl")
         end
         # Single-site DMRG without noise cannot leave a product state; after GSE it can
         e0 = exact_lowest(terms, removeqns.(s); sector = [("Sz", 0.0)])[1][1]
-        stuck = dmrg!(StateEnvs(MPS(s, neel), H), DMRGParams(; maxdim = [16], nsweeps = [2]), 1;
-                      outputlevel = 0).energy[end]
+        stuck = @test_logs (:warn, r"without noise") match_mode=:any dmrg!(
+            StateEnvs(MPS(s, neel), H), DMRGParams(; maxdim = [16], nsweeps = [2]), 1;
+            outputlevel = 0).energy[end]
+        # Two-site updates grow the bonds without noise: no warning
+        @test_logs min_level=Base.CoreLogging.Warn dmrg!(
+            StateEnvs(MPS(s, neel), H), DMRGParams(; maxdim = [16], nsweeps = [1]), 2;
+            outputlevel = 0)
         sysenv = StateEnvs(MPS(s, neel), H)
         for k = 1 : 3
             krylov_extend!(sysenv; extension_applyH_maxdim = 16, extension_maxdim = 4,
