@@ -106,7 +106,8 @@ end
                            params::DMRGParams;
                            kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS, CliffordCircuit}
 
-Clifford-augmented DMRG (CA-DMRG, X. Qian et al., Phys. Rev. Lett. 133, 190402 (2024)) of
+Clifford-augmented DMRG (CA-DMRG, X. Qian et al.,
+[Phys. Rev. Lett. 133, 190402 (2024)](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.133.190402)) of
 the ground state of the Hamiltonian `os` (experimental). The ground state is written as
 `|Ψ> = C^† |φ>`, with `φ` an MPS (the MPS part) and `C` a `CliffordCircuit`, and found by
 two-site DMRG of `φ` with the Hamiltonian `H_C = C H C^†`. At each two-site update, after

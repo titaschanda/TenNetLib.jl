@@ -108,7 +108,10 @@ _clifford_entropy(p::Vector{Float64}, criterion::String) =
     function clifford_disentangle(psi::MPS; kwargs...)::Tuple{MPS, CliffordCircuit}
 
 Lowers the entanglement of the MPS `psi` with two-site Clifford gates (stabilizer
-disentangling, as in arXiv:2405.09217 and SciPost Phys. 18, 165 (2025)). At each bond of a
+disentangling, as in X. Qian et al.,
+[Phys. Rev. Lett. 133, 190402 (2024)](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.133.190402),
+and M. Frau et al.,
+[SciPost Phys. 18, 165 (2025)](https://scipost.org/10.21468/SciPostPhys.18.5.165)). At each bond of a
 sweep, the two-site tensor is formed at the orthogonality center, every class of two-site
 Clifford gates is tried on it, the gate with the lowest entanglement across the bond is
 applied, and the tensor is split again by SVD. Only one gate per class of gates that differ

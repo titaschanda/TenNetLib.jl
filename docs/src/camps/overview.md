@@ -100,8 +100,10 @@ real calculation real.
 ## References
 
  - X. Qian, J. Huang and M. Qin, *Augmenting Density Matrix Renormalization Group with
-   Clifford Circuits*, Phys. Rev. Lett. **133**, 190402 (2024).
- - On disentangling an MPS with Clifford gates: arXiv:2405.09217 and SciPost Phys. **18**,
-   165 (2025).
+   Clifford Circuits*, [Phys. Rev. Lett. **133**, 190402 (2024)](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.133.190402); [arXiv:2405.09217](https://arxiv.org/abs/2405.09217).
+   CA-DMRG and the Clifford-augmented MPS.
+ - M. Frau, P. S. Tarabunga, M. Collura, E. Tirrito and M. Dalmonte, *Stabilizer
+   disentangling of conformal field theories*, [SciPost Phys. **18**, 165 (2025)](https://scipost.org/10.21468/SciPostPhys.18.5.165). Disentangling an MPS with Clifford
+   gates.
 
 **Next:** [Tutorial: ground states with CA-DMRG](tutorial_dmrg.md).
