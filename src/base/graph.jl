@@ -422,8 +422,10 @@ find_sum_central_node(graph::Graph{T}, nodes::Vector{T}) where T =
     function find_eccentric_central_node(graph::Graph{T}, nodes::Vector{T}) where T
 
 Finds the node whose largest distance (eccentricity) to all nodes of a `Graph`, or to the
-given `nodes`, is smallest. Raises an error if the graph is empty, not connected or has
-loops.
+given `nodes`, is smallest. A tree has one or two such nodes; of two, the smaller one is
+returned (if the nodes can be compared with `isless`, as `LFTNNode` can), so that the result
+does not depend on the order in which the nodes are stored. Raises an error if the graph is
+empty, not connected or has loops.
 """
 function find_eccentric_central_node(graph::Graph{T},
                                      nodes::Union{Nothing, Set{T}} = nothing) where T
@@ -436,7 +438,9 @@ function find_eccentric_central_node(graph::Graph{T},
     center_node::T = first(graph.nodes)
     max_distances::Int = typemax(Int)
 
-    for node in graph.nodes
+    # In increasing order, so that of two central nodes the smaller one is found first
+    ordered = hasmethod(isless, Tuple{T, T}) ? sort(collect(graph.nodes)) : collect(graph.nodes)
+    for node in ordered
         distances, _ = bfs(graph, node)
         !isnothing(nodes) && (distances = filter(x -> x.first in nodes, distances))
         max_dist = maximum(values(distances))

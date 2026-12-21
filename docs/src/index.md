@@ -42,7 +42,8 @@ TenNetLib.jl requires Julia 1.10 or later. Its source code is on
    single-site updates for loop-free networks, and time-dependent Hamiltonians.
  - **[Loop-free tensor networks](tutorials/lftn_networks.md)**
    Binary trees, fork tensor networks, stars and networks on any graph without loops, with
-   their own DMRG, single-site TDVP, Global Subspace Expansion, operators and gates.
+   their own DMRG, single-site TDVP, Global Subspace Expansion, operators and gates, and
+   drawings shown as images in Jupyter.
  - **[Hamiltonians and fermions](tutorials/fermions.md)**
    Written once as an `OpStrings`, converted to an MPO, a `CouplingModel` or a tree operator.
    Jordan-Wigner strings are added automatically.

@@ -19,6 +19,13 @@ needs changes where it uses trees or the removed names below.
  - New functions to build graphs: [`chain_graph`](@ref), [`fork_graph`](@ref),
    [`star_graph`](@ref), [`attach_node!`](@ref), [`insert_node!`](@ref) and
    [`attach_chain!`](@ref); `binary_tree_graph` takes the keyword argument `topsites`.
+ - `normalize!` of a network, and the updates of MPS and networks, replace tensors instead of
+   scaling them in place. Copies share the tensors of a state, so before this the sweeps could
+   change the state given to `StateEnvs` and copies taken with `getpsi` (at the rounding
+   level).
+ - [`find_eccentric_central_node`](@ref) returns the smaller of two central nodes, whatever
+   the order in which the nodes are stored. For an `LFTN`, the default sweep path, the noise,
+   the root of an `LFTNO` and the drawings therefore use the same central node.
  - New: `apply` of gates and of operators to a network, [`inner`](@ref ITensors.inner(::AbstractLFTN, ::AbstractLFTN))
    and `norm`.
  - New: single-site TDVP for networks, with `TDVPEngine` and `tdvpsweep!` (see
@@ -32,6 +39,9 @@ needs changes where it uses trees or the removed names below.
    [`bond_spectrum`](@ref bond_spectrum(::AbstractLFTN, ::LFTNLink)) at a link,
    [`updateH!`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)), sums of networks
    (`+`, `-`, `*`, `add!`) and [`move_qnnode!`](@ref move_qnnode!(::AbstractLFTN, ::LFTNNode)).
+ - New: [`draw_network`](@ref draw_network(::AbstractLFTN)) draws a network, an operator or
+   a graph as an SVG image, which Jupyter, Pluto and VS Code show; the graphs of the graph
+   functions are drawn as in the documentation.
  - User-defined environments for networks, as subtypes of [`AbstractLFTNProjEnv`](@ref).
  - The default sweep path goes depth-first through the network.
  - The sweeps fill `maxtruncerr` of `SweepData`. `update_position!` returns the energy and the

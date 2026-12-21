@@ -182,6 +182,15 @@ end
         end
         @test shortest_path(tree, 1, 4) == [1, 2, 3, 4]
         @test find_eccentric_central_node(tree) == 2
+        # Of two central nodes, the smaller one, whatever the order in which they were added
+        for edges in (((1, 2), (2, 3), (3, 4)), ((4, 3), (3, 2), (2, 1)))
+            path = Graph{Int}()
+            foreach(e -> addedge!(path, e...), edges)
+            @test find_eccentric_central_node(path) == 2
+        end
+        @test find_eccentric_central_node(binary_tree_graph(8)[1]) == (2, 1)
+        @test find_eccentric_central_node(fork_graph([8, 8])[1]) == (1, 1)
+        @test find_eccentric_central_node(fork_graph([3, 3, 3, 3])[1]) == (2, 1)
         @test Set(nodes_from_bfs(tree, 1)) == Set(1 : 5)
         addedge!(tree, 4, 5)
         @test has_cycle(tree)

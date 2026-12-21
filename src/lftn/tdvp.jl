@@ -133,7 +133,7 @@ function _backward_link!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver,
 
     K, store = _bond_product(sysenv.PH, psi, node, nextnode, Q, r)
     _, C = solver(K, C, -time_step; kwargs...)
-    normalize && normalize!(C)
+    normalize && (C = C / norm(C))
 
     psi.tensors[nextnode] = psi[nextnode] * C
     psi.orthocenter = nextnode

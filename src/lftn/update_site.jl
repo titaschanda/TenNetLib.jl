@@ -75,7 +75,7 @@ function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node
     phi = sysenv.psi[node]
 
     energy, phi = solver(sysenv, phi, time_step; kwargs...)
-    !isnothing(time_step) && normalize && normalize!(phi)
+    !isnothing(time_step) && normalize && (phi = phi / norm(phi))
     sysenv.psi[node] = phi
     return energy, truncerr
 end

@@ -332,6 +332,10 @@ end
         g, sn, N = other_graphs()[1][2 : 4]
         @test LFTNO(opstrings(long_range(N)), siteinds("S=1/2", N; conserve_qns = true),
                     g, sn).root == (2, 1)
+        # The root is the central node used by the sweeps: of two, the smaller one
+        g, sn = fork_graph([8, 8])
+        @test LFTNO(opstrings(long_range(16)), siteinds("S=1/2", 16), g, sn).root == (1, 1) ==
+              first(default_sweeppath(random_lftn(siteinds("S=1/2", 16), g, sn; linkdims = 2)))
         # A QN operator on a dense network
         g, sn, N = other_graphs()[3][2 : 4]
         s = siteinds("S=1/2", N; conserve_qns = true)

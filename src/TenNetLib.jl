@@ -93,6 +93,7 @@ include("lftn/add.jl")
 include("lftn/applyH.jl")
 include("lftn/gse.jl")
 include("lftn/tdvp.jl")
+include("lftn/visualize.jl")
 
 
 ##**************************************************

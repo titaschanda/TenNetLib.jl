@@ -47,7 +47,7 @@ function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     phi = sysenv.psi[pos] * sysenv.psi[pos+1]
     position!(sysenv, pos)
     energy, phi = solver(sysenv, phi, time_step; kwargs...)
-    normalize && normalize!(phi)
+    normalize && (phi = phi / norm(phi))
 
     # The energy is computed only if it is asked for, and not by the reverse step
     backward = reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
@@ -96,7 +96,7 @@ function _backward_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos1::Int,
     set_nsite!(sysenv, 1)
     position!(sysenv, pos1)
     energy, phi0 = solver(sysenv, phi0, -time_step; kwargs...)
-    normalize && normalize!(phi0)
+    normalize && (phi0 = phi0 / norm(phi0))
     isnan(energy) && calc_energy && (energy = _energy(sysenv, phi0, ishermitian))
     sysenv.psi[pos1] = phi0
     return energy
@@ -169,7 +169,9 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     # are still done
     energy = NaN
     evolve && ((energy, phi) = solver(sysenv, phi, time_step; kwargs...))
-    normalize && normalize!(phi)
+    # A new tensor: with `evolve = false`, `phi` is still the tensor of the MPS, which its
+    # copies share
+    normalize && (phi = phi / norm(phi))
 
     # The energy is computed only if it is asked for, and not by the reverse step
     backward = (reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
@@ -233,7 +235,7 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
                 set_nsite!(sysenv, nsite - 1)
                 position!(sysenv, pos1)
                 energy, phi0 = solver(sysenv, phi0, -time_step; kwargs...)
-                normalize && normalize!(phi0)
+                normalize && (phi0 = phi0 / norm(phi0))
                 isnan(energy) && calc_energy && (energy = _energy(sysenv, phi0, ishermitian))
             end
             sysenv.psi[posnext] = phi0 * sysenv.psi[posnext]

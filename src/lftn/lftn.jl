@@ -309,10 +309,12 @@ end
 Normalizes the network. The network must have an orthogonality center.
 """
 function LinearAlgebra.normalize!(psi::AbstractLFTN)
-    if !hasnode(psi, orthocenter(psi))
+    oc = orthocenter(psi)
+    if !hasnode(psi, oc)
         error("`normalize!()`: The network does not have an orthogonality center !!")
     end
-    normalize!(psi[orthocenter(psi)])
+    # A new tensor, not the old one scaled in place: copies of the network share its tensors
+    psi.tensors[oc] = psi[oc] / norm(psi[oc])
     return psi
 end
 

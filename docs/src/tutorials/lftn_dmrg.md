@@ -255,8 +255,9 @@ end
 sweep updates the nodes in the order of a path, then in the reverse order. The default path,
 returned by [`default_sweeppath`](@ref), starts at the top node `(numlayers, 1)` of a `BTTN`,
 or at the central node of the graph for an `LFTN`, i.e., the node whose largest distance to
-any other node is smallest. It goes depth-first, finishing each branch before the next. For a
-`BTTN` of 16 sites:
+any other node is smallest (of two such nodes, the smaller one; see
+[`find_eccentric_central_node`](@ref)). It goes depth-first, finishing each branch before the
+next. For a `BTTN` of 16 sites:
 
 ![Sweep path](../assets/figures/sweeppath.svg)
 *The default sweep path of a `BTTN` of 16 sites.*

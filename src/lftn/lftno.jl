@@ -85,25 +85,10 @@ end
 function _lftno(os::OpStrings, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
                 nodesites::Dict{LFTNNode, Vector{Int}};
                 cutoff::Float64, maxdim::Int)::LFTNO{T} where T
-    root = _central_root(graph)
+    root = find_eccentric_central_node(graph)
     tensors = _lftno_tensors("LFTNO", os, sites, graph, nodesites, root;
                              cutoff = cutoff, maxdim = maxdim)
     return LFTNO(sites, graph, tensors, nodesites, root)
-end
-
-#################################################################################
-
-# The node with the smallest distance to the farthest node; ties go to the smallest node,
-# so that the choice does not depend on the order of `graph.nodes`
-function _central_root(graph::Graph{LFTNNode})::LFTNNode
-    root = LFTNNode()
-    best = typemax(Int)
-    for node in sort(collect(graph.nodes))
-        distances, _ = bfs(graph, node)
-        ecc = maximum(values(distances))
-        ecc < best && ((root, best) = (node, ecc))
-    end
-    return root
 end
 
 #################################################################################

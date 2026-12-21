@@ -216,4 +216,8 @@ export
 
     # lftn/apply.jl
     apply,
-    product
+    product,
+
+    # lftn/visualize.jl
+    NetworkDrawing,
+    draw_network

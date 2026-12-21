@@ -29,7 +29,8 @@ trees (`BTTN`), fork tensor networks or stars, with physical sites on any node:
  - real- and imaginary-time evolution by single-site TDVP,
  - application of gates and of operators, and sums of networks,
  - expectation values of products of operators, entanglement entropies, and entanglement
-   spectra resolved by symmetry sector.
+   spectra resolved by symmetry sector,
+ - drawings of networks, operators and graphs, shown as images in Jupyter.
 
 Hamiltonians are written once, as `OpStrings`, and converted to an `MPO`, to a
 `CouplingModel` (a list of terms that can be applied in parallel), or to an `LFTNO`/`BTTNO`
