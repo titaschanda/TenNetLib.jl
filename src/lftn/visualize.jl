@@ -274,6 +274,33 @@ end
 
 _angdist(a::Float64, b::Float64) = abs(mod(a - b + pi, 2pi) - pi)
 
+#################################################################################
+
+# The fraction of the segment from `p` to `e` at which it crosses the segment from `a` to `b`,
+# or `nothing` if they do not cross
+function _segment_crossing(p::NTuple{2, Float64}, e::NTuple{2, Float64},
+                           a::NTuple{2, Float64},
+                           b::NTuple{2, Float64})::Union{Nothing, Float64}
+    r = (e[1] - p[1], e[2] - p[2])
+    s = (b[1] - a[1], b[2] - a[2])
+    den = r[1] * s[2] - r[2] * s[1]
+    abs(den) < 1e-12 && return nothing
+    w = (a[1] - p[1], a[2] - p[2])
+    t = (w[1] * s[2] - w[2] * s[1]) / den
+    u = (w[1] * r[2] - w[2] * r[1]) / den
+    return (0.0 <= t <= 1.0 && 0.0 <= u <= 1.0) ? t : nothing
+end
+
+#################################################################################
+
+# The point of the segment from `a` to `b` that is closest to `p`
+function _closest_point(p::NTuple{2, Float64}, a::NTuple{2, Float64},
+                        b::NTuple{2, Float64})::NTuple{2, Float64}
+    d = (b[1] - a[1], b[2] - a[2])
+    t = clamp(((p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / (d[1]^2 + d[2]^2), 0.0, 1.0)
+    return (a[1] + t * d[1], a[2] + t * d[2])
+end
+
 # `m` directions in the angle `gap` that starts at `start`, centered as close to `prefer` as
 # the margins to the links allow
 function _gap_directions(start::Float64, gap::Float64, m::Int,
@@ -385,7 +412,8 @@ end
 # mean position of its columns and branches, one row below its neighbor toward `root`. A row
 # is lower than the default when a link would pass too close to a node of the next row. The
 # legs of a node without branches go to its columns; those of the other nodes point as close
-# to down as the links allow.
+# to down as the links allow, away from the links of the node and from the other links that
+# pass close to it; a leg that has no room to keep away from such a link is shortened.
 function _tree_positions(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                          root::LFTNNode)::Tuple{_NodePos, _SitePos}
     lowest = Dict{LFTNNode, Int}()
@@ -451,9 +479,29 @@ function _tree_positions(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vecto
                 sitepos[n] = (sitecolumn[n], nodepos[node][2] - 0.75)
             end
         else
+            p = nodepos[node]
             targets = [nodepos[x] for x in graph[node]]
-            merge!(sitepos, _SitePos(_legs_between(nodepos[node], targets, nodesites[node],
-                                                   0.75, 1.5pi)))
+            # A link of other nodes that passes within reach of the legs (0.75, plus room for
+            # the labels) is avoided like a link of the node: by its point closest to the node
+            nearby = Tuple{NTuple{2, Float64}, NTuple{2, Float64}}[]
+            for a in graph.nodes, x in graph[a]
+                (a < x && a != node && x != node) || continue
+                q = _closest_point(p, nodepos[a], nodepos[x])
+                if hypot(q[1] - p[1], q[2] - p[2]) < 1.0
+                    push!(targets, q)
+                    push!(nearby, (nodepos[a], nodepos[x]))
+                end
+            end
+            for (n, e) in _legs_between(p, targets, nodesites[node], 0.75, 1.5pi)
+                # A node with many links has little room: a leg that still reaches such a
+                # link is shortened to stop before it
+                for (a, b) in nearby
+                    t = _segment_crossing(p, e, a, b)
+                    isnothing(t) || (e = (p[1] + 0.8 * t * (e[1] - p[1]),
+                                          p[2] + 0.8 * t * (e[2] - p[2])))
+                end
+                sitepos[n] = e
+            end
         end
     end
     return nodepos, sitepos
