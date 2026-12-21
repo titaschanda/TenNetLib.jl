@@ -58,14 +58,8 @@ All of them work with quantum numbers.
 
 ## Example
 
-The ground state of the Heisenberg chain of $`N`$ spins $`1/2`$,
-
-```math
-H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
-  = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \frac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right] ,
-```
-
-by two-site DMRG with a matrix product state:
+The ground state of the Heisenberg chain of `N` spins 1/2, by two-site DMRG with a matrix
+product state:
 
 ```julia
 using ITensors, ITensorMPS, TenNetLib
