@@ -27,7 +27,7 @@ cannot grow; with noise they grow by subspace expansion.
 error.
 
 #### Convergence criteria:
- - `energyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+ - `energy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
    energy changes by less than this between two consecutive sweeps. Works only while the
    noise is off (below `Float64_threshold()`).
 
@@ -68,7 +68,7 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
                     "is an option of `krylov_extend!`, which `dmrg!` does not call")
 
     outputlevel = get(kwargs, :outputlevel, 1)
-    enerrgoal = get(kwargs, :energyErrGoal, nothing)
+    enerrgoal = get(kwargs, :energy_err_goal, nothing)
     sweeppath::Vector{LFTNNode} = get(() -> default_sweeppath(sysenv.psi), kwargs, :sweeppath)
 
     swdata = SweepData()
@@ -99,7 +99,7 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
 
         for jj = 1 : params.nsweeps[ii]
 
-            enerr = fullsweep!(sysenv, eig_solver, swdata;
+            enerr, _ = fullsweep!(sysenv, eig_solver, swdata;
                                maxdim=maxdim,
                                cutoff=cutoff,
                                noise=noise,

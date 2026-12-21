@@ -66,12 +66,12 @@ function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node
     _check_options("update_position!", solver, (; kwargs..., time_step = time_step),
                    _lftn_options)
 
-    truncerr = position!(sysenv, node;
-                         normalize=normalize,
-                         maxdim=maxdim,
-                         mindim=mindim,
-                         cutoff=cutoff,
-                         svd_alg=svd_alg)
+    truncerr = _move_center!(sysenv, node;
+                             normalize=normalize,
+                             maxdim=maxdim,
+                             mindim=mindim,
+                             cutoff=cutoff,
+                             svd_alg=svd_alg)
 
     phi = sysenv.psi[node]
 

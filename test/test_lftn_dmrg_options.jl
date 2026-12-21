@@ -20,7 +20,7 @@ include("helpers.jl")
         sysenv = StateEnvs(random_bttn(s; linkdims = 4, qn = QN("Sz", 0)), coupling_model(terms, s))
         sw = dmrg!(sysenv, DMRGParams(; maxdim = [16], nsweeps = [30], noise = 1e-3,
                                       disable_noise_after = 4);
-                   outputlevel = 0, energyErrGoal = 1e-10)
+                   outputlevel = 0, energy_err_goal = 1e-10)
         @test sw.sweepcount < 30 && abs(sw.energy[end] - e[1]) < ETOL
         # A non-Hermitian solver gives a complex energy
         en, _ = dmrg1(random_bttn(s; linkdims = 4, qn = QN("Sz", 0)), coupling_model(terms, s),

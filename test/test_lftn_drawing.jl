@@ -78,7 +78,7 @@ end
 
 # A random loop-free graph with `numnodes` nodes; every leaf has sites
 function random_graph(numnodes::Int)
-    graph = Graph{LFTNNode}()
+    graph = LFTNGraph{LFTNNode}()
     addnode!(graph, (1, 1))
     for jj = 2 : numnodes
         addedge!(graph, (1, rand(1 : jj - 1)), (1, jj))

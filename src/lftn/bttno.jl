@@ -3,7 +3,7 @@
 """
     struct BTTNO{T} <: AbstractLFTNO{T}
         sites::Vector{Index{T}}
-        graph::Graph{LFTNNode}
+        graph::LFTNGraph{LFTNNode}
         tensors::Dict{LFTNNode, ITensor}
         nodesites::Dict{LFTNNode, Vector{Int}}
         root::LFTNNode
@@ -35,7 +35,7 @@ is the top node `(numlayers, 1)`. Apart from that, it is built as an `LFTNO`.
 """
 struct BTTNO{T} <: AbstractLFTNO{T}
     sites::Vector{Index{T}}
-    graph::Graph{LFTNNode}
+    graph::LFTNGraph{LFTNNode}
     tensors::Dict{LFTNNode, ITensor}
     nodesites::Dict{LFTNNode, Vector{Int}}
     root::LFTNNode
@@ -61,7 +61,7 @@ function BTTNO(os::OpStrings, sites::Vector{Index{T}};
     return _bttno(os, sites, graph, nodesites, numlayers; cutoff = cutoff, maxdim = maxdim)
 end
 
-function _bttno(os::OpStrings, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+function _bttno(os::OpStrings, sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                 nodesites::Dict{LFTNNode, Vector{Int}}, numlayers::Int;
                 cutoff::Float64, maxdim::Int)::BTTNO{T} where T
     root = (numlayers, 1)

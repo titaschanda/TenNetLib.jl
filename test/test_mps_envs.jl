@@ -207,7 +207,7 @@ end
         # Entropy and spectrum at every bond, from the Schmidt values of the vector
         for b = 1 : N - 1
             p = schmidt_weights(v, sd, collect(1 : b))
-            @test abs(entropy(copy(psi), b) - entropy_of(p)) < 1e-10
+            @test abs(entanglement_entropy(copy(psi), b) - entropy_of(p)) < 1e-10
             spec = sort(bond_spectrum(copy(psi), b); rev = true)
             @test norm(spec - p[1 : length(spec)]) < 1e-10
             if qn
@@ -219,9 +219,9 @@ end
                 @test all(abs(get(wb, q, 0.0) - x) < 1e-10 for (q, x) in w)
             end
         end
-        @test length(entropy(psi)) == N - 1
+        @test length(entanglement_entropy(psi)) == N - 1
         @test length(bond_spectrum(psi; bonds = [2, 4])) == 2
-        @test_throws ErrorException entropy(psi, 0)
+        @test_throws ErrorException entanglement_entropy(psi, 0)
         @test_throws ErrorException bond_spectrum(psi, N)
         qn || @test_throws ErrorException bond_spectrum(psi, 2; by_charge = true)
     end

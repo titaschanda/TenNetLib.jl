@@ -73,7 +73,7 @@ H = BTTNO(os, psi0)
 
 [`dmrg1`](@ref dmrg1(::AbstractLFTN, ::AbstractLFTNO, ::DMRGParams)) runs DMRG with one node
 updated at a time, with the stages of sweeps set by [`DMRGParams`](@ref) as for an MPS. Of the
-convergence criteria, only `energyErrGoal` is available for networks; the entanglement entropy
+convergence criteria, only `energy_err_goal` is available for networks; the entanglement entropy
 is not recorded.
 
 Updating one node at a time does not change the bond dimension of the links. The links grow by
@@ -118,7 +118,7 @@ czz = measure(Float64, psi, ["Sz" => 1, "Sz" => 20])  # <Sz_1 Sz_20>
 energy = real(inner(psi, H, psi))
 ```
 
-[`entropy`](@ref TenNetLib.entropy(::AbstractLFTN, ::LFTNLink)) gives the entanglement entropy
+[`entanglement_entropy`](@ref entanglement_entropy(::AbstractLFTN, ::LFTNLink)) gives the entanglement entropy
 across a link, given by its two nodes. In a `BTTN`, the link between the two top nodes cuts the
 chain into two halves; the link between a node of the lowest layer and its parent separates the
 sites of that node from the rest.
@@ -127,12 +127,12 @@ reduced density matrix, by symmetry sector with `by_charge = true`:
 
 ```julia
 top = numlayers(psi)
-S_half = entropy(psi, LFTNLink((top, 1), (top, 2)))   # sites 1 to N/2 against the rest
-S_all = entropy(psi)                                  # a Dict: the entropy of every link
+S_half = entanglement_entropy(psi, LFTNLink((top, 1), (top, 2)))   # sites 1 to N/2 against the rest
+S_all = entanglement_entropy(psi)                                  # a Dict: the entropy of every link
 spec = bond_spectrum(psi, LFTNLink((top, 1), (top, 2)); by_charge = true)
 ```
 
-`measure`, `entropy` and `bond_spectrum` move the orthogonality center of the network that
+`measure`, `entanglement_entropy` and `bond_spectrum` move the orthogonality center of the network that
 they are given.
 
 ## Where to go next

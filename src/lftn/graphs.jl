@@ -2,7 +2,7 @@
 #################################################################################
 
 # Checks that `node` can be added to `graph`, and that the `sites` are not on any node yet
-function _check_new_node(fname::String, graph::Graph{LFTNNode},
+function _check_new_node(fname::String, graph::LFTNGraph{LFTNNode},
                          site_to_node::Dict{Int, LFTNNode}, node::LFTNNode,
                          sites::Vector{Int})::Nothing
     if node[1] == 0
@@ -28,7 +28,7 @@ end
 #################################################################################
 
 """
-    function attach_node!(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
+    function attach_node!(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
                           node::LFTNNode, parent::LFTNNode;
                           sites::Vector{Int} = Int[])
 
@@ -36,7 +36,7 @@ Adds the new `node` to `graph`, joined by a link to the existing node `parent`, 
 `sites` on it, i.e., sets `site_to_node[n] = node` for every `n` in `sites`.
 
 #### Arguments:
- - `graph::Graph{LFTNNode}`: Graph of the network. Modified.
+ - `graph::LFTNGraph{LFTNNode}`: Graph of the network. Modified.
  - `site_to_node::Dict{Int, LFTNNode}`: Maps each site to its node. Modified.
  - `node::LFTNNode`: The new node. Must not be in `graph`.
  - `parent::LFTNNode`: The node of `graph` to join it to.
@@ -49,7 +49,7 @@ Adds the new `node` to `graph`, joined by a link to the existing node `parent`, 
     # a new leaf (1, 5) below the node (2, 2), holding the sites 9 and 10
     attach_node!(graph, site_to_node, (1, 5), (2, 2); sites = [9, 10])
 """
-function attach_node!(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
+function attach_node!(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
                       node::LFTNNode, parent::LFTNNode;
                       sites::Vector{Int} = Int[])::Nothing
     _check_new_node("attach_node!", graph, site_to_node, node, sites)
@@ -67,7 +67,7 @@ end
 #################################################################################
 
 """
-    function insert_node!(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
+    function insert_node!(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
                           node::LFTNNode, node1::LFTNNode, node2::LFTNNode;
                           sites::Vector{Int} = Int[])
 
@@ -76,7 +76,7 @@ Puts the new `node` on the link between the neighboring nodes `node1` and `node2
 on the new node, i.e., `site_to_node[n] = node` for every `n` in `sites`.
 
 #### Arguments:
- - `graph::Graph{LFTNNode}`: Graph of the network. Modified.
+ - `graph::LFTNGraph{LFTNNode}`: Graph of the network. Modified.
  - `site_to_node::Dict{Int, LFTNNode}`: Maps each site to its node. Modified.
  - `node::LFTNNode`: The new node. Must not be in `graph`.
  - `node1::LFTNNode` and `node2::LFTNNode`: Neighboring nodes of `graph`.
@@ -89,7 +89,7 @@ on the new node, i.e., `site_to_node[n] = node` for every `n` in `sites`.
     # a new node (3, 1) on the link between the two top nodes, holding the site 9
     insert_node!(graph, site_to_node, (3, 1), (2, 1), (2, 2); sites = [9])
 """
-function insert_node!(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
+function insert_node!(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
                       node::LFTNNode, node1::LFTNNode, node2::LFTNNode;
                       sites::Vector{Int} = Int[])::Nothing
     _check_new_node("insert_node!", graph, site_to_node, node, sites)
@@ -109,7 +109,7 @@ end
 #################################################################################
 
 """
-    function attach_chain!(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
+    function attach_chain!(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
                            parent::LFTNNode, sites::Vector{Int}; layer::Int)
 
 Hangs a chain of new nodes (an "arm") from the existing node `parent`, and puts the `sites`
@@ -122,7 +122,7 @@ A single site gives a single node with two legs, which is redundant: put the sit
 instead.
 
 #### Arguments:
- - `graph::Graph{LFTNNode}`: Graph of the network. Modified.
+ - `graph::LFTNGraph{LFTNNode}`: Graph of the network. Modified.
  - `site_to_node::Dict{Int, LFTNNode}`: Maps each site to its node. Modified.
  - `parent::LFTNNode`: The node of `graph` to hang the chain from.
  - `sites::Vector{Int}`: Sites on the chain, from `parent` outwards. They must not be on any
@@ -140,7 +140,7 @@ instead.
     # new nodes in layer 4, hanging from (2, 1), holding the sites 9 to 12
     newnodes = attach_chain!(graph, site_to_node, (2, 1), [9, 10, 11, 12]; layer = 4)
 """
-function attach_chain!(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
+function attach_chain!(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
                        parent::LFTNNode, sites::Vector{Int};
                        layer::Int)::Vector{LFTNNode}
     if isempty(sites)
@@ -176,15 +176,15 @@ except the two end nodes that have two sites each. An `LFTN` on this graph is th
 network as an `MPS`. For 2 or 3 sites, there is a single node that holds all the sites.
 
 #### Return values:
- - `::Graph{LFTNNode}`: The graph.
+ - `::LFTNGraph{LFTNNode}`: The graph.
  - `::Dict{Int, LFTNNode}`: Maps each site to its node.
 """
-function chain_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
+function chain_graph(numsites::Int)::Tuple{LFTNGraph{LFTNNode}, Dict{Int, LFTNNode}}
     if numsites < 2
         error("`chain_graph()`: Number of sites must be at least 2 !!")
     end
     numnodes = max(numsites - 2, 1)
-    graph = Graph{LFTNNode}()
+    graph = LFTNGraph{LFTNNode}()
     site_to_node = Dict{Int, LFTNNode}()
     addnode!(graph, (1, 1))
     for nn = 2 : numnodes
@@ -210,18 +210,19 @@ and the last two sites on the last node. The sites are numbered arm by arm, from
 outwards. An arm of one or two sites has no arm nodes: its sites are on the backbone node.
 
 #### Return values:
- - `::Graph{LFTNNode}`: The graph.
+ - `::LFTNGraph{LFTNNode}`: The graph.
  - `::Dict{Int, LFTNNode}`: Maps each site to its node.
 
 #### Example:
     # three arms (e.g., three impurity orbitals with their baths) of four sites each
     graph, site_to_node = fork_graph([4, 4, 4])
 """
-function fork_graph(armlengths::Vector{Int})::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
+function fork_graph(armlengths::Vector{Int}
+                    )::Tuple{LFTNGraph{LFTNNode}, Dict{Int, LFTNNode}}
     if isempty(armlengths) || any(<(1), armlengths)
         error("`fork_graph()`: Every arm must have at least one site !!")
     end
-    graph = Graph{LFTNNode}()
+    graph = LFTNGraph{LFTNNode}()
     site_to_node = Dict{Int, LFTNNode}()
     offset = 0
     for aa = 1 : length(armlengths)
@@ -251,7 +252,7 @@ from the center outwards: one site on each node, and the last two sites on the l
 center holds the first `centersites` sites; the arms then hold the next sites, arm by arm.
 
 #### Return values:
- - `::Graph{LFTNNode}`: The graph.
+ - `::LFTNGraph{LFTNNode}`: The graph.
  - `::Dict{Int, LFTNNode}`: Maps each site to its node.
 
 #### Example:
@@ -259,7 +260,7 @@ center holds the first `centersites` sites; the arms then hold the next sites, a
     graph, site_to_node = star_graph([3, 3, 3]; centersites = 1)
 """
 function star_graph(armlengths::Vector{Int};
-                    centersites::Int = 0)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
+                    centersites::Int = 0)::Tuple{LFTNGraph{LFTNNode}, Dict{Int, LFTNNode}}
     if isempty(armlengths) || any(<(1), armlengths)
         error("`star_graph()`: Every arm must have at least one site !!")
     end
@@ -267,7 +268,7 @@ function star_graph(armlengths::Vector{Int};
         error("`star_graph()`: `centersites` must not be negative !!")
     end
     center = (length(armlengths) + 1, 1)
-    graph = Graph{LFTNNode}()
+    graph = LFTNGraph{LFTNNode}()
     site_to_node = Dict{Int, LFTNNode}(n => center for n = 1 : centersites)
     addnode!(graph, center)
     offset = centersites

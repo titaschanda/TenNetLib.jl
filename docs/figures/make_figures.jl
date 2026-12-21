@@ -280,7 +280,7 @@ end
 
 # A general loop-free network: a node with four links and no site, sites on an inner node
 function lftn_example_figure()
-    graph = Graph{LFTNNode}()
+    graph = LFTNGraph{LFTNNode}()
     for (a, b) in (((1, 1), (2, 1)), ((1, 2), (2, 1)), ((1, 3), (2, 1)), ((2, 1), (2, 2)))
         addedge!(graph, a, b)
     end

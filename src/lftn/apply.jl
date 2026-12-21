@@ -2,8 +2,8 @@
 #################################################################################
 
 # Nodes of `sub` in depth-first order from `node`
-function _subtree_dfs!(path::Vector{LFTNNode}, graph::Graph{LFTNNode}, sub::Set{LFTNNode},
-                       node::LFTNNode, parent::LFTNNode)::Nothing
+function _subtree_dfs!(path::Vector{LFTNNode}, graph::LFTNGraph{LFTNNode},
+                       sub::Set{LFTNNode}, node::LFTNNode, parent::LFTNNode)::Nothing
     push!(path, node)
     for nextnode in sort(collect(graph[node]))
         nextnode != parent && nextnode in sub && _subtree_dfs!(path, graph, sub, nextnode, node)

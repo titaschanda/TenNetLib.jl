@@ -133,7 +133,7 @@ center without discarding the outdated environments.
 move_center!(sysenv, 10)
 ```
 
-After any other change of `sysenv.psi`, call `move_center!(sysenv, pos; recalcEnv = true)`. It
+After any other change of `sysenv.psi`, call `move_center!(sysenv, pos; recalc_env = true)`. It
 discards all environments, which are then computed again at the next update. Usually it is
 simpler to change a copy, for example with `apply` on `getpsi(sysenv)`, and build a new
 `StateEnvs` from it. Changing `sysenv.psi` in place, here by a single-site gate at the
@@ -145,11 +145,11 @@ move_center!(sysenv, 10)
 gate = exp(-0.1im * op("Sz", sites, 10))
 sysenv.psi[10] = noprime(gate * sysenv.psi[10])
 
-move_center!(sysenv, 10; recalcEnv = true)
+move_center!(sysenv, 10; recalc_env = true)
 ```
 
 Here only the tensor at the center has changed, which no environment contains, so
-`recalcEnv = true` is not strictly needed. It is needed whenever tensors away from the
+`recalc_env = true` is not strictly needed. It is needed whenever tensors away from the
 center change.
 
 For a loop-free network,
@@ -261,7 +261,7 @@ An environment of a loop-free network is a subtype of [`AbstractLFTNProjEnv`](@r
 | `position!(P, psi, node)` | before each update at `node`; `psi` already has its orthogonality center there | compute the environments needed at `node` |
 | `product(P, psi, v)` | many times in each update | return $H_{\mathrm{eff}}\, v$ at the orthogonality center of `psi` |
 | `invalidate_env!(P, link)` | after the tensors on one side of `link` change | discard the environments of `link` |
-| `invalidate_env!(P)` | when a `StateEnvs` is built, by `updateH!` and `krylov_extend!`, with `recalcEnv = true` in `move_center!`, and when the network has no orthogonality center | discard all the environments |
+| `invalidate_env!(P)` | when a `StateEnvs` is built, by `updateH!` and `krylov_extend!`, with `recalc_env = true` in `move_center!`, and when the network has no orthogonality center | discard all the environments |
 | `copy(P)` | when a `StateEnvs` is built or copied | copy |
 | [`applyH(P, phi)`](@ref applyH(::ProjLFTNO, ::AbstractLFTN)) | in Global Subspace Expansion | return $H\vert\phi\rangle$ for a whole network (optional) |
 

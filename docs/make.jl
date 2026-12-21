@@ -56,7 +56,7 @@ settings = Dict(
                 ],
                 "Loop-free networks" => [
                     "LFTN and BTTN" => "lftn/lftn_struct.md",
-                    "Graph" => "base/graph.md",
+                    "LFTNGraph" => "base/graph.md",
                     "Generating networks and graphs" => "lftn/generators.md",
                     "LFTNO and BTTNO" => "lftn/lftno.md",
                     "Applying gates and operators" => "lftn/apply.md",

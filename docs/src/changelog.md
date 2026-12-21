@@ -1,9 +1,13 @@
 # Changelog
 
-## Unreleased (since v0.2.3)
+## v1.0.0
 
 This version renames the tree tensor networks and removes old names. Code written for v0.2.3
 needs changes where it uses trees or the names listed under "Breaking changes".
+
+From this version on, the public API follows semantic versioning: breaking changes come only
+with a new major version. Features marked as experimental, at present the Clifford-augmented
+MPS, are excluded: their functions and options may still change in a minor version.
 
 ### Breaking changes
 
@@ -25,6 +29,23 @@ needs changes where it uses trees or the names listed under "Breaking changes".
    expansion kept adding directions of negligible weight.
  - Removed: the `recalcEnv` named argument of `updateH!`, the 5-argument constructors of
    `ProjMPS2` and `ProjCouplingModel`, and the 3-argument `+(os::OpStrings, coeff, ops)`.
+ - `entropy` of an MPS or a network is renamed
+   [`entanglement_entropy`](@ref entanglement_entropy(::MPS, ::Int)). It is a function of
+   TenNetLib.jl, no longer a method of the `entropy` of ITensors for the `MPS` of ITensorMPS.
+ - `Graph` is renamed [`LFTNGraph`](@ref), like `LFTNNode` and `LFTNLink`; the name `Graph`
+   clashed with Graphs.jl.
+ - Options in snake case, like all the others: `energyErrGoal` is `energy_err_goal`,
+   `entropyErrGoal` is `entropy_err_goal`, and the `recalcEnv` of `move_center!` is
+   `recalc_env`.
+ - [`position!`](@ref position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::LFTNNode)) of a
+   loop-free network computes the environments at a node, as for an MPS, and requires the
+   orthogonality center there. It no longer moves the center: `move_center!` does.
+ - `fullsweep!` and `dynamic_fullsweep!` return a named tuple
+   `(energy_change, entropy_change)`, for an MPS and for a network (`entropy_change` is
+   `nothing` for a network). `dE, dS = fullsweep!(...)` still works for an MPS.
+ - `tdvpsweep!` has no `solver` named argument; it always uses `exp_solver`.
+ - No longer exported, as they are internal: `Vector2`, `IDType`, `IDTensors`,
+   `gen_rand_id`, `combineinds` and `indexintersection` (use `TenNetLib.combineinds`, ...).
 
 ### New features
 
@@ -52,7 +73,7 @@ needs changes where it uses trees or the names listed under "Breaking changes".
    [`krylov_extend!`](@ref krylov_extend!(::AbstractLFTN, ::Any)), and
    [`applyH`](@ref applyH(::CouplingModel, ::AbstractLFTN)). The environment of a
    `CouplingModel` keeps the operator network that `applyH` builds.
- - [`entropy`](@ref TenNetLib.entropy(::AbstractLFTN, ::LFTNLink)) and
+ - [`entanglement_entropy`](@ref entanglement_entropy(::AbstractLFTN, ::LFTNLink)) and
    [`bond_spectrum`](@ref bond_spectrum(::AbstractLFTN, ::LFTNLink)) at a link,
    [`updateH!`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)), sums of networks
    (`+`, `-`, `*`, `add!`) and [`move_qnnode!`](@ref move_qnnode!(::AbstractLFTN, ::LFTNNode)).
@@ -157,7 +178,7 @@ needs changes where it uses trees or the names listed under "Breaking changes".
    zero; they no longer do, and the bond dimensions with QNs are at most `linkdims`.
  - `random_lftn` with QNs could overflow on a node with three or more large subtrees; it no
    longer does.
- - `entropy` and `bond_spectrum` of a network truncated it while moving its orthogonality
+ - `entanglement_entropy` and `bond_spectrum` of a network truncated it while moving its orthogonality
    center, which removed most of the states added by `krylov_extend!`; they no longer
    truncate it.
  - `StateEnvs` built from an environment of another state reused its environments, and two

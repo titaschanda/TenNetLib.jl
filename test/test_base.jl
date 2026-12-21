@@ -164,8 +164,8 @@ end
                                                     (1.0, [("C", 2), ("Cdag", 1)])], sf)
     end
 
-    @testset "Graph" begin
-        g = Graph{Int}()
+    @testset "LFTNGraph" begin
+        g = LFTNGraph{Int}()
         g[1] = [2, 3]
         @test hasnode(g, 2) && hasnode(g, 3)
         @test isneighbor(g, 2, 1) && isneighbor(g, 1, 3)
@@ -176,7 +176,7 @@ end
         removeedge!(g, 1, 4)
         @test !isneighbor(g, 1, 4)
 
-        tree = Graph{Int}()
+        tree = LFTNGraph{Int}()
         for (a, b) in ((1, 2), (2, 3), (3, 4), (2, 5))
             addedge!(tree, a, b)
         end
@@ -185,7 +185,7 @@ end
         # Of two central nodes, the smaller one, whatever the order in which the nodes are
         # stored (with these labels, the larger central node comes first in the `Set`)
         for (a, b) in ((1, 2), (2, 1), (5, 9), (9, 5), (17, 4))
-            path = Graph{Int}()
+            path = LFTNGraph{Int}()
             foreach(e -> addedge!(path, e...), ((1000, a), (a, b), (b, 2000)))
             @test find_eccentric_central_node(path) == min(a, b)
         end
@@ -196,7 +196,7 @@ end
         addedge!(tree, 4, 5)
         @test has_cycle(tree)
 
-        apart = Graph{Int}()
+        apart = LFTNGraph{Int}()
         addedge!(apart, 1, 2)
         addnode!(apart, 10)
         @test_throws ErrorException find_eccentric_central_node(apart)

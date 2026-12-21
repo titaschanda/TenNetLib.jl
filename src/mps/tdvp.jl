@@ -120,7 +120,7 @@ getenergy(engine::TDVPEngine) = engine.swdata.energy[end]
     function getentropy(engine::TDVPEngine{<:ProjEnv})
 
 Returns the mid-chain entropy of the `MPS` after the last sweep. Not available for loop-free
-networks: use `entropy(getpsi(engine), link)` there.
+networks: use `entanglement_entropy(getpsi(engine), link)` there.
 """
 getentropy(engine::TDVPEngine{<:ProjEnv}) = engine.swdata.entropy[end]
 
@@ -243,7 +243,6 @@ updateH!(engine::TDVPEngine{<:ProjEnv}, H::T, Ms::Vector{MPS};
     function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
                         time_step::Union{Float64, ComplexF64};
                         nsite::Union{Int, String} = "dynamic",
-                        solver = exp_solver,
                         kwargs...)::Nothing
 
 Performs one TDVP sweep of an `MPS`, which applies ``e^{\\tau H}`` to the state, where
@@ -261,7 +260,6 @@ Subspace Expansion, followed by a single-site sweep with `cutoff = 0`, unless
 #### Named arguments and their default values:
  - `nsite::Union{Int, String} = "dynamic"`: `2` for two-site sweeps, `1` for single-site
    sweeps, and `"dynamic"` for [`dynamic_fullsweep!`](@ref).
- - `solver = exp_solver`: Only `exp_solver` is supported.
  - `normalize::Bool = true`: Whether to normalize after each update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -316,20 +314,15 @@ Only for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
 function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
                     time_step::Union{Float64, ComplexF64};
                     nsite::Union{Int, String} = "dynamic",
-                    solver = exp_solver,
                     kwargs...)
 
-    if solver != exp_solver
-        error("`tdvpsweep!()`: `solver` must be `exp_solver` !!")
-    end
-
-    _check_options("tdvpsweep!", solver, kwargs; pairing = false)
+    _check_options("tdvpsweep!", exp_solver, kwargs; pairing = false)
     _check_tdvp_options(kwargs)
 
     if nsite == "dynamic"
         # With a time step, the choice of the update does not use the spectra
         _reject_options("tdvpsweep!", kwargs, (:eigthreshold,), "has no effect with a time step")
-        dynamic_fullsweep!(engine.sysenv, solver, engine.swdata;
+        dynamic_fullsweep!(engine.sysenv, exp_solver, engine.swdata;
                            time_step = 0.5 * time_step,
                            reverse_step=true,
                            kwargs...)
@@ -346,7 +339,7 @@ function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
                         "is an option of `nsite = \"dynamic\"` only")
 
         # `extendat` (`nothing` or `-1`) is not an option of `fullsweep!`
-        fullsweep!(engine.sysenv, solver, nsite, engine.swdata;
+        fullsweep!(engine.sysenv, exp_solver, nsite, engine.swdata;
                    time_step = 0.5 * time_step,
                    reverse_step=true,
                    _without_options(kwargs, (:extendat,))...)

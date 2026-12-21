@@ -42,7 +42,7 @@ include("helpers.jl")
         @test 0 <= sweeperror(engine) <= totalerror(engine) < 1e-6
         @test maxchi(engine) == maxlinkdim(psi) <= 64
         # The entropy recorded at the middle bond during the last sweep
-        @test abs(getentropy(engine) - entropy(psi, N ÷ 2)) < 1e-6
+        @test abs(getentropy(engine) - entanglement_entropy(psi, N ÷ 2)) < 1e-6
     end
 
     @testset "Second order in the time step, with truncated bonds" begin

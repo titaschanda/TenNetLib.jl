@@ -67,7 +67,9 @@ include("helpers.jl")
         end
         @test abs(sw.energy[end] - e[1]) < ETOL
         # fullsweep! returns the changes of the energy and of the entropy
-        dE, dS = fullsweep!(sysenv, eig_solver, 2, sw; maxdim = 32, outputlevel = 0)
+        r = fullsweep!(sysenv, eig_solver, 2, sw; maxdim = 32, outputlevel = 0)
+        @test keys(r) == (:energy_change, :entropy_change)
+        dE, dS = r
         @test abs(dE) < 1e-8 && abs(dS) < 1e-6
     end
 

@@ -28,7 +28,7 @@ provides, and how a network and its Hamiltonian are made. The next tutorial,
 
 The structure of a network is given by two objects.
 
-The first is a [`Graph`](@ref) of nodes. A node is a pair of integers `(ll, nn)`, of type
+The first is a [`LFTNGraph`](@ref) of nodes. A node is a pair of integers `(ll, nn)`, of type
 [`LFTNNode`](@ref). The labels can be chosen freely. `binary_tree_graph` uses (layer counted
 from the bottom, position in the layer), while `fork_graph` and `star_graph` use (arm, position
 along the arm), with the center of a star at `(A + 1, 1)` for `A` arms.
@@ -41,7 +41,7 @@ The network in the figure above has 9 sites on 5 nodes. Its structure is written
 [`addedge!`](@ref):
 
 ```julia
-graph = Graph{LFTNNode}()
+graph = LFTNGraph{LFTNNode}()
 addedge!(graph, (1, 1), (2, 1))
 addedge!(graph, (1, 2), (2, 1))
 addedge!(graph, (1, 3), (2, 1))

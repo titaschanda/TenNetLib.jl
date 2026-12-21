@@ -163,10 +163,10 @@ two-site (`nsite = 2`) updates.
 error.
 
 #### Convergence criteria:
- - `energyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+ - `energy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
    energy changes by less than this between two consecutive sweeps. Works only while the
    noise is off (below `Float64_threshold()`).
- - `entropyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+ - `entropy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
    entanglement entropy of the middle bond changes by less than this between two consecutive
    sweeps. Works only while the noise is off.
 When both are given, both conditions must hold.
@@ -208,8 +208,8 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                     "is an option of `krylov_extend!`, which `dmrg!` does not call")
 
     outputlevel = get(kwargs, :outputlevel, 1)
-    enerrgoal = get(kwargs, :energyErrGoal, nothing)
-    enterrgoal = get(kwargs, :entropyErrGoal, nothing)
+    enerrgoal = get(kwargs, :energy_err_goal, nothing)
+    enterrgoal = get(kwargs, :entropy_err_goal, nothing)
 
     swdata = SweepData()
 
@@ -336,10 +336,10 @@ Performs two-site DMRG, and returns the energy and the state.
 error.
 
 #### Convergence criteria:
- - `energyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+ - `energy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
    energy changes by less than this between two consecutive sweeps. Works only while the
    noise is off (below `Float64_threshold()`).
- - `entropyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+ - `entropy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
    entanglement entropy of the middle bond changes by less than this between two consecutive
    sweeps. Works only while the noise is off.
 When both are given, both conditions must hold.

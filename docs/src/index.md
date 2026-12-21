@@ -108,7 +108,7 @@ The same ground state on a binary tree tensor network is computed in the tutoria
 | Hamiltonian | `MPO`, vector of MPOs, `CouplingModel` | `LFTNO`, `BTTNO`, `CouplingModel` |
 | Applying an operator | `apply` of ITensorMPS, `applyH` for a `CouplingModel` | `apply`, `applyH` for a `CouplingModel` |
 | Expectation values | `measure` | `measure` |
-| Entanglement | `entropy`, `bond_spectrum` | `entropy`, `bond_spectrum` |
+| Entanglement | `entanglement_entropy`, `bond_spectrum` | `entanglement_entropy`, `bond_spectrum` |
 
 Both work with quantum numbers, add the Jordan-Wigner strings of fermionic operators
 automatically, accept user-defined environments and solvers, and can apply the terms of a

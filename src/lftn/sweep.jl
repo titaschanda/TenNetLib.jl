@@ -83,8 +83,10 @@ See the documentation of KrylovKit.jl.
    (see `which` in `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
- - `::Union{Float64, ComplexF64}`: Change of the energy since the previous sweep (`NaN` after
-   the first sweep). It is complex if `ishermitian == false`.
+ - `::NamedTuple`: `energy_change`, the change of the energy since the previous sweep (`NaN`
+   after the first sweep), complex if `ishermitian == false`; and `entropy_change`, always
+   `nothing` for a network, which has no middle bond (it is the change of the entropy of the
+   middle bond for an MPS). It can be unpacked as `dE, _ = ...`.
 
 #### Example:
     # ten sweeps of DMRG, the first six with noise, as dmrg! does with DMRGParams
@@ -96,7 +98,7 @@ See the documentation of KrylovKit.jl.
     end
 """
 function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData;
-                    kwargs...)::Union{Float64, ComplexF64}
+                    kwargs...)::NamedTuple{(:energy_change, :entropy_change)}
 
     _check_options("fullsweep!", solver, kwargs, _lftn_options)
     _reject_options("fullsweep!", kwargs, _gse_options,
@@ -109,7 +111,8 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
     # Single-site TDVP
     if !isnothing(get(kwargs, :time_step, nothing))
-        return _tdvp_fullsweep!(sysenv, solver, swdata; kwargs...)
+        enerr = _tdvp_fullsweep!(sysenv, solver, swdata; kwargs...)
+        return (energy_change = enerr, entropy_change = nothing)
     end
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
@@ -197,12 +200,12 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                     nextnode = nextnode_in_path(sysenv.psi.graph,
                                                 node, central_node)
 
-                    err = position!(sysenv, node;
-                                    normalize = normalize,
-                                    maxdim = maxdim,
-                                    mindim = mindim,
-                                    cutoff = -1.0,
-                                    svd_alg = svd_alg)
+                    err = _move_center!(sysenv, node;
+                                        normalize = normalize,
+                                        maxdim = maxdim,
+                                        mindim = mindim,
+                                        cutoff = -1.0,
+                                        svd_alg = svd_alg)
                     maxtruncerr = max(err, maxtruncerr)
 
                     subspace_expand!(sysenv.psi, node, nextnode, max_expand_dim, noise)
@@ -270,7 +273,8 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
         flush(stdout)
     end
 
-    return enerr
+    # A network has no middle bond: no entropy is recorded
+    return (energy_change = enerr, entropy_change = nothing)
 end
 
 #################################################################################

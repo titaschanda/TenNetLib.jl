@@ -61,7 +61,7 @@ let
 
         psi_t = getpsi(engine)
         sz = measure(Float64, psi_t, "Sz")
-        S = entropy(psi_t, LFTNLink((top, 1), (top, 2)))   # half chain against half chain
+        S = entanglement_entropy(psi_t, LFTNLink((top, 1), (top, 2)))   # half chain against half chain
         println(abstime(engine), "  ", sz[N ÷ 2], "  ", S)
     end
 end
@@ -152,13 +152,13 @@ sz = measure(Float64, psi_t, "Sz")
 ```
 
 A network has no middle bond, so `getentropy` raises an error;
-[`entropy`](@ref TenNetLib.entropy(::AbstractLFTN, ::LFTNLink)) gives the entropy at any link.
+[`entanglement_entropy`](@ref entanglement_entropy(::AbstractLFTN, ::LFTNLink)) gives the entropy at any link.
 In a `BTTN`, the link between the two top nodes, `(numlayers(psi), 1)` and
 `(numlayers(psi), 2)`, separates the sites 1 to $N/2$ from the others:
 
 ```julia
 top = numlayers(psi_t)
-S = entropy(psi_t, LFTNLink((top, 1), (top, 2)))
+S = entanglement_entropy(psi_t, LFTNLink((top, 1), (top, 2)))
 ```
 
 The sites $N/2$ and $N/2 + 1$ are neighbors on the chain but far apart in the tree: every

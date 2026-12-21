@@ -48,35 +48,32 @@ end
 #################################################################################
 
 """
-    function position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
+    function position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
+
+Computes the environments at `node`, as `position!` of an MPS does at a position. The
+orthogonality center of the network must already be at `node`: `move_center!` moves it.
+"""
+function position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
+    if orthocenter(sysenv.psi) != node
+        error(string("`position!()`: The orthogonality center of the network is at ",
+                     "$(orthocenter(sysenv.psi)), not at $node: use `move_center!` !!"))
+    end
+    position!(sysenv.PH, sysenv.psi, node)
+    return sysenv
+end
+
+#################################################################################
+
+# Moves the orthogonality center of the network to `node` and the environments with it,
+# truncating the bonds on the way with `maxdim` and `cutoff`. Returns the largest truncation
+# error of these bonds (`0.0` if none was truncated). Used by the local updates and the
+# sweeps; `move_center!` moves the center without truncation.
+function _move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
                        maxdim::Int = typemax(Int),
                        mindim::Int = 1,
                        cutoff::Float64 = Float64_threshold(),
                        svd_alg::String = "divide_and_conquer",
-                       normalize::Bool = true)
-
-Moves the orthogonality center of the network to `node` and the environments with it. The
-bonds on the way are truncated with `maxdim` and `cutoff`. Unlike `position!` for an MPS, which
-only computes the environments, it moves the orthogonality center; `move_center!` moves it
-without truncation.
-
-#### Named arguments and their default values:
- - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
- - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
- - `normalize::Bool = true`: Whether to normalize afterwards.
-
-#### Return values:
- - `::Float64`: The largest truncation error of the bonds on the way (`0.0` if none was
-   truncated).
-"""
-function position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
-                   maxdim::Int = typemax(Int),
-                   mindim::Int = 1,
-                   cutoff::Float64 = Float64_threshold(),
-                   svd_alg::String = "divide_and_conquer",
-                   normalize::Bool = true)::Float64
+                       normalize::Bool = true)::Float64
 
     # Without an orthogonality center, every tensor changes
     !hasnode(sysenv.psi, orthocenter(sysenv.psi)) && invalidate_env!(sysenv.PH)
@@ -96,19 +93,19 @@ end
 
 """
     function move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
-                          recalcEnv::Bool = false)
+                          recalc_env::Bool = false)
 
 Moves the orthogonality center of the network to `node`, without truncation, and the
-environments with it. If the network was modified in any other way, use `recalcEnv = true` to
-compute all the environments again.
+environments with it. If the network was modified in any other way, use `recalc_env = true`
+to compute all the environments again.
 """
 function move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
-                      recalcEnv::Bool = false)
+                      recalc_env::Bool = false)
     if !hasnode(sysenv.psi, node)
         error("`move_center!()`: Node $node is not in the network !!")
     end
-    recalcEnv && invalidate_env!(sysenv.PH)
-    position!(sysenv, node; cutoff = 0.0, normalize = false)
+    recalc_env && invalidate_env!(sysenv.PH)
+    _move_center!(sysenv, node; cutoff = 0.0, normalize = false)
     return sysenv
 end
 

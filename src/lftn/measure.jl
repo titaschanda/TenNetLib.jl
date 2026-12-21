@@ -257,7 +257,7 @@ end
 #################################################################################
 
 """
-    function entropy(psi::AbstractLFTN, link::LFTNLink)
+    function entanglement_entropy(psi::AbstractLFTN, link::LFTNLink)
 
 Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natural logarithm) of
 the network `psi` at `link`, where ``\\lambda_k`` are the eigenvalues of the reduced density
@@ -272,29 +272,30 @@ link splits the sites into two parts. The node of site `n` is `sitenode(psi, n)`
     # psi: a BTTN of 16 sites (binary_tree_graph(16)). The node (1, 1) holds
     # the sites 1 and 2, and its parent is (2, 1). The two top nodes (3, 1)
     # and (3, 2) are linked.
-    S = entropy(psi, LFTNLink((1, 1), (2, 1)))   # the sites 1 and 2 against the rest
-    S = entropy(psi, LFTNLink((3, 1), (3, 2)))   # the sites 1 to 8 against 9 to 16
+    S = entanglement_entropy(psi, LFTNLink((1, 1), (2, 1)))   # sites 1 and 2 against the rest
+    S = entanglement_entropy(psi, LFTNLink((3, 1), (3, 2)))   # sites 1 to 8 against 9 to 16
 
     # the link from the node of site 5 toward the node of site 12
     node = sitenode(psi, 5)
     toward = nextnode_in_path(getgraph(psi), node, sitenode(psi, 12))
-    S = entropy(psi, LFTNLink(node, toward))
+    S = entanglement_entropy(psi, LFTNLink(node, toward))
 
     # psi: an LFTN on chain_graph(N), the same network as an MPS: the node
     # (1, j) holds site j + 1 (and (1, 1) also site 1), so this is the bond
     # j + 1 of an MPS
-    S = entropy(psi, LFTNLink((1, j), (1, j + 1)))
+    S = entanglement_entropy(psi, LFTNLink((1, j), (1, j + 1)))
 
 """
-function entropy(psi::AbstractLFTN, link::LFTNLink)::Float64
-    eigs = _bond_spectrum(psi, link, "entropy")
+function entanglement_entropy(psi::AbstractLFTN, link::LFTNLink)::Float64
+    eigs = _bond_spectrum(psi, link, "entanglement_entropy")
     return _entropy(eigs)
 end
 
 #################################################################################
 
 """
-    function entropy(psi::AbstractLFTN; links::Union{Nothing, Vector{LFTNLink}} = nothing)
+    function entanglement_entropy(psi::AbstractLFTN;
+                                  links::Union{Nothing, Vector{LFTNLink}} = nothing)
 
 Computes the von Neumann entropies (natural logarithm) of the network `psi` at all the links,
 or at the links given by `links`. Moves the orthogonality center of `psi`.
@@ -304,14 +305,17 @@ or at the links given by `links`. Moves the orthogonality center of `psi`.
    nodes in either order.
 
 #### Example:
-    S = entropy(psi)                         # every link of the network
+    S = entanglement_entropy(psi)            # every link of the network
     S[LFTNLink((3, 2), (3, 1))]              # the same as S[LFTNLink((3, 1), (3, 2))]
-    S = entropy(psi; links = [LFTNLink((1, 1), (2, 1)), LFTNLink((3, 1), (3, 2))])
+    S = entanglement_entropy(psi; links = [LFTNLink((1, 1), (2, 1)),
+                                           LFTNLink((3, 1), (3, 2))])
 """
-function entropy(psi::AbstractLFTN;
-                 links::Union{Nothing, Vector{LFTNLink}} = nothing)::Dict{LFTNLink, Float64}
+function entanglement_entropy(psi::AbstractLFTN;
+                              links::Union{Nothing, Vector{LFTNLink}} = nothing
+                              )::Dict{LFTNLink, Float64}
     links_to_evaluate = isnothing(links) ? _lftn_links(psi) : links
-    return Dict{LFTNLink, Float64}(link => entropy(psi, link) for link in links_to_evaluate)
+    return Dict{LFTNLink, Float64}(link => entanglement_entropy(psi, link)
+                                   for link in links_to_evaluate)
 end
 
 #################################################################################
@@ -331,7 +335,7 @@ label and its associated eigenvalue spectrum. The QN label is the total QN of th
 the side of `link.first`, so the order of the two nodes matters here.
 
 `link` must join two neighboring nodes, as in
-[`entropy(psi::AbstractLFTN, link::LFTNLink)`](@ref).
+[`entanglement_entropy(psi::AbstractLFTN, link::LFTNLink)`](@ref).
 
 #### Example:
     # psi: a BTTN of 16 sites (binary_tree_graph(16)), where the link between

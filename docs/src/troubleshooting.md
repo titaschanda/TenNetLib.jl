@@ -56,7 +56,7 @@ number of states that the next sweeps can afford (see
 
 ### Results change after a measurement
 
-`measure`, `entropy` and `bond_spectrum` move the orthogonality center of the state they are
+`measure`, `entanglement_entropy` and `bond_spectrum` move the orthogonality center of the state they are
 given. Measuring `sysenv.psi` of a `StateEnvs` therefore leaves its environments out of date.
 Measure a copy, `getpsi(sysenv)`, instead (see
 [Environments](advanced/environments.md#Keeping-the-environments-valid)).
@@ -185,7 +185,7 @@ or `nsite = 2`, call `krylov_extend!(engine)` yourself, as in
 
 ```text
 `tdvpsweep!()`: Only `nsite = 1` is available for loop-free networks (`nsite = ...` was given) !!
-`getentropy()`: Not available for loop-free networks; use `entropy(getpsi(engine), link)` !!
+`getentropy()`: Not available for loop-free networks; use `entanglement_entropy(getpsi(engine), link)` !!
 `fullsweep!()`: `noise` cannot be used with `time_step` !!
 `fullsweep!()`: With `time_step`, every node of `sweeppath` after the first must be a neighbor of an earlier node (node ... is not) !!
 ```
@@ -300,11 +300,11 @@ and, with QNs, the same symmetry sector. The QN index may be on different nodes.
 ### A link between nodes that are not neighbors
 
 ```text
-`entropy()`: Nodes ... and ... are not neighbors (the neighbors of a node are `getgraph(psi)[node]`) !!
-`entropy()`: ... stands for site ..., not for a node: use the node of the site, `sitenode(psi, ...)` !!
+`entanglement_entropy()`: Nodes ... and ... are not neighbors (the neighbors of a node are `getgraph(psi)[node]`) !!
+`entanglement_entropy()`: ... stands for site ..., not for a node: use the node of the site, `sitenode(psi, ...)` !!
 ```
 
-`entropy` and `bond_spectrum` of a loop-free network take a link between two neighboring
+`entanglement_entropy` and `bond_spectrum` of a loop-free network take a link between two neighboring
 nodes. Find the node of a site with `sitenode`, and its neighbors with `getgraph(psi)[node]`.
 
 ## Clifford-augmented MPS
@@ -312,7 +312,8 @@ nodes. Find the node of a site with `sitenode`, and its neighbors with `getgraph
 ### Expectation values that do not match the state
 
 `phi`, the MPS part of a Clifford-augmented MPS $|\Psi\rangle = C^\dagger |\phi\rangle$, is
-not the state. `measure(phi, ...)`, `entropy(phi, ...)` and `maxlinkdim(phi)` describe the MPS
+not the state. `measure(phi, ...)`, `entanglement_entropy(phi, ...)` and `maxlinkdim(phi)` describe
+the MPS
 part; the expectation values of the state need the circuit, `measure(circuit, phi, ...)` (see
 the [overview of CAMPS](camps/overview.md#Things-to-know-before-you-start)).
 

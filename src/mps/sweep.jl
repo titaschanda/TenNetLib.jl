@@ -93,10 +93,11 @@ See the documentation of KrylovKit.jl.
    (see `which` in `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
- - `::Union{Float64, ComplexF64}`: Change of the energy since the previous sweep (`NaN` after
-   the first sweep). It is complex if `ishermitian == false`.
- - `::Float64`: Change of the entanglement entropy of the middle bond since the previous
-   sweep (`NaN` after the first sweep).
+ - `::NamedTuple`: `energy_change`, the change of the energy since the previous sweep (`NaN`
+   after the first sweep), complex if `ishermitian == false`; and `entropy_change`, the
+   change of the entanglement entropy of the middle bond since the previous sweep (`NaN`
+   after the first sweep). It can be unpacked as `dE, dS = ...`. A sweep of a loop-free
+   network returns the same, with `entropy_change = nothing`.
 
 #### Example:
     # ten sweeps of two-site DMRG, as dmrg! does with DMRGParams
@@ -107,7 +108,7 @@ See the documentation of KrylovKit.jl.
     end
 """
 function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::SweepData;
-                    kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
+                    kwargs...)::NamedTuple{(:energy_change, :entropy_change)}
 
     _check_options("fullsweep!", solver, kwargs)
     _reject_options("fullsweep!", kwargs, _dynamic_options,
@@ -214,7 +215,7 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
         flush(stdout)
     end
 
-    return enerr, enterr
+    return (energy_change = enerr, entropy_change = enterr)
 end
 
 #################################################################################
@@ -306,10 +307,11 @@ See the documentation of KrylovKit.jl.
    GSE; see [`krylov_extend!`](@ref krylov_extend!(::MPS, ::Any)).
 
 #### Return values:
- - `::Union{Float64, ComplexF64}`: Change of the energy since the previous sweep (`NaN` after
-   the first sweep). It is complex if `ishermitian == false`.
- - `::Float64`: Change of the entanglement entropy of the middle bond since the previous
-   sweep (`NaN` after the first sweep).
+ - `::NamedTuple`: `energy_change`, the change of the energy since the previous sweep (`NaN`
+   after the first sweep), complex if `ishermitian == false`; and `entropy_change`, the
+   change of the entanglement entropy of the middle bond since the previous sweep (`NaN`
+   after the first sweep). It can be unpacked as `dE, dS = ...`. A sweep of a loop-free
+   network returns the same, with `entropy_change = nothing`.
 
 #### Example:
     # real-time evolution by dt per sweep: half of the step in each direction, as
@@ -324,7 +326,7 @@ See the documentation of KrylovKit.jl.
 function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData;
                             eigthreshold::Float64 = 1E-12,
                             extendat::Union{Nothing, Int} = nothing,
-                            kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
+                            kwargs...)::NamedTuple{(:energy_change, :entropy_change)}
 
     _check_options("dynamic_fullsweep!", solver, kwargs)
     length(sysenv) < 2 &&
@@ -433,7 +435,7 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
         flush(stdout)
     end
 
-    return enerr, enterr
+    return (energy_change = enerr, entropy_change = enterr)
 end
 
 #################################################################################

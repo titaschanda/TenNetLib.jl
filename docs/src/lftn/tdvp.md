@@ -12,7 +12,7 @@ the others) and [`krylov_extend!`](@ref krylov_extend!(engine::TDVPEngine; kwarg
 
 !!! note "Entropy"
     A network has no middle bond, so `getentropy` raises an error: use
-    `entropy(getpsi(engine), link)`.
+    `entanglement_entropy(getpsi(engine), link)`.
 
 ```@docs
 TDVPEngine(psi::AbstractLFTN, H)

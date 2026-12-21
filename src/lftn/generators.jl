@@ -8,7 +8,7 @@
 # with all their sectors, already hold the charges that each subtree can form, so only the
 # legs of one node are combined at a time (as the construction of the links did). Returns,
 # for each link, its child node and the charge of the subtree below the link.
-function _reference_charges(fname::String, graph::Graph{LFTNNode},
+function _reference_charges(fname::String, graph::LFTNGraph{LFTNNode},
                             inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
                             center_node::LFTNNode, qn::QN)::Dict{LFTNLink, Tuple{LFTNNode, QN}}
     # The charge that an index puts on its node, for each block
@@ -56,14 +56,14 @@ end
 # links of a node but one (all of them if the node has sites, one of which can be left out
 # instead) and its sites. The cap of a link is that of the node, of the two, where these
 # products are largest, so that they stay within an `Int` at every node. At most 2^30.
-_qn_link_cap(sites::Vector{<:Index}, graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
+_qn_link_cap(sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
              node1::LFTNNode, node2::LFTNNode)::Int =
     min(_qn_node_cap(sites, graph, site_to_node, node1),
         _qn_node_cap(sites, graph, site_to_node, node2))
 
 #################################################################################
 
-function _qn_node_cap(sites::Vector{<:Index}, graph::Graph{LFTNNode},
+function _qn_node_cap(sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode},
                       site_to_node::Dict{Int, LFTNNode}, node::LFTNNode)::Int
     sitesofnode = [n for (n, x) in site_to_node if x == node]
     sitebits = sum(n -> log2(dim(sites[n])), sitesofnode; init = 0.0)
@@ -73,7 +73,7 @@ end
 
 #################################################################################
 
-function _lftn_ind_reducedim!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
+function _lftn_ind_reducedim!(graph::LFTNGraph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
                               maxdim::Int, refs::Dict{LFTNLink, Tuple{LFTNNode, QN}})::Nothing
     for node in graph.nodes
         indlocs = findall(x -> dim(x) > maxdim && hastags(x, "Link"), inds[node])
@@ -98,7 +98,7 @@ end
 
 #################################################################################
 
-function _lftn_ind_cleanup_one!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
+function _lftn_ind_cleanup_one!(graph::LFTNGraph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
                                node::LFTNNode, fixedind::Index{QNBlocks})::Nothing
 
     indlocs = findall(x -> x != fixedind && hastags(x, "Link"), inds[node])
@@ -123,7 +123,7 @@ _lftn_ind_spaces(inds::Dict{LFTNNode, Vector{Index{QNBlocks}}}) =
 
 #################################################################################
 
-function _lftn_ind_cleanup!(graph::Graph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
+function _lftn_ind_cleanup!(graph::LFTNGraph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
                            center_node::LFTNNode, firstind::Index{QNBlocks})::Nothing
 
     # Internal invariant: the clean-up starts from an index of the central node
@@ -143,7 +143,7 @@ end
 #################################################################################
 
 # Checks the sites, the loop-free `graph` and the node `site_to_node[n]` of each site `n`
-function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::Graph{LFTNNode},
+function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode},
                                site_to_node::Dict{Int, LFTNNode})::Nothing
 
     numsites = length(sites)
@@ -189,7 +189,7 @@ end
 
 #################################################################################
 
-function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                               site_to_node::Dict{Int, LFTNNode}, linkdims::Int, qn::QN,
                               numclean::Int)::Tuple{Dict{LFTNNode, ITensor}, LFTNNode} where T
 
@@ -270,7 +270,7 @@ end
 #################################################################################
 
 """
-    function random_lftn(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+    function random_lftn(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                          site_to_node::Dict{Int, LFTNNode};
                          linkdims::Int, qn::QN = QN(), numclean::Int = 100) where T
 
@@ -297,7 +297,7 @@ the symmetry sectors of each link are limited to those that the sites can form.
     psi = random_lftn(sites, graph, site_to_node; linkdims = 16,
                       qn = QN(("Nf", 12, -1), ("Sz", 0)))
 """
-function random_lftn(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+function random_lftn(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                      site_to_node::Dict{Int, LFTNNode};
                      linkdims::Int, qn::QN = QN(), numclean::Int = 100)::LFTN{T} where T
     tensors, center_node = _random_lftn_tensors("random_lftn", sites, graph, site_to_node,

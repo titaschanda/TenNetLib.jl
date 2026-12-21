@@ -219,7 +219,8 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
     end
 
     sw_time = @elapsed begin
-        !hasnode(psi, orthocenter(psi)) && move_center!(sysenv, sweeppath[1]; recalcEnv = true)
+        !hasnode(psi, orthocenter(psi)) &&
+            move_center!(sysenv, sweeppath[1]; recalc_env = true)
 
         for path in (sweeppath, reverse(sweeppath))
             evolved = Set{LFTNNode}()
@@ -336,7 +337,6 @@ TDVPEngine(sysenv::StateEnvs{<:AbstractLFTNProjEnv}) = TDVPEngine(sysenv, SweepD
     function tdvpsweep!(engine::TDVPEngine{<:AbstractLFTNProjEnv},
                         time_step::Union{Float64, ComplexF64};
                         nsite::Union{Int, String} = 1,
-                        solver = exp_solver,
                         kwargs...)
 
 Performs one TDVP sweep of a loop-free network, which applies ``e^{\\tau H}`` to the state,
@@ -356,7 +356,6 @@ of the link is evolved backward. The bond dimensions do not change, so the trunc
 #### Named arguments and their default values:
  - `nsite::Union{Int, String} = 1`: Only `1` is available for loop-free networks; any other
    value raises an error.
- - `solver = exp_solver`: Only `exp_solver` is supported.
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
    first half sweep. Must contain every node once, and every node after the first must be a
    neighbor of an earlier one (as in a depth-first or breadth-first order).
@@ -386,21 +385,16 @@ See the documentation of KrylovKit.jl.
 function tdvpsweep!(engine::TDVPEngine{<:AbstractLFTNProjEnv},
                     time_step::Union{Float64, ComplexF64};
                     nsite::Union{Int, String} = 1,
-                    solver = exp_solver,
                     kwargs...)
-
-    if solver != exp_solver
-        error("`tdvpsweep!()`: `solver` must be `exp_solver` !!")
-    end
     if nsite != 1
         error(string("`tdvpsweep!()`: Only `nsite = 1` is available for loop-free networks ",
                      "(`nsite = $nsite` was given) !!"))
     end
 
-    _check_options("tdvpsweep!", solver, kwargs, _lftn_options; pairing = false)
+    _check_options("tdvpsweep!", exp_solver, kwargs, _lftn_options; pairing = false)
     _check_tdvp_options(kwargs)
 
-    fullsweep!(engine.sysenv, solver, engine.swdata;
+    fullsweep!(engine.sysenv, exp_solver, engine.swdata;
                kwargs...,
                time_step = 0.5 * time_step,
                reverse_step = true)
@@ -438,6 +432,6 @@ updateH!(engine::TDVPEngine{<:AbstractLFTNProjEnv}, H, Ms::Vector{<:AbstractLFTN
 # Loop-free networks have no mid-chain bond: their sweeps do not fill `swdata.entropy`
 getentropy(engine::TDVPEngine{<:AbstractLFTNProjEnv}) =
     error(string("`getentropy()`: Not available for loop-free networks; use ",
-                 "`entropy(getpsi(engine), link)` !!"))
+                 "`entanglement_entropy(getpsi(engine), link)` !!"))
 
 #################################################################################

@@ -5,8 +5,8 @@ function _entropy(p::Vector{Float64})::Float64
 
     norm = sum(p)
     if abs(norm - 1.0) > 100 * Float64_threshold()
-        @warn string("WARNING !! `entropy()` :: Input state does not have unit norm !!",
-                     "Normalizing the eigenvalues !!")
+        @warn string("WARNING !! `entanglement_entropy()` :: Input state does not have unit ",
+                     "norm !! Normalizing the eigenvalues !!")
         p /= norm
     end
 
@@ -70,21 +70,21 @@ end
 #################################################################################
 
 """
-    function entropy(psi::MPS, bond::Int)
+    function entanglement_entropy(psi::MPS, bond::Int)
 
 Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natural logarithm)
 of the MPS `psi` at `bond`, where ``\\lambda_k`` are the eigenvalues of the reduced density
 matrix.
 """
-function entropy(psi::MPS, bond::Int)::Float64
-    eigs = _bond_spectrum(psi, bond, "entropy")
+function entanglement_entropy(psi::MPS, bond::Int)::Float64
+    eigs = _bond_spectrum(psi, bond, "entanglement_entropy")
     return _entropy(eigs)
 end
 
 #################################################################################
 
 """
-    function entropy(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing)
+    function entanglement_entropy(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing)
 
 Computes the von Neumann entropies (natural logarithm) of the MPS `psi` at all the bonds,
 or at the bonds `bonds`, e.g., `bonds = [1, 2, 3]`.
@@ -92,10 +92,11 @@ or at the bonds `bonds`, e.g., `bonds = [1, 2, 3]`.
 #### Return values:
  - `::Vector{Float64}`: The entropy at each bond.
 """
-function entropy(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing)::Vector{Float64}
+function entanglement_entropy(psi::MPS;
+                              bonds::Union{Nothing, Vector{Int}} = nothing)::Vector{Float64}
     N = length(psi)
     bonds_to_evaluate = isnothing(bonds) ? collect(1:N-1) : bonds
-    return map(bond -> entropy(psi, bond), bonds_to_evaluate)
+    return map(bond -> entanglement_entropy(psi, bond), bonds_to_evaluate)
 end
 
 #################################################################################

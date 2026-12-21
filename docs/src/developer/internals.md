@@ -4,7 +4,7 @@ This page lists types and functions that are used inside the library. They are p
 that new environments, operators and networks can be built from them, but they are not needed
 to run the algorithms.
 
-**On this page:** [`ProjMPOSum2`](@ref ProjMPOSum2), [`ProjMPS2`](@ref ProjMPS2), [methods of the built-in environments of MPS](#Matrix-product-states) and [of loop-free networks](#Loop-free-tensor-networks), [`Vector2`](@ref Vector2), [`IDType`](@ref IDType), [`IDTensors`](@ref IDTensors), [`gen_rand_id`](@ref gen_rand_id), [`combineinds`](@ref combineinds(inds::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)), [`indexintersection`](@ref indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)).
+**On this page:** [`ProjMPOSum2`](@ref ProjMPOSum2), [`ProjMPS2`](@ref ProjMPS2), [methods of the built-in environments of MPS](#Matrix-product-states) and [of loop-free networks](#Loop-free-tensor-networks), [`Vector2`](@ref TenNetLib.Vector2), [`IDType`](@ref TenNetLib.IDType), [`IDTensors`](@ref TenNetLib.IDTensors), [`gen_rand_id`](@ref TenNetLib.gen_rand_id), [`combineinds`](@ref TenNetLib.combineinds(inds::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)), [`indexintersection`](@ref TenNetLib.indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)).
 
 ## Environments used by `StateEnvs`
 
@@ -92,11 +92,13 @@ Base.copy(env::LFTNProjPenalty)
 
 ## Building blocks of the operators and networks
 
+These names are not exported: write them with the module, e.g. `TenNetLib.combineinds`.
+
 ```@docs
-Vector2
-IDType
-IDTensors
-gen_rand_id
-combineinds(inds::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)
-indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)
+TenNetLib.Vector2
+TenNetLib.IDType
+TenNetLib.IDTensors
+TenNetLib.gen_rand_id
+TenNetLib.combineinds(inds::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)
+TenNetLib.indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)
 ```

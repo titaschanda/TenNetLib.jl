@@ -170,7 +170,7 @@ end
 
 # Parent of each node of the connected subtree `sub` of `graph` rooted at `root`, and the
 # nodes of `sub`, children first (the root is last)
-function _rooted_subtree(graph::Graph{N}, sub::Set{N},
+function _rooted_subtree(graph::LFTNGraph{N}, sub::Set{N},
                          root::N)::Tuple{Dict{N, N}, Vector{N}} where N
     parent = Dict{N, N}()
     order = N[root]
@@ -189,7 +189,7 @@ function _rooted_subtree(graph::Graph{N}, sub::Set{N},
 end
 
 # The same for the whole graph
-function _rooted_graph(graph::Graph{N}, root::N)::Tuple{Dict{N, N}, Vector{N}} where N
+function _rooted_graph(graph::LFTNGraph{N}, root::N)::Tuple{Dict{N, N}, Vector{N}} where N
     return _rooted_subtree(graph, Set(graph.nodes), root)
 end
 
@@ -197,7 +197,7 @@ end
 
 """
     function _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}},
-                            graph::Graph{N},
+                            graph::LFTNGraph{N},
                             nodesites::Dict{N, Vector{Int}}, root::N,
                             linktags::Function;
                             cutoff::Float64, maxdim::Int)::Dict{N, ITensor} where {T, N}
@@ -209,7 +209,7 @@ sites `nodesites[node]` on each node. `linktags(node)` gives the tags of the lin
 other tensors have zero flux. `fname` names the calling function in error messages.
 """
 function _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}},
-                        graph::Graph{N}, nodesites::Dict{N, Vector{Int}}, root::N,
+                        graph::LFTNGraph{N}, nodesites::Dict{N, Vector{Int}}, root::N,
                         linktags::Function;
                         cutoff::Float64, maxdim::Int)::Dict{N, ITensor} where {T, N}
 

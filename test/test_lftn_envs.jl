@@ -135,9 +135,14 @@ end
         @test worst_energy(se3, EB) < 1e-10
         # After a subspace expansion of a link, invalidate_env! keeps the energies right
         sysenv = StateEnvs(pB, Hq)
+        # position! computes the environments at the center, and does not move it
+        node1 = first(n for n in default_sweeppath(pB) if n != orthocenter(sysenv.psi))
+        @test_throws "use `move_center!`" position!(sysenv, node1)
+        move_center!(sysenv, node1)
+        @test position!(sysenv, node1) === sysenv && orthocenter(sysenv.psi) == node1
         for node in default_sweeppath(pB)
             nextnode = first(getgraph(pB)[node])
-            position!(sysenv, node)
+            move_center!(sysenv, node)
             subspace_expand!(sysenv.psi, node, nextnode, 4, 1e-2)
             # The expansion changes two tensors: the network has no orthogonality center
             @test orthocenter(sysenv.psi) == LFTNNode()
@@ -155,7 +160,9 @@ end
         move_qnnode!(sysenv, target)
         @test qnnode(sysenv.psi) == target && abs(center_energy(sysenv) - e1) < 1e-12
         sw = SweepData()
-        fullsweep!(sysenv, eig_solver, sw; outputlevel = 0)
+        # The same result as for an MPS, without the entropy
+        r = fullsweep!(sysenv, eig_solver, sw; outputlevel = 0)
+        @test keys(r) == (:energy_change, :entropy_change) && isnothing(r.entropy_change)
         v = statevector(sysenv.psi)
         @test abs(sw.energy[end] - real(dot(v, Hd * v))) < 1e-10
         # The types of the environments

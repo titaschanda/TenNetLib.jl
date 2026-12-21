@@ -4,7 +4,7 @@
 include("helpers.jl")
 
 # A depth-first path from `root`
-function dfs_path(g::Graph{LFTNNode}, root::LFTNNode)::Vector{LFTNNode}
+function dfs_path(g::LFTNGraph{LFTNNode}, root::LFTNNode)::Vector{LFTNNode}
     path = LFTNNode[]
     function visit(n, parent)
         push!(path, n)

@@ -37,7 +37,7 @@ for an initial state, `sysenv` for a `StateEnvs` and `engine` for a `TDVPEngine`
 | Enlarging one link | not needed | `subspace_expand!(sysenv.psi, node, nextnode, maxadd, noise)` |
 | Moving the orthogonality center | `move_center!(sysenv, pos)` | `move_center!(sysenv, node)` |
 | Moving the orthogonality center of a state without environments | `orthogonalize!(psi, j)` (ITensorMPS) | `orthogonalize!(psi, node)` |
-| Environments at a position | `position!(sysenv, pos)`, without moving the center | `position!(sysenv, node)`, which moves the center |
+| Environments at a position | `position!(sysenv, pos)` | `position!(sysenv, node)`, with the center already at `node` |
 | New Hamiltonian | `updateH!(sysenv, H)` | `updateH!(sysenv, H)` |
 
 ## Time evolution, gates and operators
@@ -58,4 +58,4 @@ for an initial state, `sysenv` for a `StateEnvs` and `engine` for a `TDVPEngine`
 | Overlap | `inner(phi, psi)` (ITensorMPS) | `inner(phi, psi)` |
 | Matrix element of `H` | `inner(psi', H, psi)` (ITensorMPS) | `inner(psi, H, psi)` |
 | Norm | `norm(psi)` (ITensorMPS) | `norm(psi)` |
-| Entanglement entropy and spectrum | `entropy(psi, b)`, `bond_spectrum(psi, b)` | `entropy(psi, link)`, `bond_spectrum(psi, link)` |
+| Entanglement entropy and spectrum | `entanglement_entropy(psi, b)`, `bond_spectrum(psi, b)` | `entanglement_entropy(psi, link)`, `bond_spectrum(psi, link)` |

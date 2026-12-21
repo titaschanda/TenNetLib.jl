@@ -24,7 +24,7 @@ Base.write(io::IO, drawing::NetworkDrawing) = write(io, drawing.svg)
 """
     function draw_network(psi::AbstractLFTN; kwargs...)
     function draw_network(H::AbstractLFTNO; kwargs...)
-    function draw_network(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode};
+    function draw_network(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode};
                           kwargs...)
 
 Draws a loop-free network: its nodes with their labels, the links, and a leg with the site
@@ -88,7 +88,7 @@ function draw_network(H::AbstractLFTNO; linkdims::Bool = true, arrows::Bool = tr
 end
 
 # A graph has no bond dimensions and no index directions: `linkdims` and `arrows` are ignored
-function draw_network(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode};
+function draw_network(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode};
                       linkdims::Bool = true, arrows::Bool = true, kwargs...)::NetworkDrawing
     if isempty(graph.nodes) || has_cycle(graph) || !_is_connected(graph)
         error("`draw_network()`: The graph is empty, not connected or has loops !!")
@@ -124,7 +124,7 @@ end
 #################################################################################
 
 # The label of each link, from a function of its two nodes
-function _link_labels(graph::Graph{LFTNNode}, f::Function)::Dict{NTuple{2, LFTNNode}, String}
+function _link_labels(graph::LFTNGraph{LFTNNode}, f::Function)::Dict{NTuple{2, LFTNNode}, String}
     labels = Dict{NTuple{2, LFTNNode}, String}()
     for node in graph.nodes, x in graph[node]
         node < x && (labels[(node, x)] = string(f(node, x)))
@@ -134,7 +134,7 @@ end
 
 #################################################################################
 
-function _draw_network(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}};
+function _draw_network(graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}};
                        layout::Symbol = :auto,
                        root::Union{LFTNNode, Nothing} = nothing,
                        nodelabels::Bool = true,
@@ -167,7 +167,7 @@ const _SitePos = Dict{Int, NTuple{2, Float64}}
 
 # The kind of layout (`:bttn`, `:chain`, `:fork`, `:star` or `:tree`), the positions of the
 # nodes, and the ends of the legs of the sites
-function _network_layout(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
+function _network_layout(graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                          layout::Symbol,
                          root::Union{LFTNNode, Nothing})::Tuple{Symbol, _NodePos, _SitePos}
     if layout == :auto
@@ -186,7 +186,7 @@ end
 # Which graph function made the graph: the parameters are read from the labels of the nodes,
 # and the graph is built again with them. Returns the kind and, for a binary tree, the number
 # of sites on the top node, or for a star, the number of arms.
-function _library_graph(graph::Graph{LFTNNode},
+function _library_graph(graph::LFTNGraph{LFTNNode},
                         nodesites::Dict{LFTNNode, Vector{Int}})::Tuple{Symbol, Int}
     site_to_node = Dict{Int, LFTNNode}(n => node for (node, ns) in nodesites for n in ns)
     numsites = length(site_to_node)
@@ -318,7 +318,7 @@ end
 #################################################################################
 
 # A chain: the nodes in one row, the legs below them
-function _chain_positions(graph::Graph{LFTNNode},
+function _chain_positions(graph::LFTNGraph{LFTNNode},
                           nodesites::Dict{LFTNNode, Vector{Int}})::Tuple{_NodePos, _SitePos}
     nodepos = _NodePos(node => (2.0 * node[2], 0.0) for node in graph.nodes)
     sitepos = _SitePos()
@@ -333,7 +333,7 @@ end
 # A binary tree: the sites below the tree in one row, each node at the mean position of its
 # sites and of its neighbors in the layer below, and at the height of its layer. A top node
 # made by `topsites` goes between the two nodes below it, with its legs between its links.
-function _bttn_positions(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
+function _bttn_positions(graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                          topsites::Int)::Tuple{_NodePos, _SitePos}
     numlayers = maximum(node[1] for node in graph.nodes)
     top = topsites > 0 ? (numlayers, 1) : nothing
@@ -362,7 +362,7 @@ end
 
 # A fork: the backbone as a column, each arm as a row to its right. The legs of the backbone
 # point down and to the left, clear of the backbone.
-function _fork_positions(graph::Graph{LFTNNode},
+function _fork_positions(graph::LFTNGraph{LFTNNode},
                          nodesites::Dict{LFTNNode, Vector{Int}})::Tuple{_NodePos, _SitePos}
     nodepos = _NodePos(node => (2.4 * (node[2] - 1), -1.9 * (node[1] - 1))
                        for node in graph.nodes)
@@ -384,7 +384,7 @@ end
 # A star: the arms as rays around the center, the first one up and to the left, the others
 # clockwise; the arms are far enough apart at the center for the legs to fit between them.
 # The legs point as close to down as the links allow.
-function _star_positions(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
+function _star_positions(graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                          numarms::Int)::Tuple{_NodePos, _SitePos}
     center = (numarms + 1, 1)
     first = numarms == 1 ? 1.6 : max(1.6, 1.2 / sin(pi / numarms))
@@ -414,7 +414,7 @@ end
 # legs of a node without branches go to its columns; those of the other nodes point as close
 # to down as the links allow, away from the links of the node and from the other links that
 # pass close to it; a leg that has no room to keep away from such a link is shortened.
-function _tree_positions(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
+function _tree_positions(graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                          root::LFTNNode)::Tuple{_NodePos, _SitePos}
     lowest = Dict{LFTNNode, Int}()
     function lowest!(node::LFTNNode, from::LFTNNode)::Int
@@ -530,7 +530,7 @@ end
 
 #################################################################################
 
-function _network_svg(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
+function _network_svg(graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                       nodepos::_NodePos, sitepos::_SitePos;
                       linklabels::Union{Dict{NTuple{2, LFTNNode}, String}, Nothing},
                       center::Union{LFTNNode, Nothing}, qnode::Union{LFTNNode, Nothing},

@@ -257,13 +257,13 @@ given order. For fermionic operators, the Jordan-Wigner strings are added; see
 
 ## Computing the entanglement
 
-The von Neumann entropy, with [`entropy`](@ref TenNetLib.entropy(::MPS, ::Int)), of one bond
+The von Neumann entropy, with [`entanglement_entropy`](@ref entanglement_entropy(::MPS, ::Int)), of one bond
 (bond `b` lies between the sites `b` and `b + 1`), of every bond, or of some bonds:
 
 ```julia
-S = entropy(psi, N ÷ 2)
-S_all = entropy(psi)
-S_some = entropy(psi; bonds = [10, 20, 30])
+S = entanglement_entropy(psi, N ÷ 2)
+S_all = entanglement_entropy(psi)
+S_some = entanglement_entropy(psi; bonds = [10, 20, 30])
 ```
 
 The entanglement spectrum of a bond, with [`bond_spectrum`](@ref bond_spectrum(::MPS, ::Int)),

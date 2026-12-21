@@ -126,14 +126,14 @@ energy, psi = dmrg1(psi0, H, params1)
 After each sweep, a summary is printed: the energy, the entanglement entropy of the middle
 bond, the largest bond dimension, the largest truncation error and the time of the sweep. The
 named argument `outputlevel = 0` turns this off, and `outputlevel = 2` prints every local
-update as well. With the named arguments `energyErrGoal` and `entropyErrGoal`, a stage ends
+update as well. With the named arguments `energy_err_goal` and `entropy_err_goal`, a stage ends
 early once the energy, or the entanglement entropy of the middle bond, changes by less than the
 given value between two sweeps without noise. If both are given, both conditions must hold.
 
 ## Measuring the ground state
 
 [`measure`](../mps/measure.md) computes the expectation value of one operator on every site, or
-of a product of operators on any sites. [`entropy`](@ref TenNetLib.entropy(::MPS, ::Int)) gives
+of a product of operators on any sites. [`entanglement_entropy`](@ref entanglement_entropy(::MPS, ::Int)) gives
 the entanglement entropy of a bond, and [`bond_spectrum`](@ref bond_spectrum(::MPS, ::Int))
 its entanglement spectrum.
 
@@ -142,7 +142,7 @@ sz = measure(Float64, psi, "Sz")                      # <Sz_j> for every j
 czz = measure(Float64, psi, ["Sz" => 1, "Sz" => 10])  # <Sz_1 Sz_10>
 cpm = measure(psi, ["S+" => 3, "S-" => 8])            # <S+_3 S-_8>
 
-S = entropy(psi, N ÷ 2)
+S = entanglement_entropy(psi, N ÷ 2)
 spectrum = bond_spectrum(psi, N ÷ 2; by_charge = true)
 ```
 

@@ -138,19 +138,19 @@ StateEnvs(psi::MPS, H::T, Ms::Vector{MPS};
 
 """
     function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int;
-                          recalcEnv::Bool = false)
+                          recalc_env::Bool = false)
 
 Moves the orthogonality center of the state to `pos`, and discards the environments that are
-not valid anymore. If the state was modified in any other way, use `recalcEnv = true` to
+not valid anymore. If the state was modified in any other way, use `recalc_env = true` to
 discard all the environments.
 """
-function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)
+function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalc_env::Bool = false)
     N = length(sysenv)
     if pos < 1 || pos > N
         error("`move_center!()`: Position $pos is outside of the system of size $N !!")
     end
-    first = recalcEnv ? 1 : min(ITensorMPS.leftlim(sysenv.psi) + 1, pos)
-    last = recalcEnv ? N : max(ITensorMPS.rightlim(sysenv.psi) - 1, pos)
+    first = recalc_env ? 1 : min(ITensorMPS.leftlim(sysenv.psi) + 1, pos)
+    last = recalc_env ? N : max(ITensorMPS.rightlim(sysenv.psi) - 1, pos)
     orthogonalize!(sysenv.psi, pos)
     invalidate_env!(sysenv.PH, first, last)
     return sysenv
@@ -224,8 +224,8 @@ end
 """
     function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
 
-Computes the left and right environments at position `pos`. Unlike `position!` for a
-loop-free network, it does not move the orthogonality center; use `move_center!` for that.
+Computes the left and right environments at position `pos`. It does not move the
+orthogonality center: `move_center!` moves it.
 """
 function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
     position!(sysenv.PH, sysenv.psi, pos)

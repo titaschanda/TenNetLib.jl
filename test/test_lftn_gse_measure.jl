@@ -188,8 +188,8 @@ TenNetLib.applyH(P::BTTNOnlyEnv, phi::BTTN; kwargs...) = apply(P.H, phi; kwargs.
         for link in TNL._lftn_links(psi)
             A = side_sites(psi, link)
             p = schmidt_weights(v, sd, A)
-            @test abs(entropy(copy(psi), link) - entropy_of(p)) < 1e-10
-            @test abs(entropy(copy(psi), LFTNLink(link.second, link.first)) - entropy_of(p)) <
+            @test abs(entanglement_entropy(copy(psi), link) - entropy_of(p)) < 1e-10
+            @test abs(entanglement_entropy(copy(psi), LFTNLink(link.second, link.first)) - entropy_of(p)) <
                   1e-10
             spec = sort(bond_spectrum(copy(psi), link); rev = true)
             @test norm(spec - p[1 : length(spec)]) < 1e-10
@@ -205,12 +205,12 @@ TenNetLib.applyH(P::BTTNOnlyEnv, phi::BTTN; kwargs...) = apply(P.H, phi; kwargs.
                 @test all(abs(get(w, q, 0.0) - x) < 1e-10 for (q, x) in wb)
             end
         end
-        S = entropy(copy(psi))
+        S = entanglement_entropy(copy(psi))
         @test length(S) == length(psi.graph.nodes) - 1
         link = first(keys(S))
         @test length(bond_spectrum(copy(psi))) == length(S)
-        @test_throws ErrorException entropy(copy(psi), LFTNLink((1, 1), (3, 1)))
-        @test_throws ErrorException entropy(copy(psi), LFTNLink((0, 1), (1, 1)))
+        @test_throws ErrorException entanglement_entropy(copy(psi), LFTNLink((1, 1), (3, 1)))
+        @test_throws ErrorException entanglement_entropy(copy(psi), LFTNLink((0, 1), (1, 1)))
         qn || @test_throws ErrorException bond_spectrum(copy(psi), link; by_charge = true)
     end
 
@@ -241,7 +241,7 @@ TenNetLib.applyH(P::BTTNOnlyEnv, phi::BTTN; kwargs...) = apply(P.H, phi; kwargs.
         links = TNL._lftn_links(psi)
         ranks = [count(>(1e-20), bond_spectrum(copy(psi), l)) for l in links]
         v = statevector(psi)
-        entropy(psi)
+        entanglement_entropy(psi)
         bond_spectrum(psi, LFTNLink((1, 1), (2, 1)); by_charge = true)
         @test sum(dim(commonind(psi[l.first], psi[l.second])) for l in links) > sum(ranks) + 4
         @test norm(statevector(psi) - v) < 1e-10

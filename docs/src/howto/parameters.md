@@ -75,13 +75,13 @@ values differ:
 
 ## Ending a stage early
 
-With `energyErrGoal`, a stage ends as soon as the energy changes by less than the given value
-between two sweeps without noise. For an MPS, `entropyErrGoal` does the same for the
+With `energy_err_goal`, a stage ends as soon as the energy changes by less than the given value
+between two sweeps without noise. For an MPS, `entropy_err_goal` does the same for the
 entanglement entropy of the middle bond; if both are given, both conditions must hold. Without
 them, each stage runs all its sweeps.
 
 ```julia
-energy, psi = dmrg2(psi0, H, params; energyErrGoal = 1e-10)
+energy, psi = dmrg2(psi0, H, params; energy_err_goal = 1e-10)
 ```
 
 ## Excited states

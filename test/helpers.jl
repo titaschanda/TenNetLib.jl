@@ -240,8 +240,8 @@ end
 #################################################################################
 # Graphs
 
-function graph_from_edges(edges)::Graph{LFTNNode}
-    g = Graph{LFTNNode}()
+function graph_from_edges(edges)::LFTNGraph{LFTNNode}
+    g = LFTNGraph{LFTNNode}()
     for (a, b) in edges
         addnode!(g, a)
         addnode!(g, b)

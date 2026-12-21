@@ -7,16 +7,6 @@ export
     using_threaded_loop,
     @threaded_loop,
 
-    # base/typedef.jl
-    Vector2,
-    IDType,
-    IDTensors,
-
-    # base/helper_internal_funcs.jl
-    gen_rand_id,
-    combineinds,
-    indexintersection,
-
     # base/fermions.jl
     bosonize,
 
@@ -25,7 +15,7 @@ export
     exp_solver,
 
     # base/graph.jl
-    Graph,
+    LFTNGraph,
     getnodes,
     hasnode,
     addnode!,
@@ -130,7 +120,7 @@ export
     tdvpsweep!,
 
     # mps/measure.jl
-    entropy,
+    entanglement_entropy,
     bond_spectrum,
     measure,
 

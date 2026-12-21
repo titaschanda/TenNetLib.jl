@@ -30,7 +30,7 @@ function ITensorMPS.MPO(os::OpStrings{T1},
                         )::MPO where {T1 <: Number, T2}
 
     numsites = length(sites)
-    graph = Graph{Int}()
+    graph = LFTNGraph{Int}()
     for n = 1 : numsites
         addnode!(graph, n)
     end

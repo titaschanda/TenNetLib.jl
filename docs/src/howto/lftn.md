@@ -216,12 +216,12 @@ path between them, found with `nextnode_in_path`:
 ```julia
 node = sitenode(psi, 5)
 toward = nextnode_in_path(getgraph(psi), node, sitenode(psi, 12))
-S = entropy(psi, LFTNLink(node, toward))
+S = entanglement_entropy(psi, LFTNLink(node, toward))
 spec = bond_spectrum(psi, LFTNLink(node, toward); by_charge = true)
 ```
 
 With `by_charge = true`, each eigenvalue is labeled by the QN of the sites on the side of the
-first node of the link. `entropy(psi)` and `bond_spectrum(psi)` return a `Dict` with every
+first node of the link. `entanglement_entropy(psi)` and `bond_spectrum(psi)` return a `Dict` with every
 link; a link can be looked up with its nodes in either order.
 
 ## Computing the energy variance

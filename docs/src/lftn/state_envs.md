@@ -4,14 +4,14 @@ As for an MPS, a `StateEnvs` holds a loop-free tensor network together with its 
 [`getpsi`](@ref getpsi(::StateEnvs)) and [`getenv`](@ref getenv(::StateEnvs)) work in the same
 way as for an MPS. See [Environments](../advanced/environments.md).
 
-**On this page:** [`StateEnvs`](@ref StateEnvs(psi::AbstractLFTN, H::CouplingModel)), [`position!`](@ref position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::LFTNNode)), [`move_center!`](@ref move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode; recalcEnv::Bool = false)), [`move_qnnode!`](@ref move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)), [`updateH!`](@ref updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H)), [`product`](@ref TenNetLib.product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor)), [`LFTNProjPenalty`](@ref LFTNProjPenalty), [`AbstractLFTNProjEnv`](@ref AbstractLFTNProjEnv), [`LFTNProjCouplingModel`](@ref LFTNProjCouplingModel), [`ProjLFTNO`](@ref ProjLFTNO).
+**On this page:** [`StateEnvs`](@ref StateEnvs(psi::AbstractLFTN, H::CouplingModel)), [`position!`](@ref position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::LFTNNode)), [`move_center!`](@ref move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode; recalc_env::Bool = false)), [`move_qnnode!`](@ref move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)), [`updateH!`](@ref updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H)), [`product`](@ref TenNetLib.product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor)), [`LFTNProjPenalty`](@ref LFTNProjPenalty), [`AbstractLFTNProjEnv`](@ref AbstractLFTNProjEnv), [`LFTNProjCouplingModel`](@ref LFTNProjCouplingModel), [`ProjLFTNO`](@ref ProjLFTNO).
 
 ## The state and its environments
 
 ```@docs
 StateEnvs(psi::AbstractLFTN, H::CouplingModel)
-position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode; maxdim::Int = typemax(Int), mindim::Int = 1, cutoff::Float64 = Float64_threshold(), svd_alg::String = "divide_and_conquer", normalize::Bool = true)
-move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode; recalcEnv::Bool = false)
+position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
+move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode; recalc_env::Bool = false)
 move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
 updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H)
 TenNetLib.product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor)

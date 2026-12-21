@@ -3,14 +3,14 @@
 """
     mutable struct BTTN{T} <: AbstractLFTN{T}
         sites::Vector{Index{T}}
-        graph::Graph{LFTNNode}
+        graph::LFTNGraph{LFTNNode}
         tensors::Dict{LFTNNode, ITensor}
         orthocenter::LFTNNode
         nodesites::Dict{LFTNNode, Vector{Int}}
         numlayers::Int
     end
 
-    function BTTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+    function BTTN(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                   tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
 
 Binary tree tensor network (BTTN): a loop-free tensor network with a layered binary tree
@@ -27,18 +27,18 @@ The constructor without `nodesites` and `numlayers` finds them, and checks the s
 """
 mutable struct BTTN{T} <: AbstractLFTN{T}
     sites::Vector{Index{T}}
-    graph::Graph{LFTNNode}
+    graph::LFTNGraph{LFTNNode}
     tensors::Dict{LFTNNode, ITensor}
     orthocenter::LFTNNode
     nodesites::Dict{LFTNNode, Vector{Int}}
     numlayers::Int
 end
 
-BTTN(sites::Vector{Index}, graph::Graph{LFTNNode}, tensors::Dict{LFTNNode, ITensor},
+BTTN(sites::Vector{Index}, graph::LFTNGraph{LFTNNode}, tensors::Dict{LFTNNode, ITensor},
      orthocenter::LFTNNode)::BTTN =
     BTTN(_concrete_inds("BTTN", sites), graph, tensors, orthocenter)
 
-function BTTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+function BTTN(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
               tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
     nodesites = _checked_nodesites("BTTN", sites, graph, tensors, orthocenter)
     numlayers = _bttn_numlayers("BTTN", graph, nodesites, length(sites))
@@ -96,7 +96,7 @@ numlayers(psi::BTTN) = psi.numlayers
 #################################################################################
 
 # Checks the structure of a BTTN (see the docstring of `BTTN`), and returns its number of layers
-function _bttn_numlayers(fname::String, graph::Graph{LFTNNode},
+function _bttn_numlayers(fname::String, graph::LFTNGraph{LFTNNode},
                          nodesites::Dict{LFTNNode, Vector{Int}}, numsites::Int)::Int
 
     if sum(length, values(nodesites)) != numsites
@@ -192,7 +192,7 @@ that of a `BTTN`: use it with `random_lftn` and `LFTNO`.
  - `topsites::Int = 0`: Number of sites on a new top node.
 
 #### Return values:
- - `::Graph{LFTNNode}`: Layered binary tree graph to accommodate `numsites` sites.
+ - `::LFTNGraph{LFTNNode}`: Layered binary tree graph to accommodate `numsites` sites.
  - `::Dict{Int, LFTNNode}`: Maps each site to the corresponding node.
 
 #### Example:
@@ -201,7 +201,8 @@ that of a `BTTN`: use it with `random_lftn` and `LFTNO`.
     graph, site_to_node = binary_tree_graph(16; topsites = 1)
 """
 function binary_tree_graph(numsites::Int;
-                           topsites::Int = 0)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
+                           topsites::Int = 0
+                           )::Tuple{LFTNGraph{LFTNNode}, Dict{Int, LFTNNode}}
 
     if numsites < 2
         error("`binary_tree_graph()`: Number of sites must be at least 2 !!")
@@ -218,14 +219,14 @@ function binary_tree_graph(numsites::Int;
     return graph, site_to_node
 end
 
-function _binary_tree_graph(numsites::Int)::Tuple{Graph{LFTNNode}, Dict{Int, LFTNNode}}
+function _binary_tree_graph(numsites::Int)::Tuple{LFTNGraph{LFTNNode}, Dict{Int, LFTNNode}}
 
     site_positions = _distribute_site_positions(numsites)
     pow2numsites = length(site_positions)
     numlayers = trailing_zeros(pow2numsites)
 
     site_to_node = Dict{Int, LFTNNode}()
-    graph = Graph{LFTNNode}()
+    graph = LFTNGraph{LFTNNode}()
 
     sitecount = 1
 

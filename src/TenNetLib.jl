@@ -38,7 +38,6 @@ import ITensorMPS:
     lproj,
     coefficient,
     contract,
-    entropy,
     product
 
 

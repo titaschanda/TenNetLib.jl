@@ -42,7 +42,7 @@ let
 
         psi_t = getpsi(engine)
         sz = measure(Float64, psi_t, "Sz")
-        S = entropy(psi_t, LFTNLink((top, 1), (top, 2)))   # half chain against half chain
+        S = entanglement_entropy(psi_t, LFTNLink((top, 1), (top, 2)))   # half chain against half chain
         println(abstime(engine), "  ", sz[N ÷ 2], "  ", S)
     end
 end

@@ -110,7 +110,7 @@ end
 # All the options of the MPS functions that are passed down through `kwargs...`
 const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
                           :noise, :reverse_step, :outputlevel,
-                          :energyErrGoal, :entropyErrGoal,
+                          :energy_err_goal, :entropy_err_goal,
                           :eigthreshold, :extendat, :dynamic_threshold,
                           :extension_krylovdim, :extension_applyH_cutoff,
                           :extension_applyH_maxdim, :extension_applyH_oversample,
@@ -123,7 +123,7 @@ const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :sv
 const _lftn_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
                           :noise, :reverse_step, :expand_dim, :max_expand_dim,
                           :expand_numiter, :sweeppath,
-                          :linkwise_maxdim, :outputlevel, :energyErrGoal,
+                          :linkwise_maxdim, :outputlevel, :energy_err_goal,
                           :extension_krylovdim, :extension_applyH_cutoff,
                           :extension_applyH_maxdim, :extension_applyH_oversample,
                           :extension_applyH_operator_cutoff,

@@ -178,8 +178,8 @@ others. Compare with a run without QNs, and with plain DMRG with QNs, before rel
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep (as `dmrg2`,
    followed by the state of the search, `on`, `off` before `clifford_startdim` or `paused`,
    the number of gates and the bond dimension of the MPO), `2` after every update.
- - `energyErrGoal`, `normalize`, `mindim`, `svd_alg` and the options of the solver, as in
-   `dmrg2`. `maxdim`, `cutoff` and `noise` are given in `params`. `entropyErrGoal` is not
+ - `energy_err_goal`, `normalize`, `mindim`, `svd_alg` and the options of the solver, as in
+   `dmrg2`. `maxdim`, `cutoff` and `noise` are given in `params`. `entropy_err_goal` is not
    accepted: the gates lower the entropy from sweep to sweep.
 
 #### Return values:
@@ -222,7 +222,7 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
     mpo_growth_abs::Int = get(kwargs, :mpo_growth_abs, 8)
     mpo_growth_rel::Float64 = get(kwargs, :mpo_growth_rel, 0.2)
     outputlevel::Int = get(kwargs, :outputlevel, 1)
-    enerrgoal = get(kwargs, :energyErrGoal, nothing)
+    enerrgoal = get(kwargs, :energy_err_goal, nothing)
 
     # The options of the sweeps: all but those of CA-DMRG
     swkwargs = (; _without_options(kwargs, _clifford_dmrg_options)...)
@@ -234,7 +234,7 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
         haskey(swkwargs, key) &&
             error("`$fname()`: `$key` must be given in `DMRGParams`, not as an option !!")
     end
-    _reject_options(fname, swkwargs, (:entropyErrGoal,),
+    _reject_options(fname, swkwargs, (:entropy_err_goal,),
                     "is not accepted: the gates lower the entropy from sweep to sweep")
     _reject_options(fname, swkwargs, _dynamic_options, "is an option of the dynamic sweeps only")
     _reject_options(fname, swkwargs, _gse_options,

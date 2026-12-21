@@ -17,13 +17,13 @@ abstract type AbstractLFTNO{T} end
 """
     struct LFTNO{T} <: AbstractLFTNO{T}
         sites::Vector{Index{T}}
-        graph::Graph{LFTNNode}
+        graph::LFTNGraph{LFTNNode}
         tensors::Dict{LFTNNode, ITensor}
         nodesites::Dict{LFTNNode, Vector{Int}}
         root::LFTNNode
     end
 
-    function LFTNO(os::OpStrings, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+    function LFTNO(os::OpStrings, sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                    site_to_node::Dict{Int, LFTNNode};
                    cutoff::Float64 = Float64_threshold(),
                    maxdim::Int = typemax(Int)) where T
@@ -57,13 +57,13 @@ the parts are compressed by an SVD of the coefficient matrix of each link, as in
 """
 struct LFTNO{T} <: AbstractLFTNO{T}
     sites::Vector{Index{T}}
-    graph::Graph{LFTNNode}
+    graph::LFTNGraph{LFTNNode}
     tensors::Dict{LFTNNode, ITensor}
     nodesites::Dict{LFTNNode, Vector{Int}}
     root::LFTNNode
 end
 
-function LFTNO(os::OpStrings, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+function LFTNO(os::OpStrings, sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                site_to_node::Dict{Int, LFTNNode};
                cutoff::Float64 = Float64_threshold(),
                maxdim::Int = typemax(Int))::LFTNO{T} where T
@@ -82,7 +82,7 @@ function LFTNO(os::OpStrings, psi::AbstractLFTN;
                   cutoff = cutoff, maxdim = maxdim)
 end
 
-function _lftno(os::OpStrings, sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+function _lftno(os::OpStrings, sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                 nodesites::Dict{LFTNNode, Vector{Int}};
                 cutoff::Float64, maxdim::Int)::LFTNO{T} where T
     root = find_eccentric_central_node(graph)
@@ -95,7 +95,7 @@ end
 
 # Tensors of the operator `os` with the root `root`, links tagged as those of the networks
 function _lftno_tensors(fname::String, os::OpStrings, sites::Vector{Index{T}},
-                        graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
+                        graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                         root::LFTNNode;
                         cutoff::Float64, maxdim::Int)::Dict{LFTNNode, ITensor} where T
     linktags(node::LFTNNode) = "Link,n=$(node[1])_$(node[2])"

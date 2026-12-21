@@ -3,20 +3,20 @@
 """
     mutable struct LFTN{T} <: AbstractLFTN{T}
         sites::Vector{Index{T}}
-        graph::Graph{LFTNNode}
+        graph::LFTNGraph{LFTNNode}
         tensors::Dict{LFTNNode, ITensor}
         orthocenter::LFTNNode
         nodesites::Dict{LFTNNode, Vector{Int}}
     end
 
-    function LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+    function LFTN(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                   tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
 
 Loop-free tensor network (LFTN) on any graph without loops. Each tensor is indexed by a node
 `(ll, nn)::LFTNNode`.
 
  - `sites::Vector{Index}`: Physical site indices.
- - `graph::Graph{LFTNNode}`: Underlying structure of the network.
+ - `graph::LFTNGraph{LFTNNode}`: Underlying structure of the network.
  - `tensors::Dict{LFTNNode, ITensor}`: Tensors in the network.
  - `orthocenter::LFTNNode`: Orthogonality center. `LFTNNode()` if there is none.
  - `nodesites::Dict{LFTNNode, Vector{Int}}`: The sites at each node.
@@ -28,17 +28,17 @@ tensors; and, with QNs, one QN index (an index tagged `"QN"`).
 """
 mutable struct LFTN{T} <: AbstractLFTN{T}
     sites::Vector{Index{T}}
-    graph::Graph{LFTNNode}
+    graph::LFTNGraph{LFTNNode}
     tensors::Dict{LFTNNode, ITensor}
     orthocenter::LFTNNode
     nodesites::Dict{LFTNNode, Vector{Int}}
 end
 
-LFTN(sites::Vector{Index}, graph::Graph{LFTNNode}, tensors::Dict{LFTNNode, ITensor},
+LFTN(sites::Vector{Index}, graph::LFTNGraph{LFTNNode}, tensors::Dict{LFTNNode, ITensor},
      orthocenter::LFTNNode)::LFTN =
     LFTN(_concrete_inds("LFTN", sites), graph, tensors, orthocenter)
 
-function LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
+function LFTN(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
               tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
     nodesites = _checked_nodesites("LFTN", sites, graph, tensors, orthocenter)
     return LFTN(sites, graph, tensors, orthocenter, nodesites)
@@ -47,7 +47,8 @@ end
 #################################################################################
 
 # The sites of each node of a network given by its parts, after checking its structure
-function _checked_nodesites(fname::String, sites::Vector{<:Index}, graph::Graph{LFTNNode},
+function _checked_nodesites(fname::String, sites::Vector{<:Index},
+                            graph::LFTNGraph{LFTNNode},
                             tensors::Dict{LFTNNode, ITensor},
                             orthocenter::LFTNNode)::Dict{LFTNNode, Vector{Int}}
     if Set(keys(tensors)) != Set(graph.nodes)
@@ -96,7 +97,7 @@ Base.copy(psi::LFTN) = LFTN(Base.copy(psi.sites),
 
 #################################################################################
 
-function _nodesites(sites::Vector{<:Index}, graph::Graph{LFTNNode},
+function _nodesites(sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode},
                     tensors::Dict{LFTNNode, ITensor},
                     fname::String = "LFTN")::Dict{LFTNNode, Vector{Int}}
     if any(node -> node[1] == 0, graph.nodes)
