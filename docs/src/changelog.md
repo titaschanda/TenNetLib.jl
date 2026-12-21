@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.1
+
+No changes to the code.
+
+ - The documentation shows the logo of TenNetLib.jl in link previews (LinkedIn, Facebook and
+   others), and its description follows the README.
+ - Releases tagged by TagBot run the tests and build their documentation again.
+
 ## v1.0.0
 
 This version renames the tree tensor networks and removes old names. Code written for v0.2.3
