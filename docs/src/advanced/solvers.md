@@ -72,6 +72,7 @@ function lanczos_solver(env, phi0, time_step; kwargs...)
     return vals[1], vecs[1]
 end
 
+# ten two-site sweeps, as `dmrg!` does with `eig_solver`
 sysenv = StateEnvs(psi0, H)
 swdata = SweepData()
 for sweep = 1 : 10

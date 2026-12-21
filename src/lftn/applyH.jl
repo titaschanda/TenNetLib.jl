@@ -77,6 +77,8 @@ function applyH(P::LFTNProjPenalty, phi::AbstractLFTN; kwargs...)::AbstractLFTN
     return _add_penalty(P, phi, _applyH(P.PH, phi; kwargs...), maxdim, cutoff)
 end
 
+#################################################################################
+
 # `Hphi` plus `weight * <M|phi> |M>` for each penalty state `M` of `P`
 function _add_penalty(P::LFTNProjPenalty, phi::AbstractLFTN, Hphi::AbstractLFTN,
                       maxdim::Int, cutoff::Float64)::AbstractLFTN

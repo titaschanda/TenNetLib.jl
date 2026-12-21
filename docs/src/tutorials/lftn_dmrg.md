@@ -203,7 +203,7 @@ dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [5, 5], cutoff = 1e-12,
                          noise = [1e-3, 1e-5], noisedecay = 2.0,
                          disable_noise_after = [4, 4]))
 
-# at most 16 new states on each link
+# about 16 new states on each link
 krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 16)
 
 dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [5], cutoff = 1e-12,
@@ -214,7 +214,7 @@ psi = getpsi(sysenv)
 `extension_applyH_maxdim` is the largest bond dimension of the Krylov vectors, and
 `extension_maxdim` the largest number of states added to each link: those that carry the
 largest weight of the Krylov vectors outside the present basis. The last stage still has
-noise: the expansion added at most 16 states, and the links grow further to `maxdim` only by
+noise: the expansion added about 16 states, and the links grow further to `maxdim` only by
 the subspace expansion of the sweeps.
 
 !!! warning "Set extension_maxdim"

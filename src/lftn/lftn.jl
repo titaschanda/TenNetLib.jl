@@ -39,6 +39,8 @@ function LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
     return LFTN(sites, graph, tensors, orthocenter, nodesites)
 end
 
+#################################################################################
+
 # The sites of each node of a network given by its parts, after checking its structure
 function _checked_nodesites(fname::String, sites::Vector{<:Index}, graph::Graph{LFTNNode},
                             tensors::Dict{LFTNNode, ITensor},
@@ -46,7 +48,7 @@ function _checked_nodesites(fname::String, sites::Vector{<:Index}, graph::Graph{
     if Set(keys(tensors)) != Set(graph.nodes)
         error("`$fname()`: The nodes of the tensors and of `graph` are not the same !!")
     end
-    nodesites = _nodesites(sites, graph, tensors)
+    nodesites = _nodesites(sites, graph, tensors, fname)
     site_to_node = Dict{Int, LFTNNode}(n => node for (node, ns) in nodesites for n in ns)
     for n = 1 : length(sites)
         !haskey(site_to_node, n) && error("`$fname()`: No tensor has the site $n !!")
@@ -89,9 +91,10 @@ Base.copy(psi::LFTN) = LFTN(Base.copy(psi.sites),
 #################################################################################
 
 function _nodesites(sites::Vector{<:Index}, graph::Graph{LFTNNode},
-                    tensors::Dict{LFTNNode, ITensor})::Dict{LFTNNode, Vector{Int}}
+                    tensors::Dict{LFTNNode, ITensor},
+                    fname::String = "LFTN")::Dict{LFTNNode, Vector{Int}}
     if any(node -> node[1] == 0, graph.nodes)
-        error("`LFTN()`: The nodes `(0, n)` are reserved for the sites !!")
+        error("`$fname()`: The nodes `(0, n)` are reserved for the sites !!")
     end
     nodesites = Dict{LFTNNode, Vector{Int}}(node => Int[] for node in graph.nodes)
     for n = 1 : length(sites)

@@ -257,7 +257,7 @@ sysenv = StateEnvs(psi0, H)
 # DMRG up to a small bond dimension
 dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12), 2)
 
-# Global Subspace Expansion: at most 32 new states on each bond
+# Global Subspace Expansion: about 32 new states on each bond
 krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 32)
 
 # DMRG with the final bond dimension

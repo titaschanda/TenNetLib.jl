@@ -36,7 +36,8 @@ ProjPenalty(H, mpsv::Vector{MPS}; weight=1.0)
 ## User-defined environments
 
 Any subtype of `AbstractProjEnv` that defines the functions listed in its docstring can be used
-with `StateEnvs`, and so with every algorithm.
+with `StateEnvs`, and so with DMRG and TDVP. Noise needs the optional `noiseterm`, and Global
+Subspace Expansion the optional `applyH`.
 
 ```@docs
 AbstractProjEnv

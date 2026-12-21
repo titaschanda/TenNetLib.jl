@@ -64,10 +64,12 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
         haskey(kwargs, key) &&
             error("`dmrg!()`: `$key` must be given in `DMRGParams`, not as an option !!")
     end
+    _reject_options("dmrg!", kwargs, _gse_options,
+                    "is an option of `krylov_extend!`, which `dmrg!` does not call")
 
     outputlevel = get(kwargs, :outputlevel, 1)
     enerrgoal = get(kwargs, :energyErrGoal, nothing)
-    sweeppath::Vector{LFTNNode} = get(kwargs, :sweeppath, default_sweeppath(sysenv.psi))
+    sweeppath::Vector{LFTNNode} = get(() -> default_sweeppath(sysenv.psi), kwargs, :sweeppath)
 
     swdata = SweepData()
 
@@ -173,6 +175,7 @@ excited states, and need `weight > 0`. All other details are the same as in
 function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO},
                params::DMRGParams;
                kwargs...)::Tuple{Union{Float64, ComplexF64}, AbstractLFTN}
+    _reject_options("dmrg1", kwargs, (:weight,), "needs penalty states")
     sysenv = StateEnvs(psi0, H)
     swdata = dmrg!(sysenv, params; kwargs...)
     return swdata.energy[end], sysenv.psi

@@ -127,6 +127,8 @@ product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor) =
 _same_structure(x, y)::Bool =
     x.graph == y.graph && x.nodesites == y.nodesites && siteinds(x) == siteinds(y)
 
+#################################################################################
+
 # Checks that the environment `P` was built for a network with the structure of `psi`. A
 # user-defined environment is not checked.
 _check_env_structure(fname::String, P::AbstractLFTNProjEnv, psi::AbstractLFTN)::Nothing =
@@ -180,6 +182,8 @@ ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO) =
 Shallow copy of `ProjLFTNO`.
 """
 Base.copy(env::ProjLFTNO) = ProjLFTNO(Base.copy(env.tensors))
+
+#################################################################################
 
 function _check_env_structure(fname::String, P::ProjLFTNO, psi::AbstractLFTN)::Nothing
     if !_same_structure(P.tensors.H, psi)

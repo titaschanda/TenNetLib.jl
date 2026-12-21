@@ -25,6 +25,8 @@ function _compute_link!(env::_LinkProj, psi::AbstractLFTN,
     return nothing
 end
 
+#################################################################################
+
 # The environment of the link from `node` to `nextnode`, with the tensor `phi` at `node`
 function _link_tensor(env::_LinkProj, psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
                       phi::ITensor)::ITensor

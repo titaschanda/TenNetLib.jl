@@ -53,7 +53,7 @@ include("helpers.jl")
             @test abs(sw.energy[end] - e[1]) < ETOL
             @test sw.sweepcount == sum(dmrg_params().nsweeps)
             @test length(sw.maxtruncerr) == sw.sweepcount
-            en, psi = T.dmrg(psi0, H, dmrg_params(), ns; outputlevel = 0)
+            en, psi = TNL.dmrg(psi0, H, dmrg_params(), ns; outputlevel = 0)
             @test abs(en - e[1]) < ETOL
             sw = dmrg!(StateEnvs(psi0, H, [psi]; weight = 10.0), dmrg_params(), ns; outputlevel = 0)
             @test abs(sw.energy[end] - e[2]) < ETOL
@@ -123,6 +123,7 @@ include("helpers.jl")
     end
 
     @testset "Options and errors" begin
+        Random.seed!(1234)
         s = siteinds("S=1/2", N; conserve_qns = true)
         H = MPO(opsum(heisenberg(N)), s)
         sysenv = StateEnvs(MPS(s, neel), H)
@@ -132,6 +133,15 @@ include("helpers.jl")
         @test_throws ErrorException dmrg!(sysenv, p, 2; time_step = 0.1, outputlevel = 0)
         @test_throws ErrorException fullsweep!(sysenv, eig_solver, 2, SweepData();
                                                reverse_step = true, outputlevel = 0)
+        # exp_solver needs a time step
+        @test_throws ErrorException fullsweep!(sysenv, exp_solver, 2, SweepData();
+                                               outputlevel = 0)
+        @test_throws ErrorException dynamic_fullsweep!(sysenv, exp_solver, SweepData();
+                                                       outputlevel = 0)
+        # Options that would have no effect
+        @test_throws ErrorException dmrg!(sysenv, p, 2; extension_maxdim = 8, outputlevel = 0)
+        @test_throws ErrorException dmrg!(sysenv, p, 2; extendat = 2, outputlevel = 0)
+        @test_throws ErrorException dmrg2(MPS(s, neel), H, p; weight = 10.0, outputlevel = 0)
         @test_throws ErrorException fullsweep!(sysenv, exp_solver, 2, SweepData();
                                                time_step = -0.1im, noise = 1e-3,
                                                outputlevel = 0)

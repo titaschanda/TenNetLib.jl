@@ -80,11 +80,66 @@ end
         @test_throws ErrorException updateH!(sysenv, MPO(opsum(terms), s))
     end
 
-    @testset "Measurements on random states (qn = $qn)" for qn in (true, false)
+    @testset "A user-defined environment in DMRG and in dynamic sweeps" begin
+        Random.seed!(1234)
+        terms = heisenberg(N; J2 = 0.3)
+        s = siteinds("S=1/2", N; conserve_qns = true)
+        e, _ = exact_lowest(terms, removeqns.(s); sector = [("Sz", 0.0)])
+        P = ShiftedEnv(ProjMPO(MPO(opsum(terms), s)), 0.7)
+        p = DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-14)
+        sw = dmrg!(StateEnvs(random_mps(s, neel; linkdims = 4), P), p, 2; outputlevel = 0)
+        @test abs(sw.energy[end] - (e[1] + 0.7)) < ETOL
+        # Without applyH, no Global Subspace Expansion; the dynamic sweeps start with two-site
+        # updates instead
+        @test_throws ErrorException krylov_extend!(StateEnvs(MPS(s, neel), P); outputlevel = 0)
+        sysenv = StateEnvs(MPS(s, neel), P)
+        sw = SweepData()
+        for k = 1 : 8
+            dynamic_fullsweep!(sysenv, eig_solver, sw; maxdim = 32, cutoff = 1e-14,
+                               outputlevel = 0)
+        end
+        @test abs(sw.energy[end] - (e[1] + 0.7)) < ETOL
+        # One environment in two StateEnvs: each uses its own copy
+        Pm = ProjMPO(MPO(opsum(terms), s))
+        pA = random_mps(s, neel; linkdims = 4)
+        pB = random_mps(s, neel; linkdims = 4)
+        seA = StateEnvs(pA, Pm)
+        seB = StateEnvs(pB, Pm)
+        fullsweep!(seA, eig_solver, 2, SweepData(); maxdim = 8, outputlevel = 0)
+        @test worst_energy(seB, real(expectation(statevector(pB), terms, removeqns.(s)))) < 1e-10
+        # An environment of another number of sites
+        s6 = siteinds("S=1/2", N - 2; conserve_qns = true)
+        @test_throws ErrorException StateEnvs(MPS(s6, neel[1 : N - 2]), Pm)
+    end
+
+    @testset "Threaded loops over the terms" begin
+        Random.seed!(1234)
+        terms = heisenberg(N; J2 = 0.3)
+        s = siteinds("S=1/2", N; conserve_qns = true)
+        psi = random_mps(s, neel; linkdims = 4)
+        v = statevector(psi)
+        try
+            using_threaded_loop(true)
+            @test using_threaded_loop()
+            H = coupling_model(terms, s; chunksize = 2)
+            @test worst_energy(StateEnvs(psi, H), real(expectation(v, terms, removeqns.(s)))) <
+                  1e-10
+            @test relerr(statevector(applyH(H, psi; maxdim = typemax(Int))),
+                         exact_matrix(terms, removeqns.(s)) * v) < 1e-8
+        finally
+            using_threaded_loop(false)
+        end
+        @test !using_threaded_loop()
+    end
+
+    # 2Sz = 0, and 2Sz = 2 with one more spin up
+    @testset "Measurements on random states (qn = $qn, $(count(==("Up"), state)) up)" for
+        (qn, state) in ((true, neel), (false, neel), (true, [n <= N ÷ 2 + 1 ? "Up" : "Dn" for n = 1 : N]))
+
         Random.seed!(1234)
         s = siteinds("S=1/2", N; conserve_qns = qn)
         sd = removeqns.(s)
-        psi = random_mps(s, neel; linkdims = 6)
+        psi = random_mps(s, state; linkdims = 6)
         v = statevector(psi)
         ex(ops) = expectation(v, [(1.0, ops)], sd)
         @test maximum(abs.(measure(psi, "Sz") - [ex([("Sz", jj)]) for jj = 1 : N])) < 1e-10
@@ -145,8 +200,9 @@ end
             Hs = MPO[MPO(opsum(terms[1 : k]), s), MPO(opsum(terms[k + 1 : end]), s)]
             # A CouplingModel, and the environments of a vector of MPOs and of one MPO
             for H in (coupling_model(terms, s), StateEnvs(psi, Hs).PH,
-                      StateEnvs(psi, MPO(opsum(terms), s)).PH), maxdim in (64, typemax(Int))
-                @test relerr(statevector(applyH(H, psi; maxdim = maxdim)), ex) < 1e-8
+                      StateEnvs(psi, MPO(opsum(terms), s)).PH)
+                @test relerr(statevector(applyH(H, psi; maxdim = typemax(Int))), ex) < 1e-8
+                @test maxlinkdim(applyH(H, psi; maxdim = 4)) <= 4
             end
         end
     end

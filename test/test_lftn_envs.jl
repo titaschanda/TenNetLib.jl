@@ -43,10 +43,10 @@ end
             @test worst_energy(StateEnvs(psi, Hx), E) < 1e-10
             @test worst_energy(StateEnvs(psi, Hx, [M]; weight = 2.0), Epen) < 1e-10
         end
-        P = ShiftEnv(LFTNProjCouplingModel(psi, H), 0.7)
+        P = ShiftedTreeEnv(LFTNProjCouplingModel(psi, H), 0.7)
         @test worst_energy(StateEnvs(psi, P), E + 0.7) < 1e-10
         sysenv = StateEnvs(psi, P, [M]; weight = 2.0)
-        @test sysenv.PH isa LFTNProjPenalty{<:ShiftEnv}
+        @test sysenv.PH isa LFTNProjPenalty{<:ShiftedTreeEnv}
         @test worst_energy(sysenv, Epen + 0.7) < 1e-10
         # A penalty state with QNs for a dense network
         if !hasqns(psi)
@@ -67,6 +67,12 @@ end
         fullsweep!(seA, eig_solver, SweepData(); outputlevel = 0)
         move_center!(seA, orthocenter(pB))
         @test abs(center_energy(StateEnvs(pB, getenv(seA))) - EB) < 1e-10
+        # ... also when its center is elsewhere; the environment itself does not change
+        leaf = first(filter(n -> n != orthocenter(pB) && length(pB.graph[n]) == 1, pB.graph.nodes))
+        move_center!(seA, leaf)
+        P = getenv(seA)
+        @test abs(center_energy(StateEnvs(pB, P)) - EB) < 1e-10
+        @test P.tensors.center == leaf
         # The environment of a network with another structure is rejected
         pf = random_lftn(sq, fg, fs; linkdims = 4, qn = QN("Sz", 0))
         for P in (LFTNProjCouplingModel(pf, Hq), ProjLFTNO(pf, LFTNO(os, pf)),
@@ -125,6 +131,23 @@ end
         @test_throws ErrorException StateEnvs(pB, Hq, [pB]; weight = 0.0)
     end
 
+    @testset "Threaded loops over the terms" begin
+        Random.seed!(1234)
+        psi = random_bttn(sq; linkdims = 4, qn = QN("Sz", 0))
+        v = statevector(psi)
+        try
+            using_threaded_loop(true)
+            H = CouplingModel(os, sq; chunksize = 2)
+            @test worst_energy(StateEnvs(psi, H), real(dot(v, Hd * v))) < 1e-10
+            @test relerr(statevector(applyH(H, psi; maxdim = 256)), Hd * v) < 1e-10
+            engine = TDVPEngine(psi, H)
+            tdvpsweep!(engine, -0.05im; outputlevel = 0)
+            @test abs(getenergy(engine) - real(dot(v, Hd * v))) < 1e-8
+        finally
+            using_threaded_loop(false)
+        end
+    end
+
     @testset "applyH" begin
         Random.seed!(1234)
         psi = random_bttn(sq; linkdims = 4, qn = QN("Sz", 0))
@@ -139,8 +162,8 @@ end
               1e-10
         P = LFTNProjPenalty(psi, LFTNProjCouplingModel(psi, Hq), [M]; weight = 2.0)
         @test relerr(statevector(applyH(P, psi; maxdim = 256)), ex + 2.0 * dot(vm, v) * vm) < 1e-9
-        @test T._has_applyH(P)
-        @test !T._has_applyH(ShiftEnv(LFTNProjCouplingModel(psi, Hq), 1.0))
+        @test TNL._has_applyH(P)
+        @test !TNL._has_applyH(ShiftedTreeEnv(LFTNProjCouplingModel(psi, Hq), 1.0))
         # A long-range model on a dense fork network, with a compressed operator
         lr = long_range(N)
         pf = random_lftn(sd, fg, fs; linkdims = 4)
@@ -219,10 +242,10 @@ end
         A = ITensor(i, dag(j))
         A[i => 1, j => 1] = 1.0
         A[i => 2, j => 2] = 1.0
-        @test dim(T._gse_new_states(A, [i], 1e-12, 1, ts"Link")[2]) == 2
-        @test dim(T._gse_new_states(A, [i], 1e-12, 2, ts"Link")[2]) == 2
+        @test dim(TNL._gse_new_states(A, [i], 1e-12, 1, ts"Link")[2]) == 2
+        @test dim(TNL._gse_new_states(A, [i], 1e-12, 2, ts"Link")[2]) == 2
         A[i => 2, j => 2] = 0.5
-        @test dim(T._gse_new_states(A, [i], 1e-12, 1, ts"Link")[2]) == 1
+        @test dim(TNL._gse_new_states(A, [i], 1e-12, 1, ts"Link")[2]) == 1
         sysenv = StateEnvs(random_bttn(sq; linkdims = 4, qn = QN("Sz", 0)), Hq)
         for k = 1 : 4
             fullsweep!(sysenv, eig_solver, SweepData(); outputlevel = 0)
@@ -231,14 +254,18 @@ end
         krylov_extend!(sysenv; extension_applyH_maxdim = 16, extension_maxdim = 1, outputlevel = 0)
         @test d0 < maxlinkdim(sysenv.psi) <= d0 + 5
         # A user-defined environment without applyH
-        @test_throws ErrorException krylov_extend!(StateEnvs(psi, ShiftEnv(
+        @test_throws ErrorException krylov_extend!(StateEnvs(psi, ShiftedTreeEnv(
             LFTNProjCouplingModel(psi, Hq), 1.0)); outputlevel = 0)
     end
 
-    @testset "Measurements on random networks (qn = $qn)" for qn in (true, false)
+    @testset "Measurements on random networks ($name)" for (name, qn, mk) in
+        (("fork, QN", true, s -> random_lftn(s, fg, fs; linkdims = 6, qn = QN("Sz", 0))),
+         ("fork, dense", false, s -> random_lftn(s, fg, fs; linkdims = 6)),
+         ("BTTN, QN, 2Sz = 2, dummy index on a leaf", true,
+          s -> move_qnnode!(random_bttn(s; linkdims = 6, qn = QN("Sz", 2)), (1, 4))))
         Random.seed!(1234)
         s = qn ? sq : sd
-        psi = random_lftn(s, fg, fs; linkdims = 6, qn = QN("Sz", 0))
+        psi = mk(s)
         v = statevector(psi)
         ex(ops) = expectation(v, [(1.0, ops)], sd)
         @test maximum(abs.(measure(copy(psi), "Sz") - [ex([("Sz", jj)]) for jj = 1 : N])) < 1e-10
@@ -250,7 +277,7 @@ end
         @test abs(measure(copy(psi), [op("Sx", sd[1]), op("Sx", sd[6])]) -
                   ex([("Sx", 1), ("Sx", 6)])) < 1e-10
         # Entropy and spectrum at every link, from the Schmidt values of the vector
-        for link in T._lftn_links(psi)
+        for link in TNL._lftn_links(psi)
             A = side_sites(psi, link)
             p = schmidt_weights(v, sd, A)
             @test abs(entropy(copy(psi), link) - entropy_of(p)) < 1e-10
@@ -258,10 +285,12 @@ end
                   1e-10
             spec = sort(bond_spectrum(copy(psi), link); rev = true)
             @test norm(spec - p[1 : length(spec)]) < 1e-10
-            if qn
-                w = charge_weights(v, sd, A, spin_charge)
+            # The charges of the sites on the side of `link.first`, for both orientations
+            qn || continue
+            for l in (link, LFTNLink(link.second, link.first))
+                w = charge_weights(v, sd, side_sites(psi, l), spin_charge)
                 wb = Dict{Int, Float64}()
-                for (q, e) in bond_spectrum(copy(psi), link; by_charge = true)
+                for (q, e) in bond_spectrum(copy(psi), l; by_charge = true)
                     wb[val(q, "Sz")] = get(wb, val(q, "Sz"), 0.0) + sum(e)
                 end
                 @test all(abs(get(wb, q, 0.0) - x) < 1e-10 for (q, x) in w)
@@ -271,7 +300,6 @@ end
         S = entropy(copy(psi))
         @test length(S) == length(psi.graph.nodes) - 1
         link = first(keys(S))
-        @test S[LFTNLink(link.second, link.first)] == S[link]
         @test length(bond_spectrum(copy(psi))) == length(S)
         @test_throws ErrorException entropy(copy(psi), LFTNLink((1, 1), (3, 1)))
         @test_throws ErrorException entropy(copy(psi), LFTNLink((0, 1), (1, 1)))
@@ -302,7 +330,7 @@ end
         Random.seed!(1234)
         psi = random_bttn(sq; linkdims = 2, qn = QN("Sz", 0))
         krylov_extend!(psi, Hq; extension_applyH_maxdim = 16, extension_maxdim = 4)
-        links = T._lftn_links(psi)
+        links = TNL._lftn_links(psi)
         ranks = [count(>(1e-20), bond_spectrum(copy(psi), l)) for l in links]
         v = statevector(psi)
         entropy(psi)
@@ -353,6 +381,13 @@ end
         @test_throws ErrorException dmrg1(psi0, Hq, p1; sweeppath = [(9, 9)], outputlevel = 0)
         @test_throws ErrorException fullsweep!(StateEnvs(psi0, Hq), eig_solver, SweepData();
                                                time_step = 0.1, outputlevel = 0)
+        @test_throws ErrorException fullsweep!(StateEnvs(psi0, Hq), exp_solver, SweepData();
+                                               outputlevel = 0)
+        # Options that would have no effect
+        @test_throws ErrorException dmrg1(psi0, Hq, p1; extension_maxdim = 8, outputlevel = 0)
+        @test_throws ErrorException dmrg1(psi0, Hq, p1; weight = 10.0, outputlevel = 0)
+        @test_throws ErrorException tdvpsweep!(TDVPEngine(psi0, Hq), -0.1im; extension_maxdim = 8,
+                                               outputlevel = 0)
         @test_throws ErrorException measure(psi0, [op("Sz", siteinds("S=1/2", 1)[1])])
         @test_logs (:warn, r"without noise") match_mode=:any dmrg1(psi0, Hq,
                                                                    P(maxdim = [16], nsweeps = [1]);

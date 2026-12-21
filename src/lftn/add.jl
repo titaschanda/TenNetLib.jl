@@ -64,6 +64,8 @@ function _bra_network(fname::String, y::AbstractLFTN,
     return y
 end
 
+#################################################################################
+
 function _check_same_qns(fname::String, x::AbstractLFTN, y::AbstractLFTN)::Nothing
     if hasqns(x) != hasqns(y)
         error("`$fname()`: The networks must both have QNs or both be dense !!")

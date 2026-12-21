@@ -99,7 +99,9 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                     kwargs...)::Union{Float64, ComplexF64}
 
     _check_options("fullsweep!", solver, kwargs, _lftn_options)
-    sweeppath::Vector{LFTNNode} = get(kwargs, :sweeppath, default_sweeppath(sysenv.psi))
+    _reject_options("fullsweep!", kwargs, _gse_options,
+                    "is an option of `krylov_extend!`, which `fullsweep!` does not call")
+    sweeppath::Vector{LFTNNode} = get(() -> default_sweeppath(sysenv.psi), kwargs, :sweeppath)
     if !issetequal(sysenv.psi.graph.nodes, Set(sweeppath)) || !allunique(sweeppath)
         error(string("`fullsweep!()`: `sweeppath` must contain every node of the network once ",
                      "and no other node !!"))

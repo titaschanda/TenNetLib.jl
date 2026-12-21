@@ -204,10 +204,10 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
         haskey(kwargs, key) &&
             error("`dmrg!()`: `$key` must be given in `DMRGParams`, not as an option !!")
     end
-    for key in (:extendat, :eigthreshold, :dynamic_threshold)
-        haskey(kwargs, key) &&
-            error("`dmrg!()`: `$key` is an option of the dynamic sweeps only !!")
-    end
+    _reject_options("dmrg!", kwargs, (:extendat, :eigthreshold, :dynamic_threshold),
+                    "is an option of the dynamic sweeps only")
+    _reject_options("dmrg!", kwargs, _gse_options,
+                    "is an option of `krylov_extend!`, which `dmrg!` does not call")
 
     outputlevel = get(kwargs, :outputlevel, 1)
     enerrgoal = get(kwargs, :energyErrGoal, nothing)
@@ -290,6 +290,7 @@ end
 
 function dmrg(psi0::MPS, H::T, params::DMRGParams, nsite::Int;
               kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS} where T <: Union{MPO, Vector{MPO}, CouplingModel}
+    _reject_options("dmrg", kwargs, (:weight,), "needs penalty states")
     sysenv = StateEnvs(psi0, H)
     swdata = dmrg!(sysenv, params, nsite; kwargs...)
     return swdata.energy[end], sysenv.psi

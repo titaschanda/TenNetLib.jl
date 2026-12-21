@@ -51,20 +51,24 @@ end
 
 #################################################################################
 
-# Largest dimension of the links before the reduction to `linkdims`. A combiner multiplies the
-# dimensions of the blocks of the legs it combines: the links of a node but one (all of them
-# if the node has sites, one of which can be left out instead) and its sites. The cap keeps
-# these products within an `Int` at every node. At most 2^30.
-function _qn_link_cap(sites::Vector{<:Index}, graph::Graph{LFTNNode},
-                      site_to_node::Dict{Int, LFTNNode})::Int
-    bits = 30
-    for node in graph.nodes
-        nodesites = [n for (n, x) in site_to_node if x == node]
-        sitebits = sum(n -> log2(dim(sites[n])), nodesites; init = 0.0)
-        numlinks = isempty(nodesites) ? max(1, length(graph[node]) - 1) : length(graph[node])
-        bits = min(bits, floor(Int, (62 - sitebits) / max(1, numlinks)))
-    end
-    return 1 << max(bits, 0)
+# Largest dimension of the link between `node1` and `node2` before the reduction to
+# `linkdims`. A combiner multiplies the dimensions of the blocks of the legs it combines: the
+# links of a node but one (all of them if the node has sites, one of which can be left out
+# instead) and its sites. The cap of a link is that of the node, of the two, where these
+# products are largest, so that they stay within an `Int` at every node. At most 2^30.
+_qn_link_cap(sites::Vector{<:Index}, graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
+             node1::LFTNNode, node2::LFTNNode)::Int =
+    min(_qn_node_cap(sites, graph, site_to_node, node1),
+        _qn_node_cap(sites, graph, site_to_node, node2))
+
+#################################################################################
+
+function _qn_node_cap(sites::Vector{<:Index}, graph::Graph{LFTNNode},
+                      site_to_node::Dict{Int, LFTNNode}, node::LFTNNode)::Int
+    sitesofnode = [n for (n, x) in site_to_node if x == node]
+    sitebits = sum(n -> log2(dim(sites[n])), sitesofnode; init = 0.0)
+    numlinks = isempty(sitesofnode) ? max(1, length(graph[node]) - 1) : length(graph[node])
+    return 1 << clamp(floor(Int, (62 - sitebits) / max(1, numlinks)), 0, 30)
 end
 
 #################################################################################
@@ -226,12 +230,13 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::Gra
     center_node = find_eccentric_central_node(graph, collect(values(site_to_node)))
     bfs_path = nodes_from_bfs(graph, center_node; reverse=true)
 
-    qncap = hasqns(sites) ? _qn_link_cap(sites, graph, site_to_node) : linkdims
     for node in bfs_path[begin:end-1]
         nextnode = nextnode_in_path(graph, node, center_node)
         # With QNs, the links start with all the sectors, and are reduced to `linkdims` below
         nextind = combineinds(inds[node];
-                              maxdim = qncap,
+                              maxdim = hasqns(sites) ?
+                                  _qn_link_cap(sites, graph, site_to_node, node, nextnode) :
+                                  linkdims,
                               tags = "Link,n=$(node[1])_$(node[2])")
         push!(inds[node], dag(nextind))
         push!(inds[nextnode], nextind)

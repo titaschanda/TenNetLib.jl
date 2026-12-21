@@ -102,4 +102,11 @@ needs changes where it uses trees or the removed names below.
    both reject a network with QNs but without its dummy QN index.
  - The sum of a network with QNs and a dense one raises a clear error.
  - `dmrg!` rejects the options of the dynamic sweeps (`extendat`, `eigthreshold`,
-   `dynamic_threshold`), which it ignored.
+   `dynamic_threshold`) and of the Global Subspace Expansion, which it ignored; `dmrg1` and
+   `dmrg2` reject `weight` without penalty states; `tdvpsweep!` with `nsite = 1` or `2`
+   rejects the options of the dynamic sweeps.
+ - `exp_solver` without a `time_step` failed deep inside the update; it now raises an error.
+ - `StateEnvs` and `updateH!` copy a given environment, so that two `StateEnvs` built from the
+   same environment no longer share its environments.
+ - `krylov_extend!` of an MPS with an environment that does not define `applyH` raises a clear
+   error.

@@ -128,8 +128,9 @@ middle, and $\langle\psi|$ at the bottom.
    [time evolution on loop-free networks](tutorials/lftn_tdvp.md) and
    [fermions](tutorials/fermions.md).
  - The how-to guides answer single questions: [choosing the parameters](howto/parameters.md),
-   [writing Hamiltonians](howto/operators.md), [tasks with MPS](howto/mps.md) and
-   [tasks with loop-free networks](howto/lftn.md).
+   [writing Hamiltonians](howto/operators.md), [tasks with MPS](howto/mps.md),
+   [tasks with loop-free networks](howto/lftn.md) and
+   [MPS and loop-free networks side by side](howto/side_by_side.md).
  - The advanced topics describe the [layers of abstraction](advanced/layers.md),
    [environments](advanced/environments.md),
    [operators and their application](advanced/operators.md), [solvers](advanced/solvers.md)

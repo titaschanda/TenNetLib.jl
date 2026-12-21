@@ -179,7 +179,7 @@ following functions on it:
 | `position!(P, psi, pos)` | before each update at `pos` | compute the environments needed at `pos` |
 | `product(P, v)` | many times in each update | return $H_{\mathrm{eff}}\, v$ |
 | `invalidate_env!(P, first, last)` | after the tensors of sites `first:last` change | discard the environments that contain them |
-| `nsite(P)`, `set_nsite!(P, n)` | when switching between one- and two-site updates | give or set the number of sites of an update |
+| `nsite(P)`, `set_nsite!(P, n)` | when switching between one- and two-site updates, and to zero sites in the backward steps of one-site and dynamic TDVP | give or set the number of sites of an update: `2`, `1` or `0` |
 | `length(P)`, `copy(P)` | when a `StateEnvs` is built or copied | give the number of sites, and copy |
 | `noiseterm(P, phi, ortho)` | in DMRG with noise | return the noise term (optional) |
 | [`applyH(P, phi)`](@ref applyH(::ProjMPO, ::MPS)) | in Global Subspace Expansion | return $H\vert\phi\rangle$ for a whole MPS (optional) |

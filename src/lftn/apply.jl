@@ -198,8 +198,8 @@ the result as a new network of the same type and structure. As in ITensors, `app
 same function as `product`.
 
 A gate is an `ITensor` with the indices `s'` and `s` of each site it acts on, e.g.,
-`op("S+", sites, 2) * op("S-", sites, 6)` or `op("Sz", sites, 1) * op("Sz", sites, 9)`. Its sites can be on any
-nodes. The gate is applied to the smallest subtree that holds all its sites:
+`op("S+", sites, 2) * op("S-", sites, 6)` or `op("Sz", sites, 1) * op("Sz", sites, 9)`. Its
+sites can be on any nodes. The gate is applied to the smallest subtree that holds all its sites:
  1. The orthogonality center is moved to the node of the subtree nearest to it.
  2. The gate is split by SVDs into one small tensor on each node of the subtree, as an `MPO`
     is made from a gate. Each node of the subtree is multiplied by its piece.

@@ -45,6 +45,25 @@ linkdims_of(psi::AbstractLFTN) =
         @test linkdims_of(getpsi(engine)) == linkdims_of(psi)
     end
 
+    @testset "Second order in the time step, with truncated bonds" begin
+        # The error with respect to a run with a much smaller step falls by 4 when the step is
+        # halved; the bonds are truncated, so the evolution is not exact
+        Random.seed!(1234)
+        psi0 = normalize!(random_bttn(sq; linkdims = 3, qn = QN("Sz", 0)))
+        function evolve(d)
+            engine = TDVPEngine(psi0, Hq)
+            for k = 1 : round(Int, 0.4 / d)
+                tdvpsweep!(engine, -im * d; outputlevel = 0)
+            end
+            return statevector(getpsi(engine))
+        end
+        ref = evolve(0.4 / 64)
+        e1 = norm(evolve(0.1) - ref)
+        e2 = norm(evolve(0.05) - ref)
+        @test 3.5 < e1 / e2 < 4.6
+        @test norm(ref - exp(-0.4im * Hd) * statevector(psi0)) > 0.01
+    end
+
     @testset "Global Subspace Expansion, then evolution" begin
         Random.seed!(1234)
         engine = TDVPEngine(random_bttn(sq; linkdims = 2, qn = QN("Sz", 0)), Hq)

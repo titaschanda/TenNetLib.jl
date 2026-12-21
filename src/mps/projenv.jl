@@ -10,7 +10,8 @@ subtypes of `AbstractProjMPO` from ITensorMPS.jl.
 A new environment `P::MyEnv`, where `MyEnv <: AbstractProjEnv`, must define the following
 methods:
  - `Base.length(P)`, `Base.copy(P)`.
- - `nsite(P)`, `set_nsite!(P, nsite::Int)`.
+ - `nsite(P)`, `set_nsite!(P, nsite::Int)`, for `nsite` equal to `1` and `2` and, for one-site
+   and dynamic TDVP, `0`: the backward steps of TDVP act on the bond between two sites.
  - `position!(P, psi::MPS, pos::Int)`: Compute the environments at `pos`.
  - `product(P, v::ITensor)`: matrix-vector product.
  - `invalidate_env!(P, first::Int, last::Int)`: Discard the environments that contain any of

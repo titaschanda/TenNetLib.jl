@@ -9,9 +9,11 @@ include("helpers.jl")
 
         Random.seed!(1234)
         N = 8
-        terms = heisenberg(N; J2 = 0.2)
+        # A field on one site splits the multiplets, so that the levels are not degenerate
+        terms = heisenberg_field(N)
         s = siteinds("S=1/2", N; conserve_qns = qn)
-        e, _ = exact_lowest(terms, removeqns.(s); sector = qn ? [("Sz", 0.0)] : [], nev = 3)
+        e, _ = exact_lowest(terms, removeqns.(s); sector = qn ? [("Sz", 0.0)] : [], nev = 4)
+        @test minimum(diff(e)) > 1e-3
         H = form == "LFTNO" ? BTTNO(opstrings(terms), s) : coupling_model(terms, s)
         states = AbstractLFTN[]
         for k = 1 : 3

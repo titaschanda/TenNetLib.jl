@@ -317,7 +317,7 @@ function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
         error("`tdvpsweep!()`: `solver` must be `exp_solver` !!")
     end
 
-    _check_options("tdvpsweep!", solver, kwargs)
+    _check_options("tdvpsweep!", solver, kwargs; pairing = false)
     _check_tdvp_options(kwargs)
 
     if nsite == "dynamic"
@@ -333,6 +333,9 @@ function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
                          "or `nsite == 1`. Call `krylov_extend!(engine)` for a Global Subspace ",
                          "Expansion !!"))
         end
+        _reject_options("tdvpsweep!", kwargs,
+                        (:eigthreshold, :dynamic_threshold, _gse_options...),
+                        "is an option of `nsite = \"dynamic\"` only")
 
         fullsweep!(engine.sysenv, solver, nsite, engine.swdata;
                    time_step = 0.5 * time_step,

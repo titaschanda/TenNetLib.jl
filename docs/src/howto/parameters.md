@@ -125,8 +125,8 @@ first sweep.
    largest bond dimension of each Krylov vector;
  - `extension_cutoff` (default `1e-7`): the largest total weight of the Krylov vectors that
    may be left out at each bond;
- - `extension_maxdim` (default: no limit): the largest number of states added to each bond.
-   With QNs, a group of degenerate states is never split.
+ - `extension_maxdim` (default: no limit): the number of states added to each bond. A group of
+   degenerate states is never split, so a few more or fewer states can be added.
 
 Without `extension_maxdim`, a bond can grow by up to about `extension_krylovdim` times
 `extension_applyH_maxdim` states before the next truncation, and the next sweeps become

@@ -42,7 +42,7 @@ can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment that defines
 """
 function krylov_extend!(psi::AbstractLFTN, H; kwargs...)
 
-    _check_options("krylov_extend!", exp_solver, kwargs, _lftn_options)
+    _check_options("krylov_extend!", exp_solver, kwargs, _lftn_options; pairing = false)
 
     extension_krylovdim::Int = get(kwargs, :extension_krylovdim, 3)
     extension_applyH_cutoff::Float64 = get(kwargs, :extension_applyH_cutoff,
@@ -71,7 +71,7 @@ function krylov_extend!(psi::AbstractLFTN, H; kwargs...)
                          cutoff = extension_applyH_cutoff,
                          operator_cutoff = extension_applyH_operator_cutoff)
         norm(phi) == 0.0 && break
-        push!(phis, normalize!(phi))
+        push!(phis, (1 / norm(phi)) * phi)
     end
     length(phis) == 0 && return nothing
     _krylov_addbasis!(psi, phis, extension_cutoff, extension_maxdim)
@@ -96,14 +96,14 @@ The options of [`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref), and
     sysenv = StateEnvs(psi0, H)
     dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12,
                              noise = [1e-3, 1e-5], disable_noise_after = [3, 3]))
-    # at most 16 more states on each link
+    # about 16 more states on each link
     krylov_extend!(sysenv; extension_applyH_maxdim = 32, extension_maxdim = 16)
     dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12,
                              noise = [1e-5], disable_noise_after = [2]))
 """
 function krylov_extend!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}; kwargs...)::Nothing
 
-    _check_options("krylov_extend!", exp_solver, kwargs, _lftn_options)
+    _check_options("krylov_extend!", exp_solver, kwargs, _lftn_options; pairing = false)
     _has_applyH(sysenv.PH) ||
         error("`krylov_extend!()`: The environment does not define `applyH` !!")
 

@@ -12,12 +12,13 @@ include("helpers.jl")
         Random.seed!(1234)
         s = siteinds(sitetype, N; conserve_qns = qn, sitekw...)
         sd = removeqns.(s)
-        e, v = exact_lowest(terms, sd; sector = qn ? sector : [])
+        e, v = exact_lowest(terms, sd; sector = qn ? sector : [], nev = 2)
         en, psi = ground_state(random_bttn(s; linkdims = 4, qn = qnval), coupling_model(terms, s))
         @test abs(en - e[1]) < ETOL
         @test isreal(en)
         @test orthocenter(psi) in getgraph(psi).nodes
-        qn && @test fidelity(statevector(psi), v[:, 1]) > 1 - 1e-6
+        # The same state, if the ground state is not degenerate
+        e[2] - e[1] > 1e-6 && @test fidelity(statevector(psi), v[:, 1]) > 1 - 1e-6
     end
 
     @testset "Other sectors and models" begin

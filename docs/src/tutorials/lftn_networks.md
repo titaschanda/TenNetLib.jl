@@ -53,8 +53,8 @@ site_to_node = Dict(1 => (1, 1), 2 => (1, 1),
                  7 => (2, 2), 8 => (2, 2), 9 => (2, 2))
 ```
 
-Here the node `(2, 1)` carries no site. A valid structure has no loops, puts every site on
-exactly one node, and has at least one site on every leaf (a leaf without sites would only
+Here the node `(2, 1)` carries no site. A valid structure is connected and has no loops, puts
+every site on exactly one node, and has at least one site on every leaf (a leaf without sites would only
 add a redundant tensor). The labels `(0, n)` are reserved for internal use.
 
 Once a network is built, [`sitenode(psi, n)`](@ref sitenode) returns the node of site `n`,

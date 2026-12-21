@@ -60,7 +60,7 @@ include("helpers.jl")
             tdvpsweep!(engine, -im * dt; nsite = 2, maxdim = 64, cutoff = 1e-12, outputlevel = 0)
             v = exp(-im * dt * exact_matrix(heisenberg_field(N; h = h), sd)) * v
         end
-        @test norm(statevector(getpsi(engine)) - v) < 1e-3
+        @test norm(statevector(getpsi(engine)) - v) < 3e-4
     end
 
     @testset "Penalty states" begin
@@ -112,6 +112,10 @@ include("helpers.jl")
                                                reverse_step = false, outputlevel = 0)
         @test_throws ErrorException tdvpsweep!(engine, -im * dt; nsite = 2, time_step = 0.1,
                                                outputlevel = 0)
+        @test_throws ErrorException tdvpsweep!(engine, -im * dt; nsite = 2,
+                                               dynamic_threshold = 1e-6, outputlevel = 0)
+        @test_throws ErrorException tdvpsweep!(engine, -im * dt; nsite = 1,
+                                               extension_maxdim = 4, outputlevel = 0)
         @test sweepcount(engine) == 0
         @test_throws ErrorException tdvpsweep!(engine, -im * dt; nsite = 2, noise = 1e-4,
                                                outputlevel = 0)

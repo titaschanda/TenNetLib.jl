@@ -19,6 +19,7 @@ end
 @testset "Loop-free networks" begin
 
     @testset "Ready-made graphs and building blocks" begin
+        Random.seed!(1234)
         g, sn = binary_tree_graph(8; topsites = 2)
         @test g[(3, 1)] == Set([(2, 1), (2, 2)]) && !isneighbor(g, (2, 1), (2, 2))
         @test sn[9] == sn[10] == (3, 1)
@@ -61,6 +62,18 @@ end
         @test_throws ErrorException chain_graph(1)
         @test_throws ErrorException binary_tree_graph(8; topsites = -1)
 
+        # Lookups in graphs and networks
+        g, sn = binary_tree_graph(8)
+        @test getnodes(g) == g.nodes && getnodes(g) !== g.nodes
+        dist, parent = bfs(g, (1, 1))
+        @test dist[(1, 1)] == 0 && dist[(2, 1)] == 1 && dist[(1, 4)] == 3
+        @test parent[(2, 1)] == (1, 1)
+        @test nextnode_in_path(g, (1, 1), (1, 4)) == (2, 1)
+        @test nextnode_in_path(g, (1, 1), (1, 4), 2) == (2, 2)
+        psi = random_bttn(siteinds("S=1/2", 8); linkdims = 2)
+        @test issetequal(findnodes(psi, siteinds(psi)[1 : 4]), unique(sitenodes(psi, 1 : 4)))
+        @test length(unique(sitenodes(psi, 1 : 4))) == 2
+
         # Default binary trees: three legs per node; the sweep path visits each node once,
         # each node after a neighbor
         for N = 4 : 40
@@ -88,11 +101,18 @@ end
                 @test abs(norm(statevector(p)) - 1) < 1e-10
                 @test maxlinkdim(p) <= ld
                 @test orthocenter(p) in p.graph.nodes
-                if !isnothing(ok)
-                    # Every weight in the sector of the network
+                # Every weight in the sector of the network
+                if isnothing(ok)
+                    sde = removeqns.(se)
+                    w = charge_weights(statevector(p), sde, collect(1 : 6), electron_number)
+                    @test abs(get(w, 6, 0.0) - 1) < 1e-10
+                    w = charge_weights(statevector(p), sde, collect(1 : 6), electron_spin)
+                    @test abs(get(w, 0, 0.0) - 1) < 1e-10
+                    @test TNL._global_qn(p) == QN(("Nf", 6, -1), ("Sz", 0))
+                else
                     w = charge_weights(statevector(p), removeqns.(sq), collect(1 : N), spin_charge)
                     @test abs(get(w, val(ok, "Sz"), 0.0) - 1) < 1e-10
-                    @test T._global_qn(p) == ok
+                    @test TNL._global_qn(p) == ok
                 end
             end
         end
@@ -117,24 +137,30 @@ end
                                                 Dict(jj => (jj <= 4 ? (0, 1) : (1, 1))
                                                      for jj = 1 : N);
                                                 linkdims = 4, qn = QN("Sz", 0))
-        # The cap of the links before the reduction to linkdims: the product of the caps
-        # of all the links of a node (but one, without sites) and of its sites fits in an Int
+        # The cap of each link before the reduction to linkdims: at every node, the product of
+        # the caps of its links (all but the smallest, for a node without sites) and of its
+        # site dimensions fits in an Int
         for (g, sn) in (star_graph([31, 31, 31, 31]), fork_graph([20, 20, 20]),
                         star_graph([3, 3, 3]; centersites = 3))
             for sitetype in ("S=1/2", "Electron")
                 s = siteinds(sitetype, length(sn); conserve_qns = true)
-                cap = big(T._qn_link_cap(s, g, sn))
                 for node in g.nodes
                     sitedims = prod(big(dim(s[n])) for (n, x) in sn if x == node; init = big(1))
-                    @test cap^length(g[node]) * sitedims < typemax(Int) ||
-                          (sitedims == 1 && cap^(length(g[node]) - 1) < typemax(Int))
+                    caps = sort([big(TNL._qn_link_cap(s, g, sn, node, x)) for x in g[node]])
+                    linkprod = sitedims == 1 ? prod(caps[2 : end]; init = big(1)) : prod(caps)
+                    @test linkprod * sitedims < typemax(Int)
                 end
             end
         end
+        # A node of degree four limits only its own links
         g, sn = star_graph([31, 31, 31, 31])
-        @test T._qn_link_cap(siteinds("S=1/2", length(sn); conserve_qns = true), g, sn) == 1 << 20
+        s = siteinds("S=1/2", length(sn); conserve_qns = true)
+        center = only(filter(n -> length(g[n]) == 4, g.nodes))
+        @test TNL._qn_link_cap(s, g, sn, center, first(g[center])) == 1 << 20
+        leaf = first(filter(n -> length(g[n]) == 1, g.nodes))
+        @test TNL._qn_link_cap(s, g, sn, leaf, only(g[leaf])) == 1 << 30
         g, sn = binary_tree_graph(N)
-        @test T._qn_link_cap(sq, g, sn) == 1 << 30
+        @test TNL._qn_link_cap(sq, g, sn, (1, 1), (2, 1)) == 1 << 30
     end
 
     @testset "Types and lookups (qn = $qn)" for qn in (true, false)
@@ -179,6 +205,7 @@ end
     end
 
     @testset "The LFTN constructor checks the structure" begin
+        Random.seed!(1234)
         s = siteinds("S=1/2", 8; conserve_qns = true)
         psi = random_bttn(s; linkdims = 2, qn = QN("Sz", 0))
         p = LFTN(psi.sites, copy(psi.graph), copy(psi.tensors), orthocenter(psi))

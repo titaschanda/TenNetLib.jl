@@ -62,7 +62,8 @@ function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node
                           svd_alg::String = "divide_and_conquer",
                           kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
 
-    _check_options("update_position!", solver, kwargs, _lftn_options)
+    _check_options("update_position!", solver, (; kwargs..., time_step = time_step),
+                   _lftn_options)
 
     truncerr = position!(sysenv, node;
                          normalize=normalize,

@@ -8,8 +8,8 @@
 
 Constructors of the `StateEnvs` for a loop-free tensor network. `H` can be a
 `CouplingModel`, an `LFTNO` or `BTTNO` (with the structure of `psi`), or any environment of
-type `AbstractLFTNProjEnv`, which is used after its environments are discarded (they may be
-those of another network).
+type `AbstractLFTNProjEnv`, of which a copy is used, without the environments it may hold of
+another network.
 `Ms` are the penalty states used for excited states. Each term in the `CouplingModel` is
 contracted in parallel if threading is enabled.
 
@@ -35,9 +35,15 @@ _lftn_projenv(psi::AbstractLFTN, H::AbstractLFTNO) = ProjLFTNO(psi, H)
 
 _lftn_projenv(psi::AbstractLFTN, H::AbstractLFTNProjEnv) = H
 
-function _discard_envs!(P::AbstractLFTNProjEnv, psi::AbstractLFTN)::AbstractLFTNProjEnv
-    _check_env_structure("StateEnvs", P, psi)
+#################################################################################
+
+# A copy of the environment `P`, without the environments that it may hold of another network
+function _fresh_env(fname::String, P::AbstractLFTNProjEnv,
+                    psi::AbstractLFTN)::AbstractLFTNProjEnv
+    _check_env_structure(fname, P, psi)
+    P = copy(P)
     invalidate_env!(P)
+    hasnode(psi, orthocenter(psi)) && position!(P, psi, orthocenter(psi))
     return P
 end
 
@@ -204,8 +210,7 @@ function _replace_env!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, PH::AbstractLFT
     end
     # An environment given by the user may already hold environments of another state, or
     # have its center elsewhere
-    _check_env_structure("updateH!", PH, sysenv.psi)
-    invalidate_env!(PH)
+    PH = _fresh_env("updateH!", PH, sysenv.psi)
     position!(PH, sysenv.psi, orthocenter(sysenv.psi))
     sysenv.PH = PH
     return sysenv

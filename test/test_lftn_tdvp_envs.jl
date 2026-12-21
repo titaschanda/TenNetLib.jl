@@ -25,7 +25,7 @@ include("helpers.jl")
                                        (p, LFTNO(os, p), Hd))),
          ("BTTN, QN, user environment", () -> (p = random_bttn(sq; linkdims = 16,
                                                                qn = QN("Sz", 0));
-                                               (p, ShiftEnv(LFTNProjCouplingModel(p, Hq), 0.7),
+                                               (p, ShiftedTreeEnv(LFTNProjCouplingModel(p, Hq), 0.7),
                                                 Hd + 0.7I))),
          ("BTTN, QN, penalty state", () -> begin
               p = random_bttn(sq; linkdims = 16, qn = QN("Sz", 0))

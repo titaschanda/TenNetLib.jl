@@ -570,7 +570,7 @@ any environment that defines `applyH`.
 """
 function krylov_extend!(psi::MPS, H; kwargs...)
 
-    _check_options("krylov_extend!", exp_solver, kwargs)
+    _check_options("krylov_extend!", exp_solver, kwargs; pairing = false)
 
     extension_krylovdim::Int = get(kwargs, :extension_krylovdim, 3)
     extension_applyH_cutoff::Float64 = get(kwargs, :extension_applyH_cutoff,
@@ -587,6 +587,7 @@ function krylov_extend!(psi::MPS, H; kwargs...)
     end
 
     P = _projenv(H)
+    _has_applyH(P) || error("`krylov_extend!()`: The environment does not define `applyH` !!")
     phis = MPS[]
 
     for ii = 1 : extension_krylovdim
@@ -633,14 +634,14 @@ updates (`nsite = 2`).
     sysenv = StateEnvs(psi0, H)
     # DMRG up to a small bond dimension
     dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12), 2)
-    # expansion, to leave a local minimum: at most 32 more states on each bond
+    # expansion, to leave a local minimum: about 32 more states on each bond
     krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 32)
     # DMRG with the final bond dimension
     dmrg!(sysenv, DMRGParams(; maxdim = [64, 128], nsweeps = [4, 4], cutoff = 1e-12), 2)
 """
 function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)::Nothing
 
-    _check_options("krylov_extend!", exp_solver, kwargs)
+    _check_options("krylov_extend!", exp_solver, kwargs; pairing = false)
     _has_applyH(sysenv.PH) ||
         error("`krylov_extend!()`: The environment does not define `applyH` !!")
 

@@ -38,16 +38,28 @@ end
         @test length(removeIdsZeros(os)) == 3
         merged = mergeterms(removeIdsZeros(os))
         @test length(merged) == 2
-        @test any(t -> T.operators(t) == ["S+" => 1, "S-" => 2] && T.coefficient(t) == 1.0,
+        @test any(t -> TNL.operators(t) == ["S+" => 1, "S-" => 2] && TNL.coefficient(t) == 1.0,
                   merged)
         @test minsite(first(os)) == 1 && maxsite(first(os)) == 2
         add!(os, 2.0, ["Sz" => 4])
-        @test T.coefficient(os[end]) == 2.0
+        @test TNL.coefficient(os[end]) == 2.0
         @test_throws ErrorException add!(OpStrings(), 1.0, Pair{String, Int}[])
         # Real coefficients stored as complex give real tensors
         s = siteinds("S=1/2", 4)
         @test eltype(first(values(coupling_model(heisenberg(4), s)[1]))) == Float64
         @test_throws InexactError add!(OpStrings{Float64}(), 1.0im, ["Sz" => 1])
+        # Identities are removed
+        t = first(opstrings([(2.0, [("Id", 1), ("Sz", 2)])]))
+        @test TNL.operators(removeIds(t)) == ["Sz" => 2] && TNL.coefficient(removeIds(t)) == 2.0
+        # Jordan-Wigner strings: the operators in the order of their sites, with the sign of
+        # the exchange of two fermionic operators
+        sf = siteinds("Fermion", 4)
+        phase, ops = bosonize(["C" => 3, "Cdag" => 1], sf)
+        @test phase == -1 && issorted(last.(ops))
+        phase, ops = bosonize(["Cdag" => 1, "C" => 3], sf)
+        @test phase == 1
+        phase, ops = bosonize(["Sz" => 3, "Sz" => 1], siteinds("S=1/2", 4))
+        @test phase == 1 && ops == ["Sz" => 1, "Sz" => 3]
     end
 
     @testset "MPO from OpStrings, against OpSum" begin
@@ -184,21 +196,21 @@ end
     @testset "Index utilities and contraction order" begin
         s = siteinds("S=1/2", 4; conserve_qns = true)
         for md = 1 : 6
-            @test dim(T.combineinds(s; maxdim = md)) <= md
-            @test dim(T.indexintersection(s[1 : 3], s[2 : 4]; maxdim = md)) <= md
-            @test dim(T.indexintersection(s[1 : 2], dag.(s[3 : 4]); maxdim = md)) <= md
+            @test dim(TNL.combineinds(s; maxdim = md)) <= md
+            @test dim(TNL.indexintersection(s[1 : 3], s[2 : 4]; maxdim = md)) <= md
+            @test dim(TNL.indexintersection(s[1 : 2], dag.(s[3 : 4]); maxdim = md)) <= md
         end
         # Without maxdim, every common sector is kept in full
-        @test dim(T.indexintersection(s[1 : 2], s[3 : 4])) == 4
+        @test dim(TNL.indexintersection(s[1 : 2], s[3 : 4])) == 4
         sd = siteinds("S=1/2", 4)
-        @test dim(T.combineinds(sd; maxdim = 3, maxqnblocks = 2)) == 3
+        @test dim(TNL.combineinds(sd; maxdim = 3, maxqnblocks = 2)) == 3
         # Capping QN blocks: in proportion, at least one state each; the kept QN first
         blocks = [QN("Sz", 2) => 1, QN("Sz", 0) => 6, QN("Sz", -2) => 3]
-        @test sum(last, T._cap_blockdims(blocks, 5)) <= 5
-        @test all(x -> x.second >= 1, T._cap_blockdims(blocks, 5))
-        @test first.(T._cap_blockdims(blocks, 2, QN("Sz", 2))) == [QN("Sz", 2), QN("Sz", 0)]
-        @test T._degenerate_group_end([1.0, 1.0, 0.5], 1) == 2
-        @test T._gse_cutoff(0.0, 100) > 0.0 && T._gse_cutoff(1e-7, 100) == 1e-7
+        @test sum(last, TNL._cap_blockdims(blocks, 5)) <= 5
+        @test all(x -> x.second >= 1, TNL._cap_blockdims(blocks, 5))
+        @test first.(TNL._cap_blockdims(blocks, 2, QN("Sz", 2))) == [QN("Sz", 2), QN("Sz", 0)]
+        @test TNL._degenerate_group_end([1.0, 1.0, 0.5], 1) == 2
+        @test TNL._gse_cutoff(0.0, 100) > 0.0 && TNL._gse_cutoff(1e-7, 100) == 1e-7
 
         # A center with many links: the greedy order is used above 8 tensors
         Random.seed!(1234)
@@ -206,7 +218,7 @@ end
             links = [Index(2, "l$jj") for jj = 1 : numarms]
             tens = ITensor[random_itensor(links...);
                            [random_itensor(dag(l), Index(3, "s")) for l in links]]
-            seq = T._contraction_sequence(tens)
+            seq = TNL._contraction_sequence(tens)
             @test norm(ITensors.contract(tens; sequence = seq) - contract(tens)) <
                   1e-10 * norm(contract(tens))
         end

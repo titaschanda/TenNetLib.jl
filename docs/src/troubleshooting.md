@@ -56,9 +56,10 @@ states that the next sweeps can afford (see
 `measure`, `entropy` and `bond_spectrum` move the orthogonality center of the state they are
 given. Measuring `sysenv.psi` of a `StateEnvs` therefore leaves its environments out of date.
 Measure a copy, `getpsi(sysenv)`, instead (see
-[Environments](advanced/environments.md#Keeping-the-environments-valid)). Measure a copy also
-right after `krylov_extend!`: moving the orthogonality center drops the added states of the QN
-sectors that do not have any weight yet.
+[Environments](advanced/environments.md#Keeping-the-environments-valid)). For a loop-free
+network, also measure a copy right after `krylov_extend!(phi, H)`, before the network is
+evolved or optimized: moving the orthogonality center drops the added states of the QN sectors
+that do not have any weight yet.
 
 ### Fermionic signs are wrong after `apply`
 
@@ -120,11 +121,27 @@ sweep, and `extendat = -1` never.
 
 ```text
 dmrg!(): time_step needs exp_solver, not eig_solver !!
+fullsweep!(): exp_solver needs a time_step !!
 tdvpsweep!(): time_step is set by tdvpsweep! and cannot be given !!
 ```
 
-`time_step` and `reverse_step` belong to the sweeps of TDVP, with `exp_solver`. `tdvpsweep!`
-sets both itself: give the time step as its second argument.
+`time_step` and `reverse_step` belong to the sweeps of TDVP, with `exp_solver`, and
+`exp_solver` needs a `time_step`. `tdvpsweep!` sets both itself: give the time step as its
+second argument.
+
+### Options that would have no effect
+
+```text
+dmrg!(): extension_maxdim is an option of krylov_extend!, which dmrg! does not call !!
+dmrg(): weight needs penalty states !!
+tdvpsweep!(): dynamic_threshold is an option of nsite = "dynamic" only !!
+```
+
+`dmrg!` never performs a Global Subspace Expansion: call `krylov_extend!(sysenv)` between two
+calls of `dmrg!`. `weight` is the weight of the penalty states, given as the third argument of
+`dmrg1` or `dmrg2`. For an MPS, the options of the dynamic sweeps and of the expansion are used
+by `tdvpsweep!` only with `nsite = "dynamic"`. A loop-free network has no dynamic sweeps: its
+`fullsweep!` and `tdvpsweep!` reject the options of the expansion.
 
 ### Chunks of a CouplingModel
 

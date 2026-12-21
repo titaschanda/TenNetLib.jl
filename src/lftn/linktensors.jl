@@ -45,6 +45,8 @@ function _compute_link!(env::_LinkTensors, psi::AbstractLFTN,
     return nothing
 end
 
+#################################################################################
+
 # The terms of the side of `node`, toward `nextnode`, with the tensor `phi` at `node` and its
 # index `nextind` toward `nextnode`
 function _link_tensor(env::_LinkTensors, psi::AbstractLFTN, node::LFTNNode,

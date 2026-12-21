@@ -125,8 +125,9 @@ end
    [fermions](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/fermions/).
  - **How-to guides**: [choosing the parameters](https://titaschanda.github.io/TenNetLib.jl/dev/howto/parameters/),
    [writing Hamiltonians](https://titaschanda.github.io/TenNetLib.jl/dev/howto/operators/),
-   [tasks with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/howto/mps/) and
-   [tasks with loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/howto/lftn/).
+   [tasks with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/howto/mps/),
+   [tasks with loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/howto/lftn/) and
+   [MPS and loop-free networks side by side](https://titaschanda.github.io/TenNetLib.jl/dev/howto/side_by_side/).
  - **Advanced topics**: the layers of abstraction, environments and how to write new ones,
    tensor network operators and their application, solvers, and threads.
  - [Troubleshooting](https://titaschanda.github.io/TenNetLib.jl/dev/troubleshooting/), the **API reference**, and the

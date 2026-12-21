@@ -23,6 +23,12 @@ function _position!(env::_AbstractLinkEnv, psi::AbstractLFTN, node::LFTNNode)::N
         error("`position!()`: Node $node is not in the network !!")
     end
     node == env.center && return nothing
+    # A center outside of the network: the environment held only the sites (see `_fresh_env`)
+    if !hasnode(psi, env.center)
+        env.center = node
+        _reset_cache!(env)
+        return nothing
+    end
 
     path = shortest_path(psi.graph, env.center, node)
     for ii = 1 : length(path) - 1

@@ -118,22 +118,42 @@ const _lftn_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :s
                           :solver_outputlevel, :solver_eager, :solver_check_convergence,
                           :solver_which_eigenvalue])
 
-# User-defined solvers may have their own options, so check only for the inbuilt ones
+# User-defined solvers may have their own options, so check only for the inbuilt ones. With
+# `pairing = true`, also check that `time_step` is given with `exp_solver` and only with it;
+# the functions that do not pass the options on to the solver as they are use `false`.
 function _check_options(fname::String, solver, kwargs,
-                        options::Set{Symbol} = _mps_options)::Nothing
+                        options::Set{Symbol} = _mps_options; pairing::Bool = true)::Nothing
     (solver == eig_solver || solver == exp_solver) || return nothing
     for key in keys(kwargs)
         !(key in options) && error("`$fname()`: Unknown option `$key` !!")
     end
-    # The options of time evolution would send `eig_solver` into the TDVP updates
+    pairing || return nothing
+    timed = !isnothing(get(kwargs, :time_step, nothing))
     if solver == eig_solver
-        !isnothing(get(kwargs, :time_step, nothing)) &&
-            error("`$fname()`: `time_step` needs `exp_solver`, not `eig_solver` !!")
+        # The options of time evolution would send `eig_solver` into the TDVP updates
+        timed && error("`$fname()`: `time_step` needs `exp_solver`, not `eig_solver` !!")
         get(kwargs, :reverse_step, false) &&
             error("`$fname()`: `reverse_step` needs `exp_solver`, not `eig_solver` !!")
+    else
+        timed || error("`$fname()`: `exp_solver` needs a `time_step` !!")
     end
     return nothing
 end
+
+#################################################################################
+
+# Options that a function accepts in general, but that would have no effect here
+function _reject_options(fname::String, kwargs, keys, why::String)::Nothing
+    for key in keys
+        haskey(kwargs, key) && error("`$fname()`: `$key` $why !!")
+    end
+    return nothing
+end
+
+# The options of Global Subspace Expansion
+const _gse_options = (:extension_krylovdim, :extension_applyH_cutoff, :extension_applyH_maxdim,
+                      :extension_applyH_oversample, :extension_applyH_operator_cutoff,
+                      :extension_applyH_cache_operator, :extension_cutoff, :extension_maxdim)
 
 #################################################################################
 

@@ -177,7 +177,7 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
                           kwargs...)::Union{Float64, ComplexF64}
 
     time_step::Union{Float64, ComplexF64} = kwargs[:time_step]
-    sweeppath::Vector{LFTNNode} = get(kwargs, :sweeppath, default_sweeppath(sysenv.psi))
+    sweeppath::Vector{LFTNNode} = get(() -> default_sweeppath(sysenv.psi), kwargs, :sweeppath)
     reverse_step::Bool = get(kwargs, :reverse_step, true)
     normalize::Bool = get(kwargs, :normalize, true)
     noise::Float64 = get(kwargs, :noise, 0.0)
@@ -348,7 +348,7 @@ See the documentation of KrylovKit.jl.
     engine = TDVPEngine(psi0, H)
     tdvpsweep!(engine, -im * dt)    # real time
     tdvpsweep!(engine, -dt)         # imaginary time
-    # enlarge the bond dimensions by at most 8 states on each link, then go on
+    # enlarge the bond dimensions by about 8 states on each link, then go on
     krylov_extend!(engine; extension_applyH_maxdim = 64, extension_maxdim = 8)
     tdvpsweep!(engine, -im * dt)
 """
@@ -366,7 +366,7 @@ function tdvpsweep!(engine::TDVPEngine{<:AbstractLFTNProjEnv},
                      "(`nsite = $nsite` was given) !!"))
     end
 
-    _check_options("tdvpsweep!", solver, kwargs, _lftn_options)
+    _check_options("tdvpsweep!", solver, kwargs, _lftn_options; pairing = false)
     _check_tdvp_options(kwargs)
 
     fullsweep!(engine.sysenv, solver, engine.swdata;

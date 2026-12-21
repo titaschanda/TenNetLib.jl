@@ -31,7 +31,7 @@ include("helpers.jl")
         end
         psi = getpsi(engine)
         # The error of the second-order integrator, about 1e-4 at this step
-        @test norm(statevector(psi) - exact) < 1e-3
+        @test norm(statevector(psi) - exact) < 5e-4
         @test abs(abstime(engine) - numsteps * dt) < 1e-12
         @test sweepcount(engine) == numsteps
         @test length(sweepdata(engine).energy) == numsteps
@@ -45,23 +45,27 @@ include("helpers.jl")
         @test abs(getentropy(engine) - entropy(psi, N ÷ 2)) < 1e-6
     end
 
-    @testset "Second order in the time step" begin
+    @testset "Second order in the time step, with truncated bonds" begin
+        # Below the full bond dimensions, the evolution stays on the manifold of the state and
+        # differs from the exact one. The integrator converges to it as dt^2: the error with
+        # respect to a run with a much smaller step falls by 4 when the step is halved.
+        Random.seed!(1234)
         s = siteinds("S=1/2", N; conserve_qns = true)
-        sd = removeqns.(s)
-        v0 = statevector(MPS(s, neel))
+        psi0 = random_mps(s, neel; linkdims = 4)
         H = MPO(opsum(terms), s)
-        errs = Float64[]
-        for d in (dt, dt / 2)
-            nsteps = round(Int, numsteps * dt / d)
-            engine = TDVPEngine(MPS(s, neel), H)
-            for ii = 1 : nsteps
-                tdvpsweep!(engine, -im * d; nsite = 2, maxdim = 64, cutoff = 1e-12,
-                           outputlevel = 0)
+        function evolve(d)
+            engine = TDVPEngine(psi0, H)
+            for ii = 1 : round(Int, 0.4 / d)
+                tdvpsweep!(engine, -im * d; nsite = 1, cutoff = 0.0, outputlevel = 0)
             end
-            push!(errs, norm(statevector(getpsi(engine)) -
-                             exp(-im * d * nsteps * exact_matrix(terms, sd)) * v0))
+            return statevector(getpsi(engine))
         end
-        @test 2.5 < errs[1] / errs[2] < 6
+        ref = evolve(0.4 / 64)
+        e1 = norm(evolve(0.1) - ref)
+        e2 = norm(evolve(0.05) - ref)
+        @test 3.5 < e1 / e2 < 4.6
+        # The manifold is far from the exact evolution
+        @test norm(ref - exp(-0.4im * exact_matrix(terms, removeqns.(s))) * statevector(psi0)) > 0.01
     end
 
     @testset "One-site TDVP with full bond dimensions is exact (qn = $qn, $form)" for

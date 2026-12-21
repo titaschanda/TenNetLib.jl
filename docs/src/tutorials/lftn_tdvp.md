@@ -52,7 +52,7 @@ let
     top = numlayers(phi0)
     engine = TDVPEngine(phi0, H)
     for step = 1 : 100
-        # before steps 1, 11, 21, ...: at most 4 more states on each link
+        # before steps 1, 11, 21, ...: about 4 more states on each link
         if step % 10 == 1
             krylov_extend!(engine; extension_applyH_maxdim = 64, extension_maxdim = 4,
                            outputlevel = 0)

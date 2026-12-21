@@ -38,7 +38,7 @@ end
             # On a node of the gate, or on the node of the QN index for a gate that changes
             # the QNs
             @test orthocenter(phi) in [sitenodes(phi, findsites(phi, o)); qnnode(phi)]
-            qn && @test T._global_qn(phi) == QN("Sz", 1) + flux(o)
+            qn && @test TNL._global_qn(phi) == QN("Sz", 1) + flux(o)
         end
         # A circuit, with and without truncation
         b = random_bttn(siteinds("S=1/2", 8; conserve_qns = qn); linkdims = 4, qn = QN("Sz", 0))
@@ -62,6 +62,7 @@ end
     end
 
     @testset "Gates: QNs" begin
+        Random.seed!(1234)
         s = siteinds("S=1/2", 8; conserve_qns = true)
         # A gate with QNs on a dense network
         dense = random_bttn(removeqns.(s); linkdims = 4)
@@ -73,13 +74,13 @@ end
         q = only(filter(hastags("QN"), inds(psi[qnnode(psi)])))
         pout = copy(psi)
         pout.tensors[qnnode(psi)] = psi[qnnode(psi)] * combiner(q; dir = ITensors.Out, tags = "QN")
-        @test T._global_qn(pout) == QN("Sz", 2)
+        @test TNL._global_qn(pout) == QN("Sz", 2)
         @test abs(inner(pout, psi) - 1) < 1e-10 && abs(inner(psi, pout) - 1) < 1e-10
         H = BTTNO(opstrings(heisenberg(8)), s)
         @test abs(inner(pout, H, psi) - inner(psi, H, psi)) < 1e-10
         b = apply(op("S+", s, 3), pout)
         @test all(n -> flux(b[n]) == QN("Sz", 0), b.graph.nodes)
-        @test T._global_qn(b) == QN("Sz", 4)
+        @test TNL._global_qn(b) == QN("Sz", 4)
         @test norm(statevector(b) - statevector(apply(op("S+", s, 3), psi))) < 1e-10
         # Errors: other sites, an index that is not a site, a gate without QNs
         t = siteinds("S=1/2", 8; conserve_qns = true)

@@ -15,7 +15,7 @@ import TenNetLib: position!, product, invalidate_env!
 
 ITensors.disable_warn_order()
 
-const T = TenNetLib
+const TNL = TenNetLib
 
 # Tolerance of energies of converged calculations
 const ETOL = 1e-8
@@ -158,6 +158,7 @@ end
 # The `nev` lowest eigenpairs of the terms in a sector, the vectors in the whole space
 function exact_lowest(terms, sd::Vector{<:Index}; sector = [], nev::Int = 1)
     H = exact_matrix(terms, sd)
+    norm(H - H') < 1e-12 * norm(H) || error("`exact_lowest()`: The terms are not Hermitian !!")
     idx = sector_indices(sd, sector)
     F = eigen(Hermitian(H[idx, idx]))
     vecs = zeros(ComplexF64, size(H, 1), nev)
@@ -240,15 +241,15 @@ end
 #################################################################################
 # A user-defined environment of a network: another environment shifted by a constant
 
-struct ShiftEnv{E} <: AbstractLFTNProjEnv
+struct ShiftedTreeEnv{E} <: AbstractLFTNProjEnv
     PH::E
     shift::Float64
 end
-Base.copy(P::ShiftEnv) = ShiftEnv(copy(P.PH), P.shift)
-position!(P::ShiftEnv, psi::AbstractLFTN, node::LFTNNode) = (position!(P.PH, psi, node); P)
-product(P::ShiftEnv, psi::AbstractLFTN, v::ITensor) = product(P.PH, psi, v) + P.shift * v
-invalidate_env!(P::ShiftEnv, link::LFTNLink) = (invalidate_env!(P.PH, link); P)
-invalidate_env!(P::ShiftEnv) = (invalidate_env!(P.PH); P)
+Base.copy(P::ShiftedTreeEnv) = ShiftedTreeEnv(copy(P.PH), P.shift)
+position!(P::ShiftedTreeEnv, psi::AbstractLFTN, node::LFTNNode) = (position!(P.PH, psi, node); P)
+product(P::ShiftedTreeEnv, psi::AbstractLFTN, v::ITensor) = product(P.PH, psi, v) + P.shift * v
+invalidate_env!(P::ShiftedTreeEnv, link::LFTNLink) = (invalidate_env!(P.PH, link); P)
+invalidate_env!(P::ShiftedTreeEnv) = (invalidate_env!(P.PH); P)
 
 #################################################################################
 # Small calculations
@@ -297,3 +298,8 @@ end
 
 # Twice the Sz of the states "Up" and "Dn" of a spin 1/2
 spin_charge(n::Int, k::Int) = k == 1 ? 1 : -1
+
+# The number of particles and twice the Sz of the states "Emp", "Up", "Dn" and "UpDn" of an
+# electron
+electron_number(n::Int, k::Int) = (0, 1, 1, 2)[k]
+electron_spin(n::Int, k::Int) = (0, 1, -1, 0)[k]

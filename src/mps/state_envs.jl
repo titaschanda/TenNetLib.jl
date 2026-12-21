@@ -10,18 +10,29 @@
 Holds the state `psi` and its environments `PH`. The state is an `MPS`, with an environment
 of type `ProjEnv`, or an `AbstractLFTN`, with an environment of type `AbstractLFTNProjEnv`. The
 constructors store a (shallow) copy of `psi`, so the sweeps do not modify the state given by
-the user. An environment given to the constructor may hold the environments of another state,
-so they are all discarded.
+the user. They also store a copy of the environment, without the environments it may hold of
+another state, so an environment given by the user can be used in several `StateEnvs`.
 """
 mutable struct StateEnvs{T, S}
     psi::S
     PH::T
-    StateEnvs(psi::S, PH::T) where {T, S} = new{T, S}(copy(psi), _discard_envs!(PH, psi))
+    StateEnvs(psi::S, PH::T) where {T, S} =
+        new{T, S}(copy(psi), _fresh_env("StateEnvs", PH, psi))
     # For `copy`: `PH` holds the environments of `psi`
     StateEnvs(psi::S, PH::T, ::Val{:keep}) where {T, S} = new{T, S}(copy(psi), PH)
 end
 
-_discard_envs!(P::ProjEnv, psi::MPS) = (invalidate_env!(P, 1, length(psi)); P)
+#################################################################################
+
+# A copy of the environment `P`, without the environments that it may hold of another state
+function _fresh_env(fname::String, P::ProjEnv, psi::MPS)::ProjEnv
+    if length(P) != length(psi)
+        error("`$fname()`: The environment and the MPS have different numbers of sites !!")
+    end
+    P = copy(P)
+    invalidate_env!(P, 1, length(psi))
+    return P
+end
 
 #################################################################################
 
@@ -43,34 +54,36 @@ getenv(sysenv::StateEnvs) = Base.copy(sysenv.PH)
 
 #################################################################################
 
-function _build_env(psi::MPS, H::MPO)::ProjMPO
+function _build_env(psi::MPS, H::MPO, fname::String = "StateEnvs")::ProjMPO
     ITensorMPS.check_hascommoninds(siteinds, H, psi)
     ITensorMPS.check_hascommoninds(siteinds, H, psi')
     return ProjMPO(permute(H, (linkind, siteinds, linkind)))
 end
 
-_build_env(psi::MPS, Hs::Vector{MPO})::ProjMPOSum2 =
-    ProjMPOSum2(ProjMPO[_build_env(psi, H) for H in Hs])
+_build_env(psi::MPS, Hs::Vector{MPO}, fname::String = "StateEnvs")::ProjMPOSum2 =
+    ProjMPOSum2(ProjMPO[_build_env(psi, H, fname) for H in Hs])
 
-function _build_env(psi::MPS, H::CouplingModel)::ProjCouplingModel
+function _build_env(psi::MPS, H::CouplingModel,
+                    fname::String = "StateEnvs")::ProjCouplingModel
     if siteinds(psi) != siteinds(H)
-        error("`StateEnvs()`: The MPS and the `CouplingModel` have different site indices !!")
+        error("`$fname()`: The MPS and the `CouplingModel` have different site indices !!")
     end
     return ProjCouplingModel(H)
 end
 
-_build_env(psi::MPS, P::ProjEnv) = P
+_build_env(psi::MPS, P::ProjEnv, fname::String = "StateEnvs") = P
 
-function _build_env(psi::MPS, H, Ms::Vector{MPS}, weight::Float64)::ProjPenalty
+function _build_env(psi::MPS, H, Ms::Vector{MPS}, weight::Float64,
+                    fname::String = "StateEnvs")::ProjPenalty
     for M in Ms
         ITensorMPS.check_hascommoninds(siteinds, M, psi)
     end
     if weight <= 0.0
-        error(string("`StateEnvs()`: `weight` parameter should be > 0.0",
+        error(string("`$fname()`: `weight` parameter should be > 0.0",
                      " (value passed was `weight=$weight`) !!"))
     end
     Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
-    return ProjPenalty(_build_env(psi, H), Ms; weight=weight)
+    return ProjPenalty(_build_env(psi, H, fname), Ms; weight=weight)
 end
 
 #################################################################################
@@ -140,18 +153,16 @@ All the environments are recalculated. With `Ms`, the named argument `weight::Fl
     end
 """
 updateH!(sysenv::StateEnvs{<:ProjEnv}, H) =
-    _replace_env!(sysenv, _build_env(sysenv.psi, H))
+    _replace_env!(sysenv, _build_env(sysenv.psi, H, "updateH!"))
 
 updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Float64) =
-    _replace_env!(sysenv, _build_env(sysenv.psi, H, Ms, weight))
+    _replace_env!(sysenv, _build_env(sysenv.psi, H, Ms, weight, "updateH!"))
 
 function _replace_env!(sysenv::StateEnvs{<:ProjEnv}, PH::ProjEnv)
     if typeof(PH) != typeof(sysenv.PH)
         error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
     end
-    # An environment given by the user may already hold environments of another state
-    invalidate_env!(PH, 1, length(sysenv))
-    sysenv.PH = PH
+    sysenv.PH = _fresh_env("updateH!", PH, sysenv.psi)
     return sysenv
 end
 
