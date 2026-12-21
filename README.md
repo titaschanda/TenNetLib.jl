@@ -29,32 +29,55 @@ julia> ]
 pkg> add ITensors ITensorMPS TenNetLib
 ```
 
-## Capabilities
+## Features
 
-- **[Ground and excited states](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/dmrg/)**:
-  two-site and single-site DMRG, with noise and Global Subspace Expansion to leave local
-  minima, and penalty states for excited states.
-- **[Time evolution](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/tdvp/)**:
-  TDVP in real and imaginary time, with two-site, single-site and dynamic updates for MPS,
-  single-site updates for loop-free networks, and time-dependent Hamiltonians.
-- **[Loop-free tensor networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_networks/)**:
-  binary trees, fork tensor networks, stars and networks on any graph without loops, with
-  their own DMRG, TDVP, Global Subspace Expansion, operators and gates, and drawings shown as
-  images in Jupyter, Pluto and VS Code.
-- **[Hamiltonians and fermions](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/fermions/)**:
-  written once as an `OpStrings`, and converted to an `MPO`, a `CouplingModel`, or an
-  `LFTNO`/`BTTNO` for loop-free networks. Jordan-Wigner strings are added automatically.
-- **[Measurements](https://titaschanda.github.io/TenNetLib.jl/dev/howto/mps/)**:
-  expectation values of products of operators, correlation functions, entanglement entropies
-  and entanglement spectra resolved by symmetry sector.
-- **[Layers of abstraction](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/layers/)**:
-  from one call of `dmrg2` down to a single local update, with user-defined environments and
-  solvers.
-- **[Clifford-augmented MPS](https://titaschanda.github.io/TenNetLib.jl/dev/camps/overview/)**
-  (experimental): an MPS together with a circuit of Clifford gates that carries part of the
-  entanglement, so that the MPS needs a smaller bond dimension.
+### Matrix product states (`MPS`)
 
-All of them work with quantum numbers.
+- **[Ground and excited states](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/dmrg/)**: two-site (`dmrg2`) and single-site
+  (`dmrg1`) DMRG, with noise and Global Subspace Expansion to leave local minima, and penalty
+  states for excited states.
+- **[Time evolution](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/tdvp/)**: TDVP in real and imaginary time, with two-site,
+  single-site and dynamic updates (one-site or two-site chosen bond by bond), and
+  time-dependent Hamiltonians.
+- **[Measurements](https://titaschanda.github.io/TenNetLib.jl/dev/howto/mps/)**: expectation values of products of operators,
+  correlation functions, and entanglement entropies and spectra resolved by symmetry sector.
+
+### Loop-free tensor networks (`LFTN`)
+
+Tensor networks on **any graph without loops**: fork tensor networks, stars, chains, or a
+graph built node by node, with physical sites on any node.
+
+- **[Building networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_networks/)** from the graphs of the library or
+  from your own, and drawing them as images in Jupyter, Pluto and VS Code with `draw_network`.
+- **[Ground and excited states](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_dmrg/)**: DMRG with subspace expansion,
+  penalty states, and Global Subspace Expansion.
+- **[Time evolution](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_tdvp/)**: single-site TDVP, with Global Subspace
+  Expansion to enlarge the links.
+- **Operators and gates**: operators with the structure of the network (`LFTNO`), gates and
+  operators applied with `apply`, and sums of networks.
+- **Measurements**: expectation values, and the entanglement across any link.
+
+### Binary tree tensor networks (`BTTN`)
+
+The layered **binary tree** as its own type, with its operator `BTTNO`, built directly from
+the number of sites (`random_bttn`, `BTTNO(os, psi)`). It has every algorithm of the
+loop-free networks above.
+
+### Clifford-augmented MPS (experimental)
+
+**[An MPS together with a circuit of Clifford gates](https://titaschanda.github.io/TenNetLib.jl/dev/camps/overview/)** that carries
+part of the entanglement, so that the MPS needs a smaller bond dimension: Clifford-augmented
+DMRG, time evolution, and measurements through the circuit.
+
+### Common to all
+
+- **[Hamiltonians](https://titaschanda.github.io/TenNetLib.jl/dev/howto/operators/)** are written once, as `OpStrings`, and converted
+  to an `MPO`, a `CouplingModel`, or an `LFTNO`/`BTTNO`.
+- **[Fermions](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/fermions/)**: the Jordan-Wigner strings are added
+  automatically.
+- **Quantum numbers**: every algorithm works with QN-conserving site indices.
+- **[Layers of abstraction](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/layers/)**: from one function call down to a single
+  local update, with user-defined environments and solvers.
 
 ## Example
 
