@@ -84,7 +84,10 @@ settings = Dict(
     :format => Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
         collapselevel = 1,
-        description = "A Tensor Network Library (TenNetLib.jl) built on top of ITensors.jl and ITensorMPS.jl for quantum many-body problems.",
+        # The canonical URL also makes Documenter add the preview image of link previews
+        # (og:image, from assets/preview.png)
+        canonical = "https://titaschanda.github.io/TenNetLib.jl/stable/",
+        description = "Tensor network algorithms for quantum many-body problems in Julia: DMRG and TDVP for matrix product states, for tensor networks on any graph without loops, and for Clifford-augmented MPS.",
         assets = ["assets/favicon.ico", "assets/tennetlib.css", "assets/sidebar.js"]),
     :doctest => true,
     :checkdocs => :exports,
