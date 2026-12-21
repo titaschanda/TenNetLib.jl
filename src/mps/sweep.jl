@@ -20,8 +20,7 @@ Holds the data of each full sweep, which is needed, e.g., to check convergence.
  - `lasteigs::Vector{Vector{Float64}}`: Spectrum of eigenvalues at each bond after
    previous half sweep.
 
-#### Default constructor:
- - `SweepData()`: An empty `SweepData`.
+`SweepData()` returns an empty `SweepData`.
 """
 mutable struct SweepData
     sweepcount::Int
@@ -58,15 +57,16 @@ Base.copy(swdata::SweepData) = SweepData(swdata.sweepcount,
 Performs a full sweep (left-to-right and right-to-left) with `solver`.
 
 #### Arguments:
- - `sysenv::StateEnvs`.
+ - `sysenv::StateEnvs`: Holds the MPS and its environments. Modified.
  - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
    user-defined solver with the same signature (see `eig_solver`).
- - `nsite::Int` of the environment. Either `1` or `2` for one-site or two-site update
-    respectively.
- - `swdata::SweepData`.
+ - `nsite::Int`: `1` for single-site updates, `2` for two-site updates.
+ - `swdata::SweepData`: The data of the sweeps. Updated.
 
 #### Named arguments and their default values:
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP.
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP. Each half
+   sweep applies ``e^{\\tau H}`` with ``\\tau`` = `time_step`, so a full sweep applies
+   ``e^{2\\tau H}``.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -74,7 +74,8 @@ Performs a full sweep (left-to-right and right-to-left) with `solver`.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `noise::Float64 = 0.0`: Strength of the noise, a perturbation of the reduced density
    matrix of each truncation. Raises an error with `reverse_step = true`.
- - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise.
+ - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise: Whether to evolve
+   each site (or bond) backward in time after its update, as TDVP needs.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
 
@@ -97,10 +98,8 @@ See the documentation of KrylovKit.jl.
  - `::Float64`: Change of the entanglement entropy of the middle bond since the previous
    sweep (`NaN` after the first sweep).
 
-`swdata::SweepData` gets updated.
-
 #### Example:
-    # ten sweeps of two-site DMRG, as `dmrg!` does with `DMRGParams`
+    # ten sweeps of two-site DMRG, as dmrg! does with DMRGParams
     sysenv = StateEnvs(psi0, H)
     swdata = SweepData()
     for sweep = 1 : 10
@@ -111,6 +110,10 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
                     kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64}
 
     _check_options("fullsweep!", solver, kwargs)
+    _reject_options("fullsweep!", kwargs, _dynamic_options,
+                    "is an option of the dynamic sweeps only")
+    _reject_options("fullsweep!", kwargs, _gse_options,
+                    "is an option of `krylov_extend!`, which `fullsweep!` does not call")
     length(sysenv) < 2 && error("`fullsweep!()`: The MPS must have at least two sites !!")
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
@@ -122,7 +125,8 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
 
     energy = NaN
     maxtruncerr = 0.0
-    swdata.sweepcount += 1
+    # Counted in `swdata` only once the sweep has completed
+    sweep = swdata.sweepcount + 1
     N = length(sysenv)
     lasteigs = Vector{Vector{Float64}}(undef, N-1)
 
@@ -138,7 +142,7 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
                                                calc_energy = outputlevel > 1, kwargs...)
             maxtruncerr = max(err, maxtruncerr)
             if (outputlevel > 1)
-                println("At left sweep $(swdata.sweepcount) bond $bond => Energy $energy, ",
+                println("At left sweep $sweep bond $bond => Energy $energy, ",
                         "Err $(round(err, sigdigits=2))")
                 flush(stdout)
             end
@@ -158,7 +162,7 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
             #
             maxtruncerr = max(err, maxtruncerr)
             if (outputlevel > 1)
-                println("At right sweep $(swdata.sweepcount) bond $bond => Energy $energy, ",
+                println("At right sweep $sweep bond $bond => Energy $energy, ",
                         "Err $(round(err, sigdigits=2))")
                 flush(stdout)
             end
@@ -168,6 +172,7 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
         end
     end
 
+    swdata.sweepcount = sweep
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
     mideigs = lasteigs[N ÷ 2]
@@ -220,31 +225,34 @@ end
 Performs a dynamic full sweep (left-to-right and right-to-left) with `solver`.
 
 At the very first sweep (`swdata.sweepcount == 0`) and at every `extendat`-th sweep, Global
-Subspace Expansion (see below) is performed, followed by a one-site sweep with `cutoff = 0`
-(`maxdim` is kept), so that the added basis is not truncated before it is used. The
-truncation happens in the next sweep. If the environment does not define `applyH`, a
+Subspace Expansion (see below) is performed, followed by a single-site sweep with
+`cutoff = 0` (`maxdim` is kept), so that the added basis is not truncated before it is used.
+The truncation happens in the next sweep. If the environment does not define `applyH`, a
 two-site sweep is performed instead. With `extendat = -1`, no expansion is performed.
 
 In the other sweeps, the update at each bond is chosen as follows. If the bond dimension
-has reached `maxdim`, a one-site update is performed. Otherwise, with a `time_step`, a
-two-site update is performed if ``|\\delta t|^2 \\epsilon`` is larger than `dynamic_threshold`,
-where ``\\delta t`` is `time_step` and ``\\epsilon`` is the squared norm of the part of
-``H|\\psi\\rangle`` that a two-site update captures but a one-site update does not, i.e., the weight
-that a two-site update would add to new directions. In the right-to-left half sweep, a bond
-that had a two-site update in the left-to-right half sweep keeps it only if that update
-grew the bond by a weight larger than `dynamic_threshold`. Without a `time_step`
-(e.g., `eig_solver`), a one-site update is performed if the smallest eigenvalue of the reduced
-density matrix at that bond (the smallest squared Schmidt value) in the previous half sweep is
-below `eigthreshold`; without a previous sweep, a two-site sweep is performed.
+has reached `maxdim`, a single-site update is performed. Otherwise, with a `time_step`, a
+two-site update is performed if ``|\\delta t|^2 \\epsilon`` is larger than
+`dynamic_threshold`, where ``\\delta t`` is `time_step` and ``\\epsilon`` is the squared
+norm of the part of ``H|\\psi\\rangle`` that a two-site update captures but a single-site
+update does not, i.e., the weight that a two-site update would add to new directions. In the
+right-to-left half sweep, a bond that had a two-site update in the left-to-right half sweep
+keeps it only if that update grew the bond by a weight larger than `dynamic_threshold`.
+Without a `time_step` (e.g., `eig_solver`), a single-site update is performed if the
+smallest eigenvalue of the reduced density matrix at that bond (the smallest squared Schmidt
+value) in the previous half sweep is below `eigthreshold`; without a previous sweep, a
+two-site sweep is performed.
 
 #### Arguments:
- - `sysenv::StateEnvs`.
+ - `sysenv::StateEnvs`: Holds the MPS and its environments. Modified.
  - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
    user-defined solver with the same signature (see `eig_solver`).
- - `swdata::SweepData`.
+ - `swdata::SweepData`: The data of the sweeps. Updated.
 
 #### Named arguments and their default values:
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP.
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP. Each half
+   sweep applies ``e^{\\tau H}`` with ``\\tau`` = `time_step`, so a full sweep applies
+   ``e^{2\\tau H}``.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -252,16 +260,17 @@ below `eigthreshold`; without a previous sweep, a two-site sweep is performed.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `noise::Float64 = 0.0`: Strength of the noise, a perturbation of the reduced density
    matrix of each truncation. Raises an error with `reverse_step = true`.
- - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise.
+ - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise: Whether to evolve
+   each site (or bond) backward in time after its update, as TDVP needs.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
- - `dynamic_threshold::Float64 = cutoff`: Threshold for the choice between one-site and
+ - `dynamic_threshold::Float64 = cutoff`: Threshold for the choice between single-site and
    two-site updates when `time_step` is given.
- - `eigthreshold::Float64 = 1E-12`: Threshold for the choice between one-site and
+ - `eigthreshold::Float64 = 1E-12`: Threshold for the choice between single-site and
    two-site updates when `time_step = nothing`.
  - `extendat::Union{Nothing, Int} = nothing`: With `nothing`, Global Subspace Expansion is
    performed only at the first sweep; with a positive integer, also at every `extendat`-th
-   sweep; with `-1`, never. Each expansion is followed by a one-site sweep with
+   sweep; with `-1`, never. Each expansion is followed by a single-site sweep with
    `cutoff = 0`, which truncates only with `maxdim`, so its bond dimensions can be larger
    than with the given `cutoff`. Any other value raises an error.
 
@@ -281,10 +290,10 @@ See the documentation of KrylovKit.jl.
 
 #### Named arguments for Global Subspace Expansion and their default values:
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
- - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application of
-   the MPO to the MPS.
- - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link dimension
-   for the application of the MPO to the MPS.
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff of `applyH` for the
+   Krylov vectors.
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond dimension of the
+   Krylov vectors.
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
@@ -292,7 +301,7 @@ See the documentation of KrylovKit.jl.
    largest total weight of the Krylov vectors that may be left out at each bond. It is
    at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
-   GSE.
+   GSE; see [`krylov_extend!`](@ref krylov_extend!(::MPS, ::Any)).
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Change of the energy since the previous sweep (`NaN` after
@@ -300,11 +309,9 @@ See the documentation of KrylovKit.jl.
  - `::Float64`: Change of the entanglement entropy of the middle bond since the previous
    sweep (`NaN` after the first sweep).
 
-`swdata::SweepData` gets updated.
-
 #### Example:
     # real-time evolution by dt per sweep: half of the step in each direction, as
-    # `tdvpsweep!(engine, -im * dt; extendat = 5)` does
+    # tdvpsweep!(engine, -im * dt; extendat = 5) does
     sysenv = StateEnvs(psi0, H)
     swdata = SweepData()
     for step = 1 : 100
@@ -331,25 +338,30 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
     noise::Float64 = get(kwargs, :noise, 0.0)
     reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
 
-    if noise > 0 && reverse_step
-        error("`dynamic_fullsweep!()`: `noise` cannot be greater than zero for `reverse_step = true` !!")
+    # Any nonzero noise: a negative one would also skip the backward step
+    if abs(noise) > Float64_threshold() && reverse_step
+        error("`dynamic_fullsweep!()`: `noise` must be zero with `reverse_step = true` !!")
     end
 
-    # Global Subspace Expansion followed by a one-site sweep without cutoff
+    # Global Subspace Expansion followed by a single-site sweep without cutoff
     if extendat != -1 && (swdata.sweepcount == 0 ||
                           (!isnothing(extendat) && (swdata.sweepcount+1) % extendat == 0))
         if _has_applyH(sysenv.PH)
             # Options of a user-defined solver are not options of `krylov_extend!`
             krylov_extend!(sysenv; filter(x -> first(x) in _mps_options, collect(kwargs))...)
-            return fullsweep!(sysenv, solver, 1, swdata; kwargs..., cutoff = 0.0, noise = 0.0)
+            return fullsweep!(sysenv, solver, 1, swdata;
+                              _without_options(kwargs, (_dynamic_options..., _gse_options...))...,
+                              cutoff = 0.0, noise = 0.0)
         else
-            return fullsweep!(sysenv, solver, 2, swdata; kwargs...)
+            return fullsweep!(sysenv, solver, 2, swdata;
+                              _without_options(kwargs, (_dynamic_options..., _gse_options...))...)
         end
     end
 
     # Without a time step, the updates are chosen from the spectra of the previous sweep
     if isnothing(time_step) && length(swdata.lasteigs) != length(sysenv) - 1
-        return fullsweep!(sysenv, solver, 2, swdata; kwargs...)
+        return fullsweep!(sysenv, solver, 2, swdata;
+                          _without_options(kwargs, (_dynamic_options..., _gse_options...))...)
     end
 
     !_has_center(sysenv, 1) && move_center!(sysenv, 1)
@@ -358,7 +370,8 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
 
     energy = NaN
     maxtruncerr = 0.0
-    swdata.sweepcount += 1
+    # Counted in `swdata` only once the sweep has completed
+    sweep = swdata.sweepcount + 1
     N = length(sysenv)
 
     # `grown[bond]` is `1` (`-1`) if the two-site update at `bond` in the left-to-right
@@ -379,6 +392,7 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
         end
     end
 
+    swdata.sweepcount = sweep
     lasteigs = swdata.lasteigs
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
@@ -449,7 +463,7 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
                                eigthreshold, dynamic_threshold; kwargs...)
 
         # The reverse step at the site shared with the previous two-site update, followed
-        # by a one-site update at that site, gives back the same tensor: skip both
+        # by a single-site update at that site, gives back the same tensor: skip both
         evolve = true
         if pending
             shared = ortho == "left" ? bond : bond + 1
@@ -486,7 +500,8 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
         lasteigs[bond] = eigs
         maxtruncerr = max(err, maxtruncerr)
         if (outputlevel > 1)
-            println("At $ortho sweep $(swdata.sweepcount) bond $bond => Energy $energy, ",
+            # The sweep is counted in `swdata` only when it completes
+            println("At $ortho sweep $(swdata.sweepcount + 1) bond $bond => Energy $energy, ",
                     "Err $(round(err, sigdigits=2)), nsite $nsite")
             flush(stdout)
         end
@@ -505,7 +520,7 @@ end
 
 #################################################################################
 
-# Chooses between one-site (`1`) and two-site (`2`) update at `bond` in
+# Chooses between single-site (`1`) and two-site (`2`) update at `bond` in
 # `dynamic_fullsweep!`.
 function _dynamic_nsite(sysenv::StateEnvs{<:ProjEnv}, swdata::SweepData, bond::Int, ortho::String,
                         grown::Vector{Int},
@@ -547,10 +562,10 @@ any environment that defines `applyH`.
 
 #### Named arguments and their default values:
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
- - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application of
-   the MPO to the MPS.
- - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
-   dimension of the resulting MPS after the application of the MPO to the MPS.
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff of `applyH` for the
+   Krylov vectors.
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond dimension of the
+   Krylov vectors.
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
@@ -558,7 +573,7 @@ any environment that defines `applyH`.
    largest total weight of the Krylov vectors that may be left out at each bond. It is
    at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond. The
-   states with the largest weights are kept, whatever their QN sector. With QNs, states
+   states with the largest weights are kept, whatever their symmetry sector. With QNs, states
    (nearly) degenerate with the last one kept are left out together with it, so that a
    multiplet is never split. If this would leave out every state (the largest weights are
    degenerate and more than `extension_maxdim`), the whole degenerate group is added: a few
@@ -586,6 +601,7 @@ function krylov_extend!(psi::MPS, H; kwargs...)
         error("`krylov_extend!()`: `extension_maxdim` cannot be negative !!")
     end
 
+    _check_krylov_qns(psi, H)
     P = _projenv(H)
     _has_applyH(P) || error("`krylov_extend!()`: The environment does not define `applyH` !!")
     phis = MPS[]
@@ -596,6 +612,9 @@ function krylov_extend!(psi::MPS, H; kwargs...)
                       maxdim = extension_applyH_maxdim,
                       cutoff = extension_applyH_cutoff,
                       oversample = extension_applyH_oversample)
+        # An environment of the user is not checked, but the vectors it returns are
+        _check_qns("krylov_extend!", hasqns(psi), hasqns(phi),
+                   "the MPS and the result of `applyH`")
         norm(phi) == 0.0 && break
         push!(phis, normalize!(phi))
     end
@@ -615,10 +634,10 @@ updates (`nsite = 2`).
 
 #### Named arguments and their default values:
  - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
- - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the application of
-   the MPO to the MPS.
- - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond/link
-   dimension of the resulting MPS after the application of the MPO to the MPS.
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff of `applyH` for the
+   Krylov vectors.
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond dimension of the
+   Krylov vectors.
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
@@ -626,7 +645,7 @@ updates (`nsite = 2`).
    largest total weight of the Krylov vectors that may be left out at each bond. It is
    at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
-   GSE.
+   GSE; see [`krylov_extend!`](@ref krylov_extend!(::MPS, ::Any)).
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints the options, the largest bond
    dimension after the expansion and its time.
 
@@ -780,3 +799,19 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
 end
 
 #################################################################################
+
+#################################################################################
+
+# The Hamiltonian of `krylov_extend!` must have QNs if and only if the MPS has (an environment
+# given by the user is not checked)
+_check_krylov_qns(psi::MPS, H::MPO)::Nothing =
+    _check_qns("krylov_extend!", hasqns(psi), hasqns(H), "the MPS and the `MPO`")
+
+_check_krylov_qns(psi::MPS, Hs::Vector{MPO})::Nothing =
+    foreach(H -> _check_krylov_qns(psi, H), Hs)
+
+_check_krylov_qns(psi::MPS, H::CouplingModel)::Nothing =
+    _check_qns("krylov_extend!", hasqns(psi), hasqns(siteinds(H)),
+               "the MPS and the `CouplingModel`")
+
+_check_krylov_qns(psi::MPS, P::ProjEnv)::Nothing = _check_env_qns("krylov_extend!", P, psi)

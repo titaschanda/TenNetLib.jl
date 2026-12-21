@@ -281,8 +281,8 @@ end
 Constructor of the `CouplingModel` from `os::OpStrings` and `sites::Vector{Index}`.
 
 #### Named arguments and their default values:
- - `merge::Bool = true`. If `true`, merges all the terms having same spatial support resulting
-   in larger virtual dimension. Otherwise, all the terms have virtual dimension one.
+ - `merge::Bool = true`: Whether to merge the terms that act on the same sites into one term
+   of larger bond dimension; with `false`, every term has bond dimension one.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
@@ -324,6 +324,9 @@ function CouplingModel(os::OpStrings{T1},
     return CouplingModel(sites, terms)
 end
 
+CouplingModel(os::OpStrings, sites::Vector{Index}; kwargs...)::CouplingModel =
+    CouplingModel(os, _concrete_inds("CouplingModel", sites); kwargs...)
+
 #################################################################################
 
 """
@@ -336,12 +339,12 @@ end
                            svd_alg::String = "divide_and_conquer",
                            chunksize::Int = 12)
 
-Constructor of the `CouplingModel` from `os::OpStrings` and `mpo::MPO`.
-Resultant `CouplingModel` is the sum of `os` and the `mpo`.
+Constructor of the `CouplingModel` from `os::OpStrings` and `mpo::MPO`. The resulting
+`CouplingModel` is the sum of `os` and `mpo`.
 
 #### Named arguments and their default values:
- - `merge::Bool = true`. If `true`, merges all the terms having same spatial support resulting
-   in larger virtual dimension. Otherwise, all the terms have virtual dimension one.
+ - `merge::Bool = true`: Whether to merge the terms that act on the same sites into one term
+   of larger bond dimension; with `false`, every term has bond dimension one.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
@@ -399,6 +402,10 @@ function CouplingModel(mpos::MPO...)::CouplingModel
     sites = dag.(siteinds(first, first(mpos); plev = 0))
     if !all(mpo -> dag.(siteinds(first, mpo; plev = 0)) == sites, mpos)
         error("`CouplingModel()`: The MPOs have different sites !!")
+    end
+    # `==` of `Index` ignores the QNs
+    if !all(mpo -> hasqns(mpo) == hasqns(first(mpos)), mpos)
+        error("`CouplingModel()`: Only some of the MPOs have QNs !!")
     end
 
     numsites = length(sites)

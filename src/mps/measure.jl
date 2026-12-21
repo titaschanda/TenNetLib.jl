@@ -72,8 +72,9 @@ end
 """
     function entropy(psi::MPS, bond::Int)
 
-Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natural logarithm) of
-the MPS `psi` at `bond`, where ``\\lambda_k`` are the eigenvalues of the reduced density matrix.
+Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natural logarithm)
+of the MPS `psi` at `bond`, where ``\\lambda_k`` are the eigenvalues of the reduced density
+matrix.
 """
 function entropy(psi::MPS, bond::Int)::Float64
     eigs = _bond_spectrum(psi, bond, "entropy")
@@ -85,10 +86,11 @@ end
 """
     function entropy(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing)
 
-Computes the von Neumann entropies (natural logarithm) of the MPS `psi` at all the bonds.
+Computes the von Neumann entropies (natural logarithm) of the MPS `psi` at all the bonds,
+or at the bonds `bonds`, e.g., `bonds = [1, 2, 3]`.
 
-Optionally, for specific bonds, keyword argument `bonds` can be specified, e.g.,
-`bonds = [1, 2, 3]`.
+#### Return values:
+ - `::Vector{Float64}`: The entropy at each bond.
 """
 function entropy(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing)::Vector{Float64}
     N = length(psi)
@@ -101,15 +103,15 @@ end
 """
     function bond_spectrum(psi::MPS, bond::Int; by_charge = false)
 
-Computes the eigenvalue spectrum ``\\{ \\lambda_k \\}`` of the reduced density matrix obtained by
-cutting the MPS `psi` at the specified `bond`.
+Computes the eigenvalue spectrum ``\\{ \\lambda_k \\}`` of the reduced density matrix
+obtained by cutting the MPS `psi` at the specified `bond`.
 
 If `by_charge == false`, the function returns the full spectrum as a `Vector{Float64}`.
 
-If `by_charge == true`, the spectrum is grouped into different QN sectors, and the result is
-returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN label and its
-associated eigenvalue spectrum. The QN label is the total QN of the left half of the system,
-i.e., of the sites `1:bond`.
+If `by_charge == true`, the spectrum is grouped into different symmetry sectors, and the
+result is returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN
+label and its associated eigenvalue spectrum. The QN label is the total QN of the left half
+of the system, i.e., of the sites `1:bond`.
 """
 function bond_spectrum(psi::MPS, bond::Int; by_charge = false)
     if by_charge == false
@@ -125,21 +127,18 @@ end
     function bond_spectrum(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing,
                            by_charge::Bool = false)
 
-Computes the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices obtained by
-cutting the MPS `psi` at all the bonds.
-
-Optionally, for specific bonds, keyword argument `bonds` can be specified, e.g.,
+Computes the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices
+obtained by cutting the MPS `psi` at all the bonds, or at the bonds `bonds`, e.g.,
 `bonds = [1, 2, 3]`.
-
 
 Returns a vector of spectra, one for each bond. The type depends on `by_charge`.
 
 If `by_charge == false`, the function returns the full spectrum as a `Vector{Vector{Float64}}`.
 
-If `by_charge == true`, the spectrum is grouped into different QN sectors, and the result is
-returned as a `Vector{Vector{Pair{QN, Vector{Float64}}}}`, where each pair contains a QN label
-and its associated eigenvalue spectrum. The QN label is the total QN of the left half of the
-system, i.e., of the sites `1:bond`.
+If `by_charge == true`, the spectrum is grouped into different symmetry sectors, and the
+result is returned as a `Vector{Vector{Pair{QN, Vector{Float64}}}}`, where each pair
+contains a QN label and its associated eigenvalue spectrum. The QN label is the total QN of
+the left half of the system, i.e., of the sites `1:bond`.
 """
 function bond_spectrum(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing, by_charge = false)
     N = length(psi)
@@ -152,10 +151,11 @@ end
 """
     function measure(::Type{T} = ComplexF64, psi::MPS, opten::ITensor)
 
-Returns (complex / real) local expectation value (`::ComplexF64` / `::Float64`)
-of a given MPS `psi::MPS`. The operator `opten::ITensor` must be single-site operator.
+Returns the expectation value of the single-site operator `opten` in the MPS `psi`, as a
+`ComplexF64`, or as a `Float64` if `T = Float64`.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::MPS,
                  opten::ITensor)::T where T <: Union{ComplexF64, Float64}
@@ -167,7 +167,8 @@ function measure(::Type{T}, psi::MPS,
     if !pass
         error("`measure()`: Error in operator tensors !!")
     end
-    removeqn = !hasqns(opten) && hasqns(psi) ? true : false
+    # Operators with QNs on a state without QNs, or the other way round: all without QNs
+    removeqn = hasqns(opten) != hasqns(psi)
 
     conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
 
@@ -175,7 +176,7 @@ function measure(::Type{T}, psi::MPS,
     ket = conditional_removeqns(psi[pos])
     bra = dag(prime(ket; tags = "Site"))
     # Divided by the norm, so the state need not be normalized
-    val = complex(scalar(bra * opten * ket)) / norm(psi[pos])^2
+    val = complex(scalar(bra * conditional_removeqns(opten) * ket)) / norm(psi[pos])^2
 
     if T <: Complex
         return val
@@ -194,10 +195,11 @@ measure(psi::MPS, opten::ITensor) = measure(ComplexF64, psi, opten)
 """
     function measure(::Type{T} = ComplexF64, psi::MPS, opstr::String, pos::Int)
 
-Returns (complex / real) local expectation value (`::ComplexF64` / `::Float64`) of a
-given MPS `psi::MPS` for a given operator name (`opstr::String`) and a site index (`pos::Int`).
+Returns the expectation value of the operator named `opstr` on the site `pos` of the MPS
+`psi`, as a `ComplexF64`, or as a `Float64` if `T = Float64`.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 """
 measure(::Type{T}, psi::MPS, opstr::String,
         pos::Int) where T <: Union{ComplexF64, Float64} =
@@ -212,13 +214,12 @@ measure(psi::MPS, opstr::String, pos::Int) =
     function measure(::Type{T} = ComplexF64, psi::MPS, opstr::String;
                      sites = 1 : length(psi))
 
-Returns (complex / real) local expectation values (`::Vector{ComplexF64}` / `::Vector{Float64}`)
-of a given MPS `psi::MPS` for a given operator name (`opstr::String`) at all the sites.
+Returns the expectation values of the operator named `opstr` on every site of the MPS `psi`,
+or on the sites `sites`, e.g., `sites = [1, 2, 3]`, as a `Vector{ComplexF64}`, or as a
+`Vector{Float64}` if `T = Float64`.
 
-Optionally, for specific sites, keyword argument `sites` can be specified, e.g.,
-`sites = [1, 2, 3]`.
-
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::MPS, opstr::String;
                  kwargs...) where T <: Union{ComplexF64, Float64}
@@ -235,17 +236,19 @@ measure(psi::MPS, opstr::String; kwargs...) =
 """
     function measure(::Type{T} = ComplexF64, psi::MPS, optens::Vector{ITensor})
 
-Returns (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`)
-of a given MPS `psi::MPS` for a given vector of single-site operators
-(`optens::Vector{ITensor}`), i.e., ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle``. Operators on the
+Returns the expectation value ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle`` of a product of
+single-site operators `optens` in the MPS `psi`, as a `ComplexF64`, or as a `Float64` if
+`T = Float64`. Operators on the
 same site are multiplied in the given order. No Jordan-Wigner strings are added: for
 fermionic operators, use the method with `oppairs`.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::MPS,
                  optens::Vector{ITensor})::T where T <: Union{ComplexF64, Float64}
 
+    isempty(optens) && error("`measure()`: No operators are given !!")
     oppairs = Vector{Pair{ITensor, Int}}()
     removeqn = false
     for o in optens
@@ -256,7 +259,7 @@ function measure(::Type{T}, psi::MPS,
         if !pass
             error("`measure()`: Error in operator tensors !!")
         end
-        !hasqns(o) && hasqns(psi) && (removeqn = true)
+        hasqns(o) != hasqns(psi) && (removeqn = true)
         push!(oppairs, o => pos)
     end
     conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
@@ -330,15 +333,17 @@ measure(psi::MPS, optens::Vector{ITensor}) =
                      oppairs::Vector{Pair{String, Int}};
                      isfermions::Bool = true)
 
-Returns (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`) of
-a given MPS `psi::MPS`. `oppairs::Vector{Pair{String, Int}}` contains pairs of operator
-names (`String`) and site locations (`Int`).
+Returns the expectation value of a product of operators in the MPS `psi`, as a
+`ComplexF64`, or as a `Float64` if `T = Float64`. `oppairs` contains pairs of operator names
+and sites.
 For example, ``\\langle\\psi| O_i O_j O_k \\cdots |\\psi\\rangle`` is given by
 `oppairs = ["O" => i, "O" => j, "O" => k, ...]`.
 
-Fermionic JW strings are added automatically for fermionic operators if `isfermions::Bool = true` (default).
+With `isfermions = true` (the default), the Jordan-Wigner strings of the fermionic operators
+are added.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 
 #### Example:
     measure(psi, ["Sz" => 1, "Sz" => 7])
@@ -348,6 +353,7 @@ For `T = Float64`, a warning is printed if the expectation value is complex.
 function measure(::Type{T}, psi::MPS, oppairs::Vector{Pair{String, Int}};
                  isfermions::Bool = true)::T where T <: Union{ComplexF64, Float64}
 
+    isempty(oppairs) && error("`measure()`: No operators are given !!")
     sites = siteinds(psi)
     if isfermions
         perm, oppairs = bosonize(oppairs, sites)

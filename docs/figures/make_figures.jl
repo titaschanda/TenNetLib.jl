@@ -49,7 +49,7 @@ end
 function network_tikz(graph, site_to_node, pos::Pos;
                       sitepos = Dict{Int, Tuple{Float64, Float64}}(),
                       style = Dict{LFTNNode, String}(),
-                      nodetext = node -> "\$($(node[1]),$(node[2]))\$",
+                      nodetext = node -> "\\footnotesize\$($(node[1]),$(node[2]))\$",
                       ghosts = Tuple{Float64, Float64}[],
                       legstyle::String = "leg",
                       sitelabels::Bool = true,
@@ -242,7 +242,7 @@ function sweeppath_figure(; tdvp::Bool = false)
     end
     return network_tikz(graph, site_to_node, pos; sitepos, extra = String(take!(io)),
                         nodetext = node -> "\\small\\bfseries $(order[node])",
-                        sitelabels = false, scale = (0.6, 1.15))
+                        sitelabels = false)
 end
 
 # Operators with the structure of a network: squares for the tensors, and a double leg for
@@ -326,12 +326,26 @@ function draw_graph_figure()
     make_drawing("draw_graph", draw_network(graph, site_to_node; scale = DRAWSCALE))
 end
 
+# An operator: the Heisenberg chain of 8 sites as a BTTNO
+function draw_bttno_figure()
+    N = 8
+    os = OpStrings()
+    for j = 1 : N - 1
+        os += 1.0, "Sz" => j, "Sz" => j + 1
+        os += 0.5, "S+" => j, "S-" => j + 1
+        os += 0.5, "S-" => j, "S+" => j + 1
+    end
+    H = BTTNO(os, siteinds("S=1/2", N))
+    make_drawing("draw_bttno", draw_network(H; scale = DRAWSCALE))
+end
+
 #################################################################################
 
 mkpath(OUTDIR)
 println("Drawings of draw_network:")
 draw_fork_figures()
 draw_graph_figure()
+draw_bttno_figure()
 
 println("Generated figures:")
 for N in (16, 12)

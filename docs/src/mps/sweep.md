@@ -24,7 +24,7 @@ dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData; kwar
 
 ## Global Subspace Expansion
 
-The Global Subspace Expansion of
+The Global Subspace Expansion of M. Yang and S. R. White,
 [Phys. Rev. B **102**, 094315 (2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315)
 enlarges the bonds with the directions of the Krylov vectors $H|\psi\rangle$,
 $H^2|\psi\rangle$ and so on, found by `applyH`. For a `CouplingModel` and a vector of MPOs, `applyH` works directly

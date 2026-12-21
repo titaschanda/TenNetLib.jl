@@ -10,6 +10,18 @@ gen_rand_id() = rand(ITensors.index_id_rng(), IDType)
 
 #################################################################################
 
+# Objects with and without QNs cannot be mixed (only `measure` allows it). The checks of the
+# site indices do not see this, since `==` of `Index` ignores the QNs. `what` names the two
+# objects, e.g. "the MPS and the `MPO`".
+function _check_qns(fname::String, qns1::Bool, qns2::Bool, what::String)::Nothing
+    if qns1 != qns2
+        error("`$fname()`: Only one of $what has QNs !!")
+    end
+    return nothing
+end
+
+#################################################################################
+
 """
     function _divide_by_chunksize(vec::Vector{T}, size::Int) where T
 
@@ -137,9 +149,9 @@ end
                          maxqnblocks::Union{Nothing, Int} = nothing,
                          kwargs...)
 
-Combine a vector of `Index` into one (like ITensors.jl's `combiner`). `maxdim` is the maximum
-dimension of the output `Index`, `maxqnblocks` represents maximum number of QN blocks to retain
-in the output `Index`. The indices must be all dense (`Index{Int}`) or all with QNs.
+Combines a vector of `Index` into one (like `combiner` of ITensors). `maxdim` is the maximum
+dimension of the output `Index`; `maxqnblocks` is the maximum number of QN blocks kept in
+it. The indices must be all dense (`Index{Int}`) or all with QNs.
 """
 function combineinds(inds::Vector{Index{Int}};
                      maxdim::Union{Nothing, Int} = nothing,
@@ -182,8 +194,8 @@ end
 
 Performs set intersection of two vectors of `Index`: the QN blocks that the combined indices
 of `inds1` and `inds2` have in common, each with the smaller of its two dimensions. `maxdim`
-is the maximum dimension of the output `Index`, `maxqnblocks` represents maximum number of QN
-blocks to retain in the output `Index`. The indices must be all dense (`Index{Int}`) or all
+is the maximum dimension of the output `Index`; `maxqnblocks` is the maximum number of QN
+blocks kept in it. The indices must be all dense (`Index{Int}`) or all
 with QNs.
 """
 function indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}};
@@ -256,3 +268,30 @@ function _degenerate_group_end(eigs::Vector{Float64}, n::Int)::Int
 end
 
 #################################################################################
+
+#################################################################################
+
+# A vector of indices of abstract element type (e.g. `Vector{Index}`) as `Vector{Index{Int}}` or
+# `Vector{Index{QNBlocks}}`; the indices must all have QNs or all not
+function _concrete_inds(fname::String, inds::Vector{Index})::Vector{<:Index}
+    qns = Bool[hasqns(x) for x in inds]
+    if all(qns)
+        return Vector{Index{QNBlocks}}(inds)
+    elseif any(qns)
+        error("`$fname()`: Only some of the indices have QNs !!")
+    end
+    return Vector{Index{Int}}(inds)
+end
+
+combineinds(inds::Vector{Index}; kwargs...)::Index =
+    combineinds(_concrete_inds("combineinds", inds); kwargs...)
+
+indexintersection(inds1::Vector{Index}, inds2::Vector{Index}; kwargs...)::Index =
+    indexintersection(_concrete_inds("indexintersection", inds1),
+                      _concrete_inds("indexintersection", inds2); kwargs...)
+
+indexintersection(inds1::Vector{Index}, inds2::Vector{<:Index}; kwargs...)::Index =
+    indexintersection(_concrete_inds("indexintersection", inds1), inds2; kwargs...)
+
+indexintersection(inds1::Vector{<:Index}, inds2::Vector{Index}; kwargs...)::Index =
+    indexintersection(inds1, _concrete_inds("indexintersection", inds2); kwargs...)

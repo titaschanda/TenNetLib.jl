@@ -1,8 +1,10 @@
 # StateEnvs for MPS
 
 A `StateEnvs` holds an MPS together with its environments, and is updated in place by the
-sweeps. See the
-[DMRG tutorial](../tutorials/dmrg.md) and [Environments](../advanced/environments.md).
+sweeps. See the [DMRG tutorial](../tutorials/dmrg.md) and
+[Environments](../advanced/environments.md). Some functions add methods to functions of
+ITensors or ITensorMPS (such as `position!`, `nsite` and `product`); their headers show the
+module in which the function is defined.
 
 **On this page:** [`StateEnvs`](@ref StateEnvs), [`getpsi`](@ref getpsi(sysenv::StateEnvs)), [`getenv`](@ref getenv(sysenv::StateEnvs)), [`updateH!`](@ref updateH!(sysenv::StateEnvs{<:ProjEnv}, H)), [`move_center!`](@ref move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)), [`nsite`](@ref nsite(sysenv::StateEnvs{<:ProjEnv})), [`set_nsite!`](@ref set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)), [`position!`](@ref position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)), [`product`](@ref TenNetLib.product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)), [`ProjPenalty`](@ref ProjPenalty), [`AbstractProjEnv`](@ref AbstractProjEnv), [`ProjEnv`](@ref ProjEnv), [`invalidate_env!`](@ref invalidate_env!(P::ITensorMPS.AbstractProjMPO, first::Int, last::Int)), [`ProjCouplingModel`](@ref ProjCouplingModel).
 
@@ -10,9 +12,9 @@ sweeps. See the
 
 ```@docs
 StateEnvs
+StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 getpsi(sysenv::StateEnvs)
 getenv(sysenv::StateEnvs)
-StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel}
 updateH!(sysenv::StateEnvs{<:ProjEnv}, H)
 move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalcEnv::Bool = false)
 nsite(sysenv::StateEnvs{<:ProjEnv})
@@ -30,7 +32,7 @@ penalty states.
 
 ```@docs
 ProjPenalty
-ProjPenalty(H, mpsv::Vector{MPS}; weight=1.0)
+ProjPenalty(H, mpsv::Vector{MPS})
 ```
 
 ## User-defined environments

@@ -18,7 +18,9 @@ LFTNNode() = (typemin(Int), typemin(Int))
         second::LFTNNode
     end
 
-Link / bond between two nodes `first` and `second`. The order of the nodes does not matter.
+A link (bond) between the nodes `first` and `second`. Their order does not matter for
+comparison and as a `Dict` key; `bond_spectrum` with `by_charge = true` labels the sectors by
+the side of `first`.
 """
 struct LFTNLink
     first::LFTNNode

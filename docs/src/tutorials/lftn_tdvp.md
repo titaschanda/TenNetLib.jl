@@ -3,7 +3,7 @@
 The time-dependent variational principle (TDVP) evolves a loop-free tensor network as it
 evolves an MPS (see [Time evolution with TDVP](tdvp.md)): it sweeps through the network and
 applies the exponential of an effective Hamiltonian to one tensor at a time. For loop-free
-networks, TenNetLib.jl has the single-site TDVP of
+networks, TenNetLib.jl has the single-site TDVP of D. Bauernfeind and M. Aichhorn,
 [SciPost Phys. **8**, 024 (2020)](https://scipost.org/10.21468/SciPostPhys.8.2.024). Its sweeps
 do not change the bond dimensions; the Global Subspace Expansion enlarges them between time
 steps.
@@ -13,8 +13,8 @@ In this tutorial, we compute the ground state of the Heisenberg chain
 H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
   = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right]
 ```
-on a binary tree tensor network, as in [DMRG on loop-free networks](lftn_dmrg.md), raise the
-spin of the middle site with $S^+_{N/2}$, and follow the magnetization
+on a binary tree tensor network, as in [DMRG on loop-free networks](lftn_dmrg.md), and raise
+the spin of the middle site with $S^+_{N/2}$. We then follow the magnetization
 $\langle S^z_{N/2}(t) \rangle$ of that site, which decays as the added spin spreads along the
 chain, and the entanglement entropy between the two halves of the chain, which grows.
 
@@ -74,6 +74,8 @@ The same script is in [`examples/lftn_tdvp.jl`](https://github.com/titaschanda/T
 The snippets in the rest of this tutorial use the variables of the code above (`N`, `sites`,
 `os`, `H`, `psi0`, `psi`, `phi0`, `dt`) as if they were defined at the top level.
 
+### The initial state
+
 The ground state `psi` and the operator `H`, a `BTTNO`, are those of
 [DMRG on loop-free networks](lftn_dmrg.md), with a smaller bond dimension. A network has no
 product-state constructor; the initial state is made from the ground state by
@@ -83,6 +85,8 @@ sector $S^z = 1$, which the evolution conserves:
 ```julia
 phi0 = apply(op("S+", sites, N ÷ 2), psi; normalize = true)
 ```
+
+### The engine and the time step
 
 The engine is the [`TDVPEngine`](@ref TDVPEngine(::AbstractLFTN, ::Any)) of the MPS tutorial,
 built from a network. `H` can also be an `LFTNO` or a `CouplingModel`:
@@ -97,9 +101,12 @@ runs one sweep, which evolves the state by one time step.
 
 !!! info "Convention"
     `tdvpsweep!(engine, time_step)` applies $e^{\tau H}$ to the state, where $\tau$ is
-    `time_step`. For real time with step `dt`, use `time_step = -im * dt`; for imaginary time,
-    use `time_step = -dt`. A sweep evolves by half of `time_step` along the sweep path, and by
-    the other half along the reversed path, which makes the integration second order.
+    `time_step`. For real time with step `dt`, use `time_step = -im * dt`; for imaginary time
+    with step $\beta$, use `time_step` $= -\beta$. Each half sweep, along the sweep path and back
+    along the reversed path, evolves by half of `time_step`, which makes the integration second
+    order.
+
+### Results
 
 The accessors are those of an MPS: [`getpsi`](@ref getpsi(::TDVPEngine)) returns a copy of the
 network, [`abstime`](@ref) the time evolved so far, and
@@ -126,10 +133,10 @@ S = entropy(psi_t, LFTNLink((top, 1), (top, 2)))
 The sites $N/2$ and $N/2 + 1$ are neighbors on the chain but far apart in the tree: every
 correlation between the two halves of the chain passes through this one link.
 
-## Enlarging the bonds
+## Enlarging the links
 
-Single-site TDVP keeps the bond dimensions of the initial state: the state cannot leave the
-networks of these dimensions, even when the true evolution would need more. The Global
+Single-site TDVP keeps the bond dimensions of the initial state: the state stays among networks
+of these bond dimensions, even when the exact evolution would need larger ones. The Global
 Subspace Expansion,
 [`krylov_extend!(engine)`](@ref krylov_extend!(::TDVPEngine)), adds to every link new basis
 states taken from the Krylov vectors $H|\psi\rangle$, $H^2|\psi\rangle$ and so on, which
@@ -142,10 +149,9 @@ krylov_extend!(engine; extension_applyH_maxdim = 64, extension_maxdim = 4)
 
 `extension_applyH_maxdim` is the largest bond dimension of the Krylov vectors, and
 `extension_maxdim` the largest number of states added to each link. Unlike two-site TDVP of
-an MPS, the sweeps of a network never truncate: the bond dimensions only grow, by about
-`extension_maxdim` at each expansion (a group of degenerate states is never split), and stay
-as they are between expansions. The energy and
-the norm are conserved.
+an MPS, the sweeps of a network never truncate: the bond dimensions grow only at the
+expansions, each time by about `extension_maxdim` (a group of degenerate states is never
+split), and stay fixed in between. The energy and the norm are conserved.
 
 !!! warning "Set extension_maxdim"
     The bond dimensions grow at every expansion and never shrink. Choose `extension_maxdim`
@@ -153,18 +159,18 @@ the norm are conserved.
     is still affordable (see
     [Choosing the parameters](../howto/parameters.md#Global-Subspace-Expansion)).
 
-There is no dynamic sweep, like `nsite = "dynamic"` of an MPS, for loop-free networks: the
-expansions are always called by hand. A network of small bond dimension can also be enlarged
+Loop-free networks have no dynamic sweep like `nsite = "dynamic"` of an MPS: `krylov_extend!`
+is always called by hand. A network of small bond dimension can also be enlarged
 once before the engine is built, with
 [`krylov_extend!(phi, H)`](@ref krylov_extend!(::AbstractLFTN, ::Any)).
 
 ## How a sweep works
 
-A sweep evolves every node forward in time with its effective Hamiltonian, as DMRG updates
-every node with it. Moving the orthogonality center from a node $a$ to a neighbor $b$ splits
-the tensor of $a$ by a QR decomposition into an isometry $Q$, which stays at $a$, and a bond
-matrix $C$ on the link, which is multiplied into the tensor of $b$. Between the two, the bond
-matrix is evolved backward in time:
+A sweep evolves the tensor of every node forward in time with its effective Hamiltonian,
+where DMRG replaces it by an eigenvector. Moving the orthogonality center from a node $a$ to a
+neighbor $b$ splits the tensor of $a$ by a QR decomposition into an isometry $Q$, which stays
+at $a$, and a bond matrix $C$ on the link, which is multiplied into the tensor of $b$. Between
+the two, the bond matrix is evolved backward in time:
 ```math
 A_a \to e^{\tau H^{(a)}_{\mathrm{eff}}/2} A_a ,
 \qquad
@@ -184,12 +190,12 @@ link exactly once in this direction, so every link is evolved backward exactly o
 half sweep. For a `BTTN` of 16 sites:
 
 ![A half sweep of TDVP](../assets/figures/tdvp_sweep.svg)
-*The first half of a TDVP sweep of a `BTTN` of 16 sites. The numbers give the order of the
+*The first half sweep of TDVP for a `BTTN` of 16 sites. The numbers give the order of the
 forward steps, and the arrows the backward steps of the links, in the direction in which the
 center crosses them. The other moves of the center are those of the
 [sweep path](lftn_dmrg.md#Sweeps-and-local-updates).*
 
-The second half of the sweep follows the same path in reverse. A path given with the keyword
+The second half sweep follows the same path in reverse. A path given with the named
 argument `sweeppath` must contain every node, and every node after the first must be a neighbor
 of an earlier one, as in any depth-first or breadth-first order; otherwise `tdvpsweep!` raises
 an error.
@@ -200,9 +206,9 @@ $K C$ directly, at a lower cost.
 
 ## Imaginary time
 
-With `time_step = -δt`, a sweep applies $e^{-\delta t\, H}$ and normalizes the state. Repeated
-sweeps converge to the lowest state, within the bond dimensions of the network and the sector
-of the initial state:
+A negative real time step, `time_step` $= -\beta$, makes a sweep apply $e^{-\beta H}$ and
+normalize the state. Repeated sweeps converge to the lowest state, within the bond dimensions
+of the network and the sector of the initial state. Here $\beta = 0.1$:
 
 ```julia
 engine = TDVPEngine(psi0, H)
@@ -231,7 +237,7 @@ for step = 1 : 100
 end
 ```
 
-## Lower levels
+## Sweeps and local updates
 
 `tdvpsweep!(engine, time_step)` runs
 [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData)) on the
@@ -257,3 +263,5 @@ engine = TDVPEngine(sysenv)
 The options of `exp_solver` start with `solver_` and are passed to `exponentiate` of
 [KrylovKit.jl](https://jutho.github.io/KrylovKit.jl/stable/); see
 [Solvers](../advanced/solvers.md).
+
+**Next:** [Fermions: the Hubbard chain](fermions.md).

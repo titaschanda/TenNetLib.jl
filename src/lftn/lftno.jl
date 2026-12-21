@@ -35,13 +35,13 @@ Loop-free tensor network operator (LFTNO): the operator `os` as a tensor network
 loop-free `graph`, with each site `n` on the node `site_to_node[n]`, as in `random_lftn`. The
 second form uses the structure of the network `psi`.
 
-Each node holds one tensor, with the site indices `s'` and `s` of its sites and an index tagged
-`"Link"` for each link. Taking the central node of the graph as the `root`, each link carries
-the channels: identity below the link, one complete term below the link, and the distinct
-parts of the terms that cross the link. The coefficient of a term is applied at the node
-where all its parts meet. The channels of the parts are compressed by an SVD of the
-coefficient matrix of each link, as in `MPO(::OpSum, sites)` of ITensorMPS. With QNs, every
-term must conserve the QNs.
+Each node holds one tensor, with the site indices `s'` and `s` of its sites and an index
+tagged `"Link"` for each link. Taking the central node of the graph as the `root`, each link
+carries three kinds of channels: the identity below the link, one channel for the terms
+completed below the link, and one for each distinct part of a term that crosses the link.
+The coefficient of a term is applied at the node where all its parts meet. The channels of
+the parts are compressed by an SVD of the coefficient matrix of each link, as in
+`MPO(::OpSum, sites)` of ITensorMPS. With QNs, every term must conserve the QNs.
 
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient
@@ -129,7 +129,8 @@ Base.copy(H::LFTNO) = LFTNO(Base.copy(H.sites),
     function nodesites(H::AbstractLFTNO, node::LFTNNode)
     function ITensors.hasqns(H::AbstractLFTNO)
 
-Lookups for `AbstractLFTNO`, as for `AbstractLFTN`.
+Returns the site indices, the number of sites, the graph, the sites of `node`, and whether the
+operator has QNs, as the functions of the same names for `AbstractLFTN`.
 """
 ITensorMPS.siteinds(H::AbstractLFTNO) = H.sites
 
@@ -153,8 +154,8 @@ Base.getindex(H::AbstractLFTNO, ll::Int, nn::Int) = Base.getindex(H, (ll, nn))
     function ITensorMPS.linkind(H::AbstractLFTNO, node1::LFTNNode, node2::LFTNNode)
     function ITensorMPS.maxlinkdim(H::AbstractLFTNO)
 
-The link `Index` between the neighboring nodes `node1` and `node2`, and the maximum link
-dimension of the operator.
+Returns the link `Index` between the neighboring nodes `node1` and `node2`, and the largest
+bond dimension of the operator.
 """
 function ITensorMPS.linkind(H::AbstractLFTNO, node1::LFTNNode, node2::LFTNNode)
     if !isneighbor(H.graph, node1, node2)
@@ -173,16 +174,11 @@ end
 
 #################################################################################
 
-# The operator `H` with the QNs of the network `psi`: a QN operator on a dense network is
-# made dense, as `measure` does with the operators
+# The operator `H` for the network `psi`: both must have QNs or both not (only `measure` mixes
+# them)
 function _operator_for(fname::String, psi::AbstractLFTN, H::AbstractLFTNO)::AbstractLFTNO
-    hasqns(psi) == hasqns(H) && return H
-    if hasqns(psi)
-        error("`$fname()`: The network has QNs but the operator does not !!")
-    end
-    return LFTNO(removeqns.(H.sites), Base.copy(H.graph),
-                 Dict{LFTNNode, ITensor}(x.first => removeqns(x.second) for x in H.tensors),
-                 Base.copy(H.nodesites), H.root)
+    _check_qns(fname, hasqns(psi), hasqns(H), "the network and the operator")
+    return H
 end
 
 #################################################################################
@@ -190,13 +186,12 @@ end
 """
     function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)
 
-Returns ``\\langle y|H|x\\rangle``. The networks and `H` must have the same structure and site indices.
+Returns ``\\langle y|H|x\\rangle``. The networks and `H` must have the same structure and
+site indices.
 """
 function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)::Number
 
-    if hasqns(x) != hasqns(y)
-        error("`inner()`: Only one of the networks has QNs !!")
-    end
+    _check_same_qns("inner", x, y)
     H = _operator_for("inner", x, H)
     for psi in (x, y)
         if siteinds(psi) != siteinds(H) || psi.graph != H.graph || psi.nodesites != H.nodesites

@@ -61,7 +61,7 @@ Base.copy(P::ProjMPS2) = ProjMPS2(P.lpos, P.rpos, P.nsite, Base.copy(P.M), Base.
 """
     function set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
 
-Set `nsite` of the `ProjMPS2` object.
+Sets `nsite` of the `ProjMPS2`.
 """
 function set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
     P.nsite = nsite
@@ -109,7 +109,7 @@ end
 """
     function makeL!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
 
-Compute Left Environments for the MPS `psi` at position `k`.
+Computes the left environments of `psi` up to position `k`.
 """
 function makeL!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
     _makeL!(P, psi, k)
@@ -142,7 +142,7 @@ end
 """
     function makeR!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
 
-Compute Right Environments for the MPS `psi` at position `k`.
+Computes the right environments of `psi` down to position `k`.
 """
 function makeR!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
     _makeR!(P, psi, k)
@@ -154,7 +154,7 @@ end
 """
     function position!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
 
-Compute Left and Right Environments for the MPS `psi` at position `k`.
+Computes the left and right environments of `psi` at position `k`.
 """
 function position!(P::ProjMPS2, psi::MPS, pos::Int)::ProjMPS2
     makeL!(P, psi, pos - 1)
@@ -167,8 +167,9 @@ end
 """
     function contract(P::ProjMPS2, v::ITensor)::ITensor
 
-Tensor contraction with input ITensor `v` with the ProjMPS2.
-Note: This is different from `product`.
+Returns `v * proj_mps(P)`, the overlap of `v` with the penalty state ``|M\\rangle`` at the
+current position. `product` returns ``|M\\rangle\\langle M|v\\rangle`` instead, a tensor with
+the indices of `v`.
 """
 contract(P::ProjMPS2, v::ITensor)::ITensor = v * proj_mps(P)
 
@@ -177,7 +178,7 @@ contract(P::ProjMPS2, v::ITensor)::ITensor = v * proj_mps(P)
 """
     function proj_mps(P::ProjMPS2)::ITensor
 
-Compute the projector of `ProjMPS2`. It is computed once at each position and stored.
+Returns the projector of the `ProjMPS2` at the current position, computed once and stored.
 """
 function proj_mps(P::ProjMPS2)::ITensor
     isnothing(P.proj) && (P.proj = _proj_mps(P))
@@ -207,7 +208,7 @@ end
 """
     function product(P::ProjMPS2, v::ITensor)::ITensor
 
-Compute the matrix-vector product between ProjMPS2 and input ITensor `v`.
+Returns the projector onto the penalty state, at the current position, applied to `v`.
 """
 function product(P::ProjMPS2, v::ITensor)::ITensor
 
@@ -236,7 +237,7 @@ end
 """
     function (P::ProjMPS2)(v::ITensor)
 
-Compute the matrix-vector product between ProjMPS2 and input ITensor `v`.
+Returns the projector onto the penalty state, at the current position, applied to `v`.
 """
 (P::ProjMPS2)(v::ITensor) = product(P, v)
 

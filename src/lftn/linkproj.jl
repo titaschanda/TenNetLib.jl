@@ -27,13 +27,23 @@ end
 
 #################################################################################
 
+# The tensor of `M` at `node` with its links primed. The links are found by their connections,
+# not by their tags: every index but the sites and the QN index is primed, as in `inner`.
+function _primed_links(M::AbstractLFTN, node::LFTNNode)::ITensor
+    T = M[node]
+    links = filter(i -> !hastags(i, "QN") && !(i in M.sites), inds(T))
+    return isempty(links) ? T : prime(T, links)
+end
+
+#################################################################################
+
 # The environment of the link from `node` to `nextnode`, with the tensor `phi` at `node`
 function _link_tensor(env::_LinkProj, psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode,
                       phi::ITensor)::ITensor
     _, prev_links = _get_links(psi, node, nextnode)
     tens = ITensor[env.tensors[x] for x in prev_links if haskey(env.tensors, x)]
 
-    linktensor = dag(prime(env.M[node]; tags = "Link"))
+    linktensor = dag(_primed_links(env.M, node))
     if length(tens) > 0
         linktensor = ITensors.contract(linktensor,
                                        tens...;
@@ -52,7 +62,7 @@ function product(env::_LinkProj, psi::AbstractLFTN, v::ITensor)::ITensor
         _ensure_center!(env, psi)
         oc = env.center
         tens = ITensor[env.tensors[x] for x in _get_links(psi, oc) if haskey(env.tensors, x)]
-        centervec = dag(prime(env.M[oc]; tags = "Link"))
+        centervec = dag(_primed_links(env.M, oc))
         if length(tens) > 0
             centervec = ITensors.contract(centervec,
                                           tens...;
@@ -77,8 +87,8 @@ end
 
 #################################################################################
 
-# Projector onto `M` for the network `psi`. A penalty state with QNs is made dense for a
-# dense network.
+# Projector onto `M` for the network `psi`. The network and `M` must both have QNs or both
+# not.
 function _LinkProj(psi::AbstractLFTN, M::AbstractLFTN)::_LinkProj
 
     if siteinds(psi) != siteinds(M)
@@ -91,20 +101,13 @@ function _LinkProj(psi::AbstractLFTN, M::AbstractLFTN)::_LinkProj
         error("`LFTNProjPenalty()`: The network does not have an orthogonality center !!")
     end
 
-    if hasqns(psi)
-        !hasqns(M) &&
-            error("`LFTNProjPenalty()`: The network has QNs, but a penalty state does not !!")
-        # Give M the dummy QN index of psi, on the same node, without changing the input M
-        M = copy(M)
-        _match_qnind!(M, psi, "LFTNProjPenalty")
-    elseif hasqns(M)
-        # Dense, without the dummy QN index, which a dense network does not have
-        qn_node = qnnode(M)
-        M = _dense(M)
-        qind = only(filter(hastags("QN"), inds(M[qn_node])))
-        M.tensors[qn_node] = M[qn_node] * onehot(qind => 1)
-    end
-
+    _check_qns("LFTNProjPenalty", hasqns(psi), hasqns(M), "the network and a penalty state")
+    # A copy, so that later changes of the state given by the user (e.g. a move of its
+    # orthogonality center) do not change the projector. Kept as an `LFTN`, so that the
+    # projectors of penalty states of any type have one type.
+    M = M isa BTTN ? LFTN(M) : copy(M)
+    # Give M the QN index of psi, on the same node
+    hasqns(psi) && _match_qnind!(M, psi, "LFTNProjPenalty")
     return _LinkProj(Dict{LFTNLink, ITensor}(), orthocenter(psi), M, nothing)
 end
 

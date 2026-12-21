@@ -31,7 +31,7 @@ include("helpers.jl")
               p = random_bttn(sq; linkdims = 16, qn = QN("Sz", 0))
               M = normalize!(random_bttn(sq; linkdims = 2, qn = QN("Sz", 0)))
               vm = statevector(M)
-              (p, LFTNProjPenalty(p, LFTNProjCouplingModel(p, Hq), [M]; weight = 2.0),
+              (p, LFTNProjPenalty(p, LFTNProjCouplingModel(p, Hq), [M]; weight = 2),
                Hd + 2.0 * vm * vm')
           end))
 

@@ -12,7 +12,7 @@
     end
 
 Holds parameters to control DMRG sweeps of an MPS or a loop-free tensor network.
- - `maxdim::Vector{Int}`: Maximum allowed bond dimension in each stage of DMRG.
+ - `maxdim::Vector{Int}`: Maximum bond dimension in each stage of DMRG.
  - `nsweeps::Vector{Int}`: Number of sweeps to be performed in each stage of DMRG.
  - `cutoff::Vector{Float64}`: Cutoff for SVD truncation in each stage of DMRG.
  - `noise::Vector{Float64}`: Noise level in each stage of DMRG.
@@ -21,7 +21,7 @@ Holds parameters to control DMRG sweeps of an MPS or a loop-free tensor network.
  - `disable_noise_after::Vector{Int}`: Switch off noise after this many sweeps at each
    stage of DMRG. A value below `1` never switches the noise off.
 
-All these `Vector`s must have same dimension.
+All these vectors must have the same length.
 """
 mutable struct DMRGParams
     maxdim::Vector{Int}
@@ -85,17 +85,19 @@ end
                          disable_noise_after::Union{Vector{Int}, Int} = -1)
 
 Constructor for `DMRGParams`. Takes only named arguments.
- - `maxdim::Vector{Int}`: Largest bond dimension in each stage of DMRG.
- - `nsweeps::Vector{Int}`: Number of sweeps to be performed in each stage of DMRG.
- - `cutoff::Union{Real, Vector{<:Real}} = Float64_threshold()`: Cutoff for SVD truncation
+
+#### Named arguments and their default values:
+ - `maxdim::Vector{Int}` (required): Maximum bond dimension in each stage of DMRG.
+ - `nsweeps::Vector{Int}` (required): Number of sweeps in each stage of DMRG.
+ - `cutoff::Union{Vector{<:Real}, Real} = Float64_threshold()`: Cutoff for SVD truncation
    in each stage of DMRG. A number is used for every stage.
- - `noise::Union{Real, Vector{<:Real}} = 0.0`: Noise level in each stage of DMRG.
+ - `noise::Union{Vector{<:Real}, Real} = 0.0`: Noise level in each stage of DMRG.
    A number is used for every stage.
- - `noisedecay::Union{Real, Vector{<:Real}} = 1.0`: Decay of noise level at each stage
-   of DMRG. Noise is divided by `noisedecay` after each sweep. A number is used for every
+ - `noisedecay::Union{Vector{<:Real}, Real} = 1.0`: Decay of the noise in each stage of
+   DMRG: the noise is divided by `noisedecay` after each sweep. A number is used for every
    stage.
- - `disable_noise_after::Union{Int, Vector{Int}} = -1`: Switch off noise after this
-   many sweeps at each stage of DMRG. A value below `1`, e.g., the default `-1`, never switches
+ - `disable_noise_after::Union{Vector{Int}, Int} = -1`: Switches off the noise after this
+   many sweeps in each stage of DMRG. A value below `1`, e.g., the default `-1`, never switches
    the noise off. A number is used for every stage.
 
 #### Example:
@@ -143,13 +145,13 @@ end
     function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                    kwargs...)
 
-Performs DMRG.
+Runs the DMRG stages of `params` on `sysenv`, in place, with single-site (`nsite = 1`) or
+two-site (`nsite = 2`) updates.
 
 #### Arguments:
- - `sysenv::StateEnvs`.
- - `params::DMRGParams`.
- - `nsite::Int` of the environment. Either `1` or `2` for one-site or two-site update
-   respectively.
+ - `sysenv::StateEnvs`: Holds the MPS and its environments. Modified.
+ - `params::DMRGParams`: The stages of the sweeps.
+ - `nsite::Int`: `1` for single-site updates, `2` for two-site updates.
 
 #### Named arguments and their default values:
  - `normalize::Bool = true`: Whether to normalize after update.
@@ -161,16 +163,13 @@ Performs DMRG.
 error.
 
 #### Convergence criteria:
- - `energyErrGoal::Union{Nothing, Float64} = nothing`: DMRG (at a particular stage) stops
-   when the energy difference between two consecutive sweeps falls below this threshold,
-   and DMRG moves to the next stage. `noise` must be below `Float64_threshold()` to trigger
-   this early stopping.
- - `entropyErrGoal::Union{Nothing, Float64} = nothing`: DMRG (at a particular stage) stops
-   when the mid-chain entropy difference between two consecutive sweeps falls below this
-   threshold, and DMRG moves to the next stage. `noise` must be below `Float64_threshold()`
-   to trigger this early stopping.
-When both `energyErrGoal` and `entropyErrGoal` are given, both conditions must be satisfied
-to trigger this early stopping.
+ - `energyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+   energy changes by less than this between two consecutive sweeps. Works only while the
+   noise is off (below `Float64_threshold()`).
+ - `entropyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+   entanglement entropy of the middle bond changes by less than this between two consecutive
+   sweeps. Works only while the noise is off.
+When both are given, both conditions must hold.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
@@ -204,8 +203,7 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
         haskey(kwargs, key) &&
             error("`dmrg!()`: `$key` must be given in `DMRGParams`, not as an option !!")
     end
-    _reject_options("dmrg!", kwargs, (:extendat, :eigthreshold, :dynamic_threshold),
-                    "is an option of the dynamic sweeps only")
+    _reject_options("dmrg!", kwargs, _dynamic_options, "is an option of the dynamic sweeps only")
     _reject_options("dmrg!", kwargs, _gse_options,
                     "is an option of `krylov_extend!`, which `dmrg!` does not call")
 
@@ -290,7 +288,7 @@ end
 
 function dmrg(psi0::MPS, H::T, params::DMRGParams, nsite::Int;
               kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS} where T <: Union{MPO, Vector{MPO}, CouplingModel}
-    _reject_options("dmrg", kwargs, (:weight,), "needs penalty states")
+    _reject_options(nsite == 1 ? "dmrg1" : "dmrg2", kwargs, (:weight,), "needs penalty states")
     sysenv = StateEnvs(psi0, H)
     swdata = dmrg!(sysenv, params, nsite; kwargs...)
     return swdata.energy[end], sysenv.psi
@@ -298,9 +296,10 @@ end
 
 function dmrg(psi0::MPS, H::T, Ms::Vector{MPS}, params::DMRGParams, nsite::Int;
               kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS} where T <: Union{MPO, Vector{MPO}, CouplingModel}
-    weight::Float64 = get(kwargs, :weight, -1.0)
+    weight = _penalty_weight(nsite == 1 ? "dmrg1" : "dmrg2", kwargs)
     sysenv = StateEnvs(psi0, H, Ms; weight)
-    swdata = dmrg!(sysenv, params, nsite; kwargs...)
+    # `weight` belongs to the `StateEnvs`, not to the sweeps
+    swdata = dmrg!(sysenv, params, nsite; (k => v for (k, v) in kwargs if k != :weight)...)
     return swdata.energy[end], sysenv.psi
 end
 
@@ -316,20 +315,20 @@ end
     function dmrg2(psi0::MPS, H::CouplingModel, Ms::Vector{MPS}, params::DMRGParams;
                    kwargs...)
 
-Performs two-site DMRG.
+Performs two-site DMRG, and returns the energy and the state.
 
 #### Arguments:
  - `psi0::MPS`: Initial MPS.
  - `H::MPO`, `H::CouplingModel` or `Hs::Vector{MPO}`: The Hamiltonian (for a vector of MPOs,
    their sum).
  - `Ms::Vector{MPS}`: The penalty states, for excited states.
- - `params::DMRGParams`.
+ - `params::DMRGParams`: The stages of the sweeps.
 
 #### Named arguments and their default values:
  - `normalize::Bool = true`: Whether to normalize after update.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
- - `weight::Float64 = -1.0`: Weight of the penalty states for excited states. Required
-   (`> 0`) when `Ms` is given; the default raises an error.
+ - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty states for excited
+   states. It has no default, and without `Ms` it must not be given.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
 
@@ -337,16 +336,13 @@ Performs two-site DMRG.
 error.
 
 #### Convergence criteria:
- - `energyErrGoal::Union{Nothing, Float64} = nothing`: DMRG (at a particular stage) stops
-   when the energy difference between two consecutive sweeps falls below this threshold,
-   and DMRG moves to the next stage. `noise` must be below `Float64_threshold()` to trigger
-   this early stopping.
- - `entropyErrGoal::Union{Nothing, Float64} = nothing`: DMRG (at a particular stage) stops
-   when the mid-chain entropy difference between two consecutive sweeps falls below this
-   threshold, and DMRG moves to the next stage. `noise` must be below `Float64_threshold()`
-   to trigger this early stopping.
-When both `energyErrGoal` and `entropyErrGoal` are given, both conditions must be satisfied
-to trigger this early stopping.
+ - `energyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+   energy changes by less than this between two consecutive sweeps. Works only while the
+   noise is off (below `Float64_threshold()`).
+ - `entropyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+   entanglement entropy of the middle bond changes by less than this between two consecutive
+   sweeps. Works only while the noise is off.
+When both are given, both conditions must hold.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
@@ -394,11 +390,13 @@ dmrg2(psi0::MPS, H::T, Ms::Vector{MPS}, params::DMRGParams;
     function dmrg1(psi0::MPS, H::CouplingModel, Ms::Vector{MPS}, params::DMRGParams;
                    kwargs...)
 
-Performs single-site DMRG. All other details are the same as in [`dmrg2`](@ref).
+Performs single-site DMRG, and returns the energy and the state. All other details are the
+same as in [`dmrg2`](@ref).
 
 #### Example:
     params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 5], cutoff = 1e-12,
-                        noise = [1e-4, 1e-6], noisedecay = 2.0)
+                        noise = [1e-4, 1e-6], noisedecay = 2.0,
+                        disable_noise_after = [4, 4])
     energy, psi = dmrg1(psi0, H, params)
 """
 dmrg1(psi0::MPS, H::T, params::DMRGParams;

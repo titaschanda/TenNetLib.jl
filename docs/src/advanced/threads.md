@@ -1,10 +1,13 @@
 # Threads and global settings
 
+How TenNetLib.jl uses Julia threads, how to use its threaded loops in your own code, and the
+numerical threshold below which numbers are treated as zero.
+
 ## Threads over terms
 
 The terms of a `CouplingModel` and the MPOs of a vector of MPOs can be applied in parallel over
-Julia threads. This is off by default, and is switched
-on with [`using_threaded_loop`](@ref):
+Julia threads. This is off by default, and is switched on with
+[`using_threaded_loop`](@ref):
 
 ```julia
 using_threaded_loop(true)
@@ -25,12 +28,12 @@ ITensors.enable_threaded_blocksparse()
 
 ## Threaded loops in your own code
 
-The macro [`@threaded_loop`](@ref) runs a `for` loop over threads when `using_threaded_loop()`
-is `true`, and serially otherwise, and switches the other kinds of threading off in the same
-way. Results written to separate entries of an array need no protection. Results added to one
-shared variable must be added under a lock (see the docstring of `@threaded_loop`). For
-example, the energies of the `states` found in
-[Finding excited states](../howto/mps.md#Finding-excited-states), computed in parallel:
+The macro [`@threaded_loop`](@ref) runs a `for` loop in parallel when `using_threaded_loop()`
+is `true`, and serially otherwise. Like the built-in loops, it switches the other kinds of
+threading off. Results written to separate entries of an array need no protection. Results
+added to one shared variable must be added under a lock (see the docstring of
+`@threaded_loop`). For example, the energies of the `states` found in [Finding excited
+states](../howto/mps.md#Finding-excited-states), computed in parallel:
 
 ```julia
 Es = zeros(length(states))

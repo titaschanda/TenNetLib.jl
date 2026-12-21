@@ -37,8 +37,7 @@ settings = Dict(
                 "Operators" => [
                     "OpStrings" => "base/opstrings.md",
                     "MPO from OpStrings" => "mps/mpo.md",
-                    "CouplingModel" => "base/couplingmodel.md",
-                    "Jordan-Wigner strings" => "base/fermions.md"
+                    "CouplingModel" => "base/couplingmodel.md"
                 ],
                 "Matrix product states" => [
                     "StateEnvs for MPS" => "mps/state_envs.md",
@@ -50,6 +49,7 @@ settings = Dict(
                 ],
                 "Loop-free networks" => [
                     "LFTN and BTTN" => "lftn/lftn_struct.md",
+                    "Graph" => "base/graph.md",
                     "Generating networks and graphs" => "lftn/generators.md",
                     "LFTNO and BTTNO" => "lftn/lftno.md",
                     "Applying gates and operators" => "lftn/apply.md",
@@ -61,7 +61,6 @@ settings = Dict(
                     "Measurements of loop-free networks" => "lftn/measure.md"
                 ],
                 "Base" => [
-                    "Graph" => "base/graph.md",
                     "Built-in solvers" => "base/solver.md",
                     "Global settings" => "base/global.md"
                 ]

@@ -16,16 +16,20 @@ end
     function bosonize(oppair::Vector{Pair{String, Int}},
                       sites::Vector{Index{T}}) where T
 
-Given a string of operator names with positions in the form of `Vector{Pair{String, Int}}`
-"bosonizes" the operator string by putting the Jordan-Wigner string "F" at appropriate places.
+Puts the Jordan-Wigner string `"F"` between the fermionic operators of `oppair`, sorts the
+operators by site and joins the operators on the same site into one product (e.g.,
+`"Cdagup * F"`). Raises an error for an odd number of fermionic operators.
 
 #### Arguments:
- - `oppair::Vector{Pair{String, Int}}`: Input string of operator names with positions.
- - `sites::Vector{Index{T}}`: The entire site indices as per ITensors' convention.
+ - `oppair::Vector{Pair{String, Int}}`: The operators, as pairs of an operator name and a
+   site.
+ - `sites::Vector{Index{T}}`: The site indices of the whole system.
 
 #### Return values:
- - `::Int`: Even (+1) or odd (-1) permutation.
- - `::Vector{Pair{String, Int}}`:  modified string of operator names and positions.
+ - `::Int`: The sign, `+1` or `-1`, of the permutation that orders the fermionic operators
+   by site.
+ - `::Vector{Pair{String, Int}}`: The operators with the Jordan-Wigner strings, one product
+   per site, ordered by site.
 
 #### Example:
     sites = siteinds("Electron", 6)

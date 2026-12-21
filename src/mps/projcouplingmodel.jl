@@ -2,16 +2,17 @@
 #################################################################################
 
 """
-    mutable struct ProjCouplingModel
+    mutable struct ProjCouplingModel{T}
         lpos::Int
         rpos::Int
         nsite::Int
-        M::CouplingModel
+        M::CouplingModel{T}
         LR::Vector{IDTensors}
         local_terms::Union{Vector{Vector{ITensor}}, Nothing}
     end
 
-Holds the environments of a `CouplingModel`. `local_terms` stores the terms at the current position,
+Holds the environments of a `CouplingModel`. `T` is the storage type of the site indices of the
+`CouplingModel` (`Int` without QNs). `local_terms` stores the terms at the current position,
 ready to be applied by `product`.
 
 A term that does not act on the sites of an environment is taken as the identity there. So the
@@ -19,11 +20,11 @@ environments are correct only if the sites outside the position are orthonormal,
 orthogonality center of the MPS is at the position, as in `StateEnvs` and the sweeps. Unlike
 `ProjMPO`, a `ProjCouplingModel` used directly needs `orthogonalize!(psi, pos)` first.
 """
-mutable struct ProjCouplingModel <: AbstractProjEnv
+mutable struct ProjCouplingModel{T} <: AbstractProjEnv
     lpos::Int
     rpos::Int
     nsite::Int
-    M::CouplingModel
+    M::CouplingModel{T}
     LR::Vector{IDTensors}
     local_terms::Union{Vector{Vector{ITensor}}, Nothing}
 end
@@ -55,7 +56,7 @@ Base.copy(P::ProjCouplingModel) = ProjCouplingModel(P.lpos, P.rpos, P.nsite,
 """
     function set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
 
-Set `nsite` of the `ProjCouplingModel` object.
+Sets `nsite` of the `ProjCouplingModel`.
 """
 function set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
     P.nsite = nsite
@@ -68,7 +69,7 @@ end
 """
     function nsite(P::ProjCouplingModel)
 
-Returns `nsite` of ProjCouplingModel
+Returns `nsite` of the `ProjCouplingModel`.
 """
 nsite(P::ProjCouplingModel) = P.nsite
 
@@ -164,8 +165,8 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 ind1 = commonind(phi, uncommon_tensor)
                 ind2 = commonind(phi, psi[ll+2])
 
-                # Zero-site environment of one-site TDVP: `psi[ll+1]` already holds the new
-                # left factor, and `psi[ll+2]` does not yet share its link index
+                # Zero-site environment of single-site TDVP: `psi[ll+1]` already holds
+                # the new left factor, and `psi[ll+2]` does not yet share its link index
                 if isnothing(ind2)
                     ind2 = ll == 0 ? uniqueind(phi, uncommon_tensor, siteinds(P.M)) :
                         uniqueind(phi, psi[ll], siteinds(P.M))
@@ -212,7 +213,7 @@ end
 """
     function makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::ProjCouplingModel
 
-Compute Left Environments for the MPS `psi` at position `k`.
+Computes the left environments of `psi` up to position `k`.
 """
 function makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::ProjCouplingModel
     _makeL!(P, psi, k)
@@ -255,8 +256,8 @@ function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 ind1 = commonind(phi, uncommon_tensor)
                 ind2 = commonind(phi, psi[rl-2])
 
-                # Zero-site environment of one-site TDVP: `psi[rl-1]` already holds the new
-                # right factor, and `psi[rl-2]` does not yet share its link index
+                # Zero-site environment of single-site TDVP: `psi[rl-1]` already holds
+                # the new right factor, and `psi[rl-2]` does not yet share its link index
                 if isnothing(ind2)
                     ind2 = rl == N+1 ? uniqueind(phi, uncommon_tensor, siteinds(P.M)) :
                         uniqueind(phi, psi[rl], siteinds(P.M))
@@ -303,7 +304,7 @@ end
 """
     function makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::ProjCouplingModel
 
-Compute Right Environments for the MPS `psi` at position `k`.
+Computes the right environments of `psi` down to position `k`.
 """
 function makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::ProjCouplingModel
     _makeR!(P, psi, k)
@@ -315,7 +316,7 @@ end
 """
     function position!(P::ProjCouplingModel, psi::MPS, pos::Int)::ProjCouplingModel
 
-Compute Left and Right Environments for the MPS `psi` at position `pos`.
+Computes the left and right environments of `psi` at position `pos`.
 """
 function position!(P::ProjCouplingModel, psi::MPS, pos::Int)::ProjCouplingModel
     makeL!(P, psi, pos - 1)
@@ -446,7 +447,7 @@ end
 """
     function product(P::ProjCouplingModel, v::ITensor)::ITensor
 
-Compute the matrix-vector product between ProjCouplingModel and input ITensor `v`.
+Returns the effective Hamiltonian at the current position applied to `v`.
 """
 function product(P::ProjCouplingModel, v::ITensor)::ITensor
     Pv = _contract(P, v)

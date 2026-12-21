@@ -1,11 +1,21 @@
 # Writing Hamiltonians
 
-Each section shows one task.
+A Hamiltonian is written once, as an `OpStrings`, and converted to the form that the algorithms
+use: an `MPO`, a `CouplingModel`, or an `LFTNO` or `BTTNO` for loop-free networks. The first
+section compares these forms; each of the others shows one task.
 
 !!! info "Assumes"
-    `using ITensors, ITensorMPS, TenNetLib`, and from the [DMRG tutorial](../tutorials/dmrg.md):
-    `N`, the number of sites; `sites`, the site indices; `psi0`, an initial MPS; `params`, a
-    `DMRGParams`; `os_flip`, `H_zz` and `H_flip`, the parts of the Heisenberg chain.
+    The chain of the tutorial [DMRG with MPS](../tutorials/dmrg.md): `N`, the number of sites;
+    `sites`, the site indices; `psi0`, an initial MPS; `params`, a `DMRGParams`; `os_flip`,
+    `H_zz` and `H_flip`, the parts of the Heisenberg chain.
+
+## Which form to use
+
+| | `MPO` | `CouplingModel` | `LFTNO`, `BTTNO` |
+|:--|:--|:--|:--|
+| Used with | MPS | MPS and loop-free networks | loop-free networks |
+| Cost of a local update grows with | the bond dimension of the MPO | the number of terms that cross the bond | the bond dimension of the operator |
+| Usually the best choice for | most Hamiltonians of an MPS | few terms crossing each bond | most Hamiltonians of loop-free networks |
 
 ## Writing terms
 
@@ -19,9 +29,12 @@ ITensors defines for the site type.
 os = OpStrings()
 os += 0.5, "S+" => 1, "S-" => 2       # a term of the Heisenberg chain
 os += 0.5, "S+" => 3, "S-" => 2       # sites in any order
-os += "Sz" => 1, "Sz" => 2            # coefficient 1
-os += 0.5, "S+ * S-" => 4             # product of operators on one site
+os += "Sz" => 1, "Sz" => 2            # the coefficient left out: 1
+os += 0.5, "Sz" => 4                  # a term on one site
 ```
+
+These lines only show the syntax; they are not one Hamiltonian. Operators on the same site can
+also be multiplied in one name, joined by `" * "`, e.g., `"Sz * Sz"`.
 
 `OpStrings()` stores complex coefficients, and `OpStrings{Float64}()` real ones; adding a
 complex coefficient to the latter raises an error. In both cases, the operators built from
@@ -61,8 +74,8 @@ H = MPO(os, sites; maxdim = 20)
 ## Keeping the terms apart: `CouplingModel`
 
 A [`CouplingModel`](@ref) keeps the terms of the Hamiltonian apart, and the algorithms apply
-them one at a time. Terms that act on the same sites are merged first. An MPO, in contrast,
-has one tensor on each site and sums all the terms into its links:
+them one at a time. Terms that act on the same sites are merged first (unless `merge = false`).
+An MPO, in contrast, has one tensor on each site and sums all the terms into its links:
 
 ![MPO and CouplingModel](../assets/figures/couplingmodel.svg)
 *Top: an MPO, with one tensor on each site and all terms summed into its links. Bottom: a `CouplingModel`, a sum of strings of tensors, one for each group of terms on the same sites.*
@@ -100,11 +113,3 @@ H = LFTNO(os, sites, graph, site_to_node)
 
 The operator of a network with QNs must conserve them: every term must have zero flux, i.e.,
 must not change the quantum numbers.
-
-## Which form to use
-
-| | `MPO` | `CouplingModel` | `LFTNO`, `BTTNO` |
-|:--|:--|:--|:--|
-| Used with | MPS | MPS and loop-free networks | loop-free networks |
-| Cost of a local update grows with | the bond dimension of the MPO | the number of terms that cross the bond | the bond dimension of the operator |
-| Usually the best choice for | most Hamiltonians of an MPS | few terms crossing each bond | most Hamiltonians of loop-free networks |

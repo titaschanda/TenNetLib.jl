@@ -3,8 +3,15 @@
 """
     function eig_solver(env, phi0::ITensor, time_step::Nothing; kwargs...)
 
-Solver to find the eigenvalue of "matrix" `env` chosen by `solver_which_eigenvalue` (by
-default the smallest real part), starting from the vector `phi0`.
+Finds the eigenvalue of the effective Hamiltonian `env` selected by
+`solver_which_eigenvalue` (by default the one with the smallest real part), and its
+eigenvector, starting from `phi0`.
+
+#### Arguments:
+ - `env`: The effective Hamiltonian: an environment, or a function that applies it to a
+   tensor.
+ - `phi0::ITensor`: The initial vector.
+ - `time_step::Nothing`: Unused; always `nothing` for DMRG.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
@@ -51,8 +58,16 @@ end
     function exp_solver(env, phi0::ITensor, time_step::Union{Float64, ComplexF64};
                         kwargs...)
 
-Exponentiation solver: returns ``e^{\\tau H_{\\mathrm{eff}}} \\phi_0``, where ``\\tau`` is `time_step`,
-``H_{\\mathrm{eff}}`` the effective Hamiltonian `env` and ``\\phi_0`` the tensor `phi0`.
+Exponentiation solver: returns ``e^{\\tau H_{\\mathrm{eff}}} \\phi_0``, where ``\\tau`` is
+`time_step`, ``H_{\\mathrm{eff}}`` the effective Hamiltonian `env` and ``\\phi_0`` the tensor
+`phi0`.
+
+#### Arguments:
+ - `env`: The effective Hamiltonian: an environment, or a function that applies it to a
+   tensor.
+ - `phi0::ITensor`: The initial vector.
+ - `time_step::Union{Float64, ComplexF64}`: The time step ``\\tau``; the backward steps of
+   TDVP pass ``-\\tau``.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
@@ -94,7 +109,7 @@ end
 
 # All the options of the MPS functions that are passed down through `kwargs...`
 const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
-                          :noise, :reverse_step, :outputlevel, :weight,
+                          :noise, :reverse_step, :outputlevel,
                           :energyErrGoal, :entropyErrGoal,
                           :eigthreshold, :extendat, :dynamic_threshold,
                           :extension_krylovdim, :extension_applyH_cutoff,
@@ -108,7 +123,7 @@ const _mps_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :sv
 const _lftn_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :svd_alg,
                           :noise, :reverse_step, :expand_dim, :max_expand_dim,
                           :expand_numiter, :sweeppath,
-                          :linkwise_maxdim, :outputlevel, :weight, :energyErrGoal,
+                          :linkwise_maxdim, :outputlevel, :energyErrGoal,
                           :extension_krylovdim, :extension_applyH_cutoff,
                           :extension_applyH_maxdim, :extension_applyH_oversample,
                           :extension_applyH_operator_cutoff,
@@ -118,12 +133,16 @@ const _lftn_options = Set([:time_step, :normalize, :maxdim, :mindim, :cutoff, :s
                           :solver_outputlevel, :solver_eager, :solver_check_convergence,
                           :solver_which_eigenvalue])
 
-# User-defined solvers may have their own options, so check only for the inbuilt ones. With
+# User-defined solvers may have their own options, so check only for the built-in ones. With
 # `pairing = true`, also check that `time_step` is given with `exp_solver` and only with it;
 # the functions that do not pass the options on to the solver as they are use `false`.
 function _check_options(fname::String, solver, kwargs,
                         options::Set{Symbol} = _mps_options; pairing::Bool = true)::Nothing
     (solver == eig_solver || solver == exp_solver) || return nothing
+    # The penalty states and their weight are given to `StateEnvs` (or `dmrg1`, `dmrg2`); a
+    # user-defined solver may have an option of its own called `weight`
+    haskey(kwargs, :weight) &&
+        error("`$fname()`: `weight` needs penalty states, which are given to `StateEnvs` !!")
     for key in keys(kwargs)
         !(key in options) && error("`$fname()`: Unknown option `$key` !!")
     end
@@ -154,6 +173,29 @@ end
 const _gse_options = (:extension_krylovdim, :extension_applyH_cutoff, :extension_applyH_maxdim,
                       :extension_applyH_oversample, :extension_applyH_operator_cutoff,
                       :extension_applyH_cache_operator, :extension_cutoff, :extension_maxdim)
+
+# The options of the dynamic sweeps of an MPS (`dynamic_fullsweep!`)
+const _dynamic_options = (:extendat, :eigthreshold, :dynamic_threshold)
+
+# The named arguments `kwargs` without the options `keys`, to pass on to another function
+_without_options(kwargs, keys) = (k => v for (k, v) in pairs(kwargs) if !(k in keys))
+
+#################################################################################
+
+# The weight of the penalty states of excited states must be positive and finite (not `NaN`)
+function _check_weight(fname::String, weight::Real)::Nothing
+    if !(0 < weight < Inf)
+        error("`$fname()`: `weight` must be > 0 (value passed was `weight=$weight`) !!")
+    end
+    return nothing
+end
+
+# The weight of the penalty states given to `dmrg1` or `dmrg2`, which has no default
+function _penalty_weight(fname::String, kwargs)::Real
+    haskey(kwargs, :weight) || error("`$fname()`: Penalty states need `weight` !!")
+    _check_weight(fname, kwargs[:weight])
+    return kwargs[:weight]
+end
 
 #################################################################################
 

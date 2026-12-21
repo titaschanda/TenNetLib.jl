@@ -72,7 +72,7 @@ include("helpers.jl")
         M = random_mps(s, neel; linkdims = 2)
         vm = statevector(M)
         Hx = exact_matrix(terms, sd) + 2.0 * vm * vm'
-        engine = TDVPEngine(psi0, MPO(opsum(terms), s), [M]; weight = 2.0)
+        engine = TDVPEngine(psi0, MPO(opsum(terms), s), [M]; weight = 2)
         for ii = 1 : numsteps
             tdvpsweep!(engine, -im * dt; nsite = 1, cutoff = 0.0, outputlevel = 0)
         end
@@ -116,8 +116,40 @@ include("helpers.jl")
                                                dynamic_threshold = 1e-6, outputlevel = 0)
         @test_throws ErrorException tdvpsweep!(engine, -im * dt; nsite = 1,
                                                extension_maxdim = 4, outputlevel = 0)
+        @test_throws "`tdvpsweep!()`: `eigthreshold` has no effect with a time step" (
+            tdvpsweep!(engine, -im * dt; eigthreshold = 1e-8, outputlevel = 0))
+        msg = "`noise` must be zero with `reverse_step = true`"
+        @test_throws "`update_position!()`: $msg" tdvpsweep!(engine, -im * dt; nsite = 2,
+                                                              noise = 1e-4, outputlevel = 0)
+        @test_throws "`dynamic_fullsweep!()`: $msg" tdvpsweep!(engine, -im * dt; noise = -1e-4,
+                                                                outputlevel = 0)
+        # A sweep that stops with an error is not counted
         @test sweepcount(engine) == 0
-        @test_throws ErrorException tdvpsweep!(engine, -im * dt; nsite = 2, noise = 1e-4,
-                                               outputlevel = 0)
+    end
+
+    @testset "Copies that the sweeps leave unchanged" begin
+        # The state given to the engine and a copy taken with `getpsi` do not change when the
+        # sweeps go on (the copies share the tensors of the state)
+        Random.seed!(1234)
+        s = siteinds("S=1/2", N; conserve_qns = true)
+        saved(p) = [copy(p[n]) for n = 1 : length(p)]
+        unchanged(p, t) = all(norm(p[n] - t[n]) == 0 for n = 1 : length(p))
+        for (nsite, tau) in (("dynamic", -im * dt), ("dynamic", -0.2), (1, -im * dt),
+                             (2, -im * dt))
+            psi0 = random_mps(s, neel; linkdims = 4)
+            t0 = saved(psi0)
+            engine = TDVPEngine(psi0, coupling_model(terms, s))
+            ext = nsite == "dynamic" ? 2 : nothing
+            tdvpsweep!(engine, tau; nsite, maxdim = 6, cutoff = 1e-12, extendat = ext,
+                       outputlevel = 0)
+            psi = getpsi(engine)
+            t1 = saved(psi)
+            for k = 1 : 3
+                tdvpsweep!(engine, tau; nsite, maxdim = 6, cutoff = 1e-12, extendat = ext,
+                           outputlevel = 0)
+            end
+            @test unchanged(psi0, t0)
+            @test unchanged(psi, t1)
+        end
     end
 end

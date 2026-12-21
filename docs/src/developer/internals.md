@@ -4,7 +4,7 @@ This page lists types and functions that are used inside the library. They are p
 that new environments, operators and networks can be built from them, but they are not needed
 to run the algorithms.
 
-**On this page:** [`ProjMPOSum2`](@ref ProjMPOSum2), [`ProjMPS2`](@ref ProjMPS2), [`Vector2`](@ref Vector2), [`IDType`](@ref IDType), [`IDTensors`](@ref IDTensors), [`gen_rand_id`](@ref gen_rand_id), [`combineinds`](@ref combineinds(inds::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)), [`indexintersection`](@ref indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)).
+**On this page:** [`ProjMPOSum2`](@ref ProjMPOSum2), [`ProjMPS2`](@ref ProjMPS2), [methods of the built-in environments of MPS](#Matrix-product-states) and [of loop-free networks](#Loop-free-tensor-networks), [`Vector2`](@ref Vector2), [`IDType`](@ref IDType), [`IDTensors`](@ref IDTensors), [`gen_rand_id`](@ref gen_rand_id), [`combineinds`](@ref combineinds(inds::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)), [`indexintersection`](@ref indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)).
 
 ## Environments used by `StateEnvs`
 
@@ -19,26 +19,75 @@ ProjMPS2
 ProjMPS2(M::MPS)
 ```
 
-### Methods of the built-in MPS environments
+## Methods of the built-in environments
 
-The methods through which `StateEnvs` uses these environments, and `ProjCouplingModel` and
-`ProjPenalty`. They implement the interface of [`AbstractProjEnv`](@ref).
+These are the methods through which `StateEnvs` uses its built-in environments. They implement
+the interfaces of [`AbstractProjEnv`](@ref) (matrix product states) and
+[`AbstractLFTNProjEnv`](@ref) (loop-free networks).
+
+### Matrix product states
+
+Methods of `ProjMPOSum2`, the environment of a vector of MPOs:
 
 ```@docs
 TenNetLib.product(P::ProjMPOSum2, v::ITensor)
-TenNetLib.product(P::ProjMPS2, v::ITensor)
-TenNetLib.product(P::ProjCouplingModel, v::ITensor)
-TenNetLib.product(P::ProjPenalty, v::ITensor)
 position!(P::ProjMPOSum2, psi::MPS, k::Int)
-position!(P::ProjMPS2, psi::MPS, k::Int)
-position!(P::ProjCouplingModel, psi::MPS, pos::Int)
-position!(P::ProjPenalty, psi::MPS, pos::Int)
 nsite(P::ProjMPOSum2)
-nsite(P::ProjCouplingModel)
 set_nsite!(P::ProjMPOSum2, nsite::Int)
-set_nsite!(P::ProjCouplingModel, nsite::Int)
+```
+
+Methods of `ProjMPS2`, the projector onto one penalty state:
+
+```@docs
+TenNetLib.product(P::ProjMPS2, v::ITensor)
+position!(P::ProjMPS2, psi::MPS, k::Int)
 set_nsite!(P::ProjMPS2, nsite::Int)
 TenNetLib.contract(P::ProjMPS2, v::ITensor)
+```
+
+Methods of `ProjCouplingModel`, the environment of a `CouplingModel`:
+
+```@docs
+TenNetLib.product(P::ProjCouplingModel, v::ITensor)
+position!(P::ProjCouplingModel, psi::MPS, pos::Int)
+nsite(P::ProjCouplingModel)
+set_nsite!(P::ProjCouplingModel, nsite::Int)
+```
+
+Methods of `ProjPenalty`, an environment with penalty states:
+
+```@docs
+TenNetLib.product(P::ProjPenalty, v::ITensor)
+position!(P::ProjPenalty, psi::MPS, pos::Int)
+```
+
+### Loop-free tensor networks
+
+Methods of `LFTNProjCouplingModel`, the environment of a `CouplingModel`:
+
+```@docs
+position!(env::LFTNProjCouplingModel, psi::AbstractLFTN, node::LFTNNode)
+invalidate_env!(env::LFTNProjCouplingModel, link::LFTNLink)
+TenNetLib.product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor)
+Base.copy(env::LFTNProjCouplingModel)
+```
+
+Methods of `ProjLFTNO`, the environment of an `LFTNO` or a `BTTNO`:
+
+```@docs
+position!(env::ProjLFTNO, psi::AbstractLFTN, node::LFTNNode)
+invalidate_env!(env::ProjLFTNO, link::LFTNLink)
+TenNetLib.product(env::ProjLFTNO, psi::AbstractLFTN, v::ITensor)
+Base.copy(env::ProjLFTNO)
+```
+
+Methods of `LFTNProjPenalty`, an environment with penalty states:
+
+```@docs
+position!(env::LFTNProjPenalty, psi::AbstractLFTN, node::LFTNNode)
+invalidate_env!(env::LFTNProjPenalty, link::LFTNLink)
+TenNetLib.product(env::LFTNProjPenalty, psi::AbstractLFTN, v::ITensor)
+Base.copy(env::LFTNProjPenalty)
 ```
 
 ## Building blocks of the operators and networks

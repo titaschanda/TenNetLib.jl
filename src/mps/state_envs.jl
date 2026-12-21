@@ -29,9 +29,32 @@ function _fresh_env(fname::String, P::ProjEnv, psi::MPS)::ProjEnv
     if length(P) != length(psi)
         error("`$fname()`: The environment and the MPS have different numbers of sites !!")
     end
+    _check_env_qns(fname, P, psi)
     P = copy(P)
     invalidate_env!(P, 1, length(psi))
     return P
+end
+
+#################################################################################
+
+# Whether a built-in environment has QNs; `nothing` for an environment of the user, which is not
+# checked
+_env_qns(P::ProjEnv)::Union{Bool, Nothing} = nothing
+_env_qns(P::ProjMPO)::Bool = hasqns(P.H)
+_env_qns(P::ProjCouplingModel)::Bool = hasqns(siteinds(P.M))
+_env_qns(P::ProjPenalty)::Union{Bool, Nothing} = _env_qns(P.PH)
+
+function _env_qns(P::ProjMPOSum2)::Bool
+    qns = Bool[hasqns(PH.H) for PH in P.PHs]
+    all(==(qns[begin]), qns) || error("`ProjMPOSum2()`: Only some of the MPOs have QNs !!")
+    return qns[begin]
+end
+
+# The environment `P` must have QNs if and only if the MPS has
+function _check_env_qns(fname::String, P::ProjEnv, psi::MPS)::Nothing
+    qns = _env_qns(P)
+    isnothing(qns) || _check_qns(fname, hasqns(psi), qns, "the MPS and the environment")
+    return nothing
 end
 
 #################################################################################
@@ -55,6 +78,7 @@ getenv(sysenv::StateEnvs) = Base.copy(sysenv.PH)
 #################################################################################
 
 function _build_env(psi::MPS, H::MPO, fname::String = "StateEnvs")::ProjMPO
+    _check_qns(fname, hasqns(psi), hasqns(H), "the MPS and the `MPO`")
     ITensorMPS.check_hascommoninds(siteinds, H, psi)
     ITensorMPS.check_hascommoninds(siteinds, H, psi')
     return ProjMPO(permute(H, (linkind, siteinds, linkind)))
@@ -68,20 +92,19 @@ function _build_env(psi::MPS, H::CouplingModel,
     if siteinds(psi) != siteinds(H)
         error("`$fname()`: The MPS and the `CouplingModel` have different site indices !!")
     end
+    _check_qns(fname, hasqns(psi), hasqns(siteinds(H)), "the MPS and the `CouplingModel`")
     return ProjCouplingModel(H)
 end
 
 _build_env(psi::MPS, P::ProjEnv, fname::String = "StateEnvs") = P
 
-function _build_env(psi::MPS, H, Ms::Vector{MPS}, weight::Float64,
+function _build_env(psi::MPS, H, Ms::Vector{MPS}, weight::Real,
                     fname::String = "StateEnvs")::ProjPenalty
     for M in Ms
         ITensorMPS.check_hascommoninds(siteinds, M, psi)
+        _check_qns(fname, hasqns(psi), hasqns(M), "the MPS and a penalty state")
     end
-    if weight <= 0.0
-        error(string("`$fname()`: `weight` parameter should be > 0.0",
-                     " (value passed was `weight=$weight`) !!"))
-    end
+    _check_weight(fname, weight)
     Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
     return ProjPenalty(_build_env(psi, H, fname), Ms; weight=weight)
 end
@@ -90,13 +113,15 @@ end
 
 """
     function StateEnvs(psi::MPS, H)
-    function StateEnvs(psi::MPS, H, Ms::Vector{MPS}; weight::Float64)
+    function StateEnvs(psi::MPS, P::ProjEnv)
+    function StateEnvs(psi::MPS, H, Ms::Vector{MPS}; weight::Real)
 
-Constructor of the `StateEnvs`. `H` can be `MPO`, `Vector{MPO}`, `CouplingModel`, or any
-environment. `Ms` are the penalty states used for excited states.
+Constructor of the `StateEnvs`. `H` can be an `MPO`, a `Vector{MPO}` or a `CouplingModel`, or
+`P` any environment of type `ProjEnv`, of which a copy is used. `Ms` are the penalty states
+used for excited states.
 
-#### Named arguments:
- - `weight::Float64` (required with `Ms`, `> 0`): Weight of the penalty projectors.
+#### Named arguments and their default values:
+ - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
 
 #### Example:
     sysenv = StateEnvs(psi0, H)        # H: an MPO, a Vector{MPO} or a CouplingModel
@@ -106,7 +131,7 @@ StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
     StateEnvs(psi, _build_env(psi, H))
 
 StateEnvs(psi::MPS, H::T, Ms::Vector{MPS};
-          weight::Float64) where T <: Union{MPO, Vector{MPO}, CouplingModel, ProjEnv} =
+          weight::Real) where T <: Union{MPO, Vector{MPO}, CouplingModel, ProjEnv} =
               StateEnvs(psi, _build_env(psi, H, Ms, weight))
 
 #################################################################################
@@ -115,7 +140,7 @@ StateEnvs(psi::MPS, H::T, Ms::Vector{MPS};
     function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int;
                           recalcEnv::Bool = false)
 
-Move the orthogonality center of the state to `pos`, and discard the environments that are
+Moves the orthogonality center of the state to `pos`, and discards the environments that are
 not valid anymore. If the state was modified in any other way, use `recalcEnv = true` to
 discard all the environments.
 """
@@ -139,11 +164,13 @@ _has_center(sysenv::StateEnvs{<:ProjEnv}, pos::Int)::Bool =
 """
     function updateH!(sysenv::StateEnvs{<:ProjEnv}, H)
     function updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS};
-                      weight::Float64)
+                      weight::Real)
 
 Updates the Hamiltonian `H` in `sysenv::StateEnvs`, and the penalty states `Ms` if given.
-All the environments are recalculated. With `Ms`, the named argument `weight::Float64`
-(`> 0`) is required: the weight of the penalty projectors.
+All the environments are recalculated.
+
+#### Named arguments and their default values:
+ - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
 
 #### Example:
     sysenv = StateEnvs(psi0, H(0.0))
@@ -155,10 +182,11 @@ All the environments are recalculated. With `Ms`, the named argument `weight::Fl
 updateH!(sysenv::StateEnvs{<:ProjEnv}, H) =
     _replace_env!(sysenv, _build_env(sysenv.psi, H, "updateH!"))
 
-updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Float64) =
+updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Real) =
     _replace_env!(sysenv, _build_env(sysenv.psi, H, Ms, weight, "updateH!"))
 
 function _replace_env!(sysenv::StateEnvs{<:ProjEnv}, PH::ProjEnv)
+    _check_env_qns("updateH!", PH, sysenv.psi)
     if typeof(PH) != typeof(sysenv.PH)
         error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
     end
@@ -172,7 +200,8 @@ end
     function nsite(sysenv::StateEnvs{<:ProjEnv})
 
 Returns the `nsite` of the environment: `1` for a single-site environment and `2` for a
-two-site environment.
+two-site environment (`0` in the backward steps of single-site and dynamic TDVP,
+which act on the bond between two sites).
 """
 nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
 
@@ -182,7 +211,8 @@ nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
     function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
 
 Sets the `nsite` of the environment: `1` for a single-site environment and `2` for a
-two-site environment.
+two-site environment (`0` in the backward steps of single-site and dynamic TDVP,
+which act on the bond between two sites).
 """
 function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
     set_nsite!(sysenv.PH, nsite)
@@ -194,8 +224,8 @@ end
 """
     function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
 
-Computes the left and right environments at position `pos`. Does not move the
-orthogonality center; use `move_center!` for that.
+Computes the left and right environments at position `pos`. Unlike `position!` for a
+loop-free network, it does not move the orthogonality center; use `move_center!` for that.
 """
 function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
     position!(sysenv.PH, sysenv.psi, pos)
@@ -207,7 +237,7 @@ end
 """
     function product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)
 
-Returns the matrix-vector product between the environment and input ITensor `v`.
+Returns the effective Hamiltonian at the current position applied to `v`.
 """
 product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)::ITensor = sysenv.PH(v)
 
@@ -227,7 +257,7 @@ Base.copy(sysenv::StateEnvs) = StateEnvs(sysenv.psi, Base.copy(sysenv.PH), Val(:
 """
     function Base.length(sysenv::StateEnvs)
 
-Returns the length of the underlying MPS/Environment.
+Returns the number of sites of the state.
 """
 Base.length(sysenv::StateEnvs) = Base.length(sysenv.psi)
 

@@ -138,8 +138,8 @@ end
 
 #################################################################################
 
-# Environment of the terms of a `CouplingModel`. A QN-conserving network needs
-# QN-conserving terms; for a dense network, the QNs of the terms are removed here, once.
+# Environment of the terms of a `CouplingModel`. The network and the terms must both have QNs
+# or both not.
 function _LinkTensors(psi::AbstractLFTN, M::CouplingModel)::_LinkTensors
 
     if siteinds(psi) != siteinds(M)
@@ -149,16 +149,16 @@ function _LinkTensors(psi::AbstractLFTN, M::CouplingModel)::_LinkTensors
         error("`LFTNProjCouplingModel()`: The network does not have an orthogonality center !!")
     end
 
+    _check_qns("LFTNProjCouplingModel", hasqns(psi), hasqns(siteinds(M)),
+               "the network and the `CouplingModel`")
     tensors = Dict{LFTNLink, IDTensors}()
     for n = 1 : numsites(psi)
         length(M[n]) == 0 && continue
         terms = M[n]
-        if hasqns(psi) && any(x -> !hasqns(x), values(terms))
-            error(string("`LFTNProjCouplingModel()`: The network conserves QNs, but some terms ",
-                         "of the `CouplingModel` at site $n do not !!"))
-        end
-        if !hasqns(psi) && any(hasqns, values(terms))
-            terms = IDTensors(x.first => removeqns(x.second) for x in terms)
+        # A `CouplingModel` whose terms were changed by hand
+        if any(x -> hasqns(x) != hasqns(psi), values(terms))
+            error(string("`LFTNProjCouplingModel()`: Only one of the network and some terms ",
+                         "of the `CouplingModel` at site $n has QNs !!"))
         end
         tensors[LFTNLink((0, n), sitenode(psi, n))] = terms
     end

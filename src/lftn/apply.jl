@@ -126,20 +126,16 @@ function _apply_gate!(psi::AbstractLFTN, o::ITensor; kwargs...)::Nothing
         error("`apply()`: Each site of the gate must appear as `s` and `s'` !!")
     end
 
-    # A QN gate on a dense network is made dense
-    G = !hasqns(psi) && hasqns(o) ? removeqns(o) : o
-    o = G
+    _check_qns("apply", hasqns(psi), hasqns(o), "the network and the gate")
+    G = o
     gateinds = Dict{LFTNNode, Vector{Index}}()
     for i in inds(o)
         node = sitenode(psi, findfirst(==(noprime(i)), psi.sites))
         push!(get!(gateinds, node, Index[]), i)
     end
 
-    # A gate that changes the QNs also changes the dummy "QN" index which fixes the sector
+    # A gate that changes the QNs also changes the QN index, which fixes the symmetry sector
     if hasqns(psi)
-        if !hasqns(o)
-            error("`apply()`: The network has QNs but the gate does not !!")
-        end
         fl = flux(o)
         if fl != QN()
             qnode = qnnode(psi)
@@ -194,12 +190,12 @@ end
     function ITensors.apply(os::Vector{ITensor}, psi::AbstractLFTN; kwargs...)
 
 Applies the gate `o`, or the gates `os` one after the other, to the network `psi`, and returns
-the result as a new network of the same type and structure. As in ITensors, `apply` is the
-same function as `product`.
+the result as a new network of the same type and structure.
 
 A gate is an `ITensor` with the indices `s'` and `s` of each site it acts on, e.g.,
 `op("S+", sites, 2) * op("S-", sites, 6)` or `op("Sz", sites, 1) * op("Sz", sites, 9)`. Its
-sites can be on any nodes. The gate is applied to the smallest subtree that holds all its sites:
+sites can be on any nodes. The gate is applied to the smallest subtree that holds all its
+sites:
  1. The orthogonality center is moved to the node of the subtree nearest to it.
  2. The gate is split by SVDs into one small tensor on each node of the subtree, as an `MPO`
     is made from a gate. Each node of the subtree is multiplied by its piece.
@@ -208,9 +204,9 @@ sites can be on any nodes. The gate is applied to the smallest subtree that hold
 The rest of the network is not changed. For sites on one node, this is as cheap as a two-site
 update of an `MPS`.
 
-With QNs, a gate that changes the QNs (e.g., `op("S+", sites, 3)`) also changes the dummy
-`Index` tagged `"QN"` that fixes the sector of the network: it is applied to the subtree that
-also holds the node of that `Index`.
+With QNs, a gate that changes the QNs (e.g., `op("S+", sites, 3)`) also changes the QN index
+(tagged `"QN"`) that fixes the symmetry sector of the network: it is applied to the subtree
+that also holds the node of that index.
 
 For fermions, the gates must contain the Jordan-Wigner strings (e.g., `"F"` on the sites
 between `i` and `j` for the hopping ``c^\\dagger_i c_j``), as for an `MPS` in ITensors.
@@ -226,7 +222,7 @@ between `i` and `j` for the hopping ``c^\\dagger_i c_j``), as for an `MPS` in IT
  - `::AbstractLFTN`: The new network. Its orthogonality center is on the last subtree.
 
 #### Example:
-    # psi: a network on the sites `sites`
+    # psi: a network whose site indices are in the vector sites
     # one second-order Trotter step of the Heisenberg chain
     gates = ITensor[]
     for j = 1 : N - 1
@@ -258,17 +254,18 @@ end
     function ITensors.apply(H::AbstractLFTNO, psi::AbstractLFTN; kwargs...)
 
 Applies the operator `H` (an `LFTNO` or a `BTTNO`) to the network `psi`, and returns
-``H|\\psi\\rangle`` as a new network of the same type. `H` and `psi` must have the same structure and
-sites. As in ITensors, `apply` is the same function as `product`.
+``H|\\psi\\rangle`` as a new network of the same type. `H` and `psi` must have the same
+structure and sites.
 
 Taking the root of `H` (the central node of the graph for an `LFTNO`, the top node
 `(numlayers, 1)` for a `BTTNO`), each tensor of `psi` is multiplied by the tensor of `H` on the
-same node, from the leaves to the root. With `alg = "zipup"`, each node is then split from its
-parent by an SVD truncated with `cutoff / 10` and `2 * maxdim`, as recommended by ITensorMPS,
-and the rest is passed to the parent. With `alg = "naive"`, a QR decomposition is used
-instead, which is exact; the links then reach the product of the bond dimensions of `psi` and
-`H`, and the cost of a node with `k` links grows as that product to the power `k`. In both cases, a last sweep
-of SVDs from the root truncates every link with `cutoff` and `maxdim`.
+same node, from the leaves to the root. With `alg = "zipup"`, each node is then split from
+its parent by an SVD truncated with `cutoff / 10` and `2 * maxdim`, as recommended by
+ITensorMPS, and the rest is passed to the parent. With `alg = "naive"`, a QR decomposition
+is used instead, which is exact; the links then reach the product of the bond dimensions of
+`psi` and `H`, and the cost of a node with `k` links grows as that product to the power `k`.
+In both cases, a last sweep of SVDs from the root truncates every link with `cutoff` and
+`maxdim`.
 
 #### Named arguments and their default values:
  - `alg::String = "zipup"`: `"zipup"` or `"naive"`.
@@ -279,7 +276,8 @@ of SVDs from the root truncates every link with `cutoff` and `maxdim`.
  - `normalize::Bool = false`: Whether to normalize the result.
 
 #### Return values:
- - `::AbstractLFTN`: ``H|\\psi\\rangle``, a new network of the same type and structure as `psi`.
+ - `::AbstractLFTN`: ``H|\\psi\\rangle``, a new network of the same type and structure as
+   `psi`.
 
 #### Example:
     # psi: a network; H: an LFTNO or a BTTNO with the structure of psi

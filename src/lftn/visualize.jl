@@ -29,20 +29,19 @@ Base.write(io::IO, drawing::NetworkDrawing) = write(io, drawing.svg)
 
 Draws a loop-free network: its nodes with their labels, the links, and a leg with the site
 number for each site. For a network `psi`, the bond dimension is written on each link, the
-orthogonality center is red, and a dashed red leg marks the dummy `"QN"` index (on
-`qnnode(psi)`). With QNs, an arrowhead on each link and leg shows the direction of its index:
-it points away from the node in whose tensor the index is `Out` (`ITensors.dir`). An operator
-`H` is drawn with squares and double legs. The third form draws a graph before any network is
-built on it.
+orthogonality center is red, and a dashed red leg marks the QN index, the index tagged
+`"QN"` that fixes the symmetry sector (on `qnnode(psi)`). With QNs, an arrowhead on each
+link and leg shows the direction of its index: it points away from the node in whose tensor
+the index is `Out` (`ITensors.dir`). An operator `H` is drawn with squares and double legs.
+The third form draws a graph before any network is built on it.
 
 The graphs made by `binary_tree_graph` (also with `topsites`), `chain_graph`, `fork_graph`
-and `star_graph` are recognized, also when built by hand, and drawn with the layouts of the
-figures in the documentation: the sites of a binary tree in one row below its layers, a chain
-in one row, the backbone of a fork as a column with an arm in each row, the arms of a star
-around its center. Any other graph is drawn as a tree with `root` on top, each node one row
-below its neighbor towards `root`, and the sites in increasing order from left to right as far
-as the graph allows. The links and legs never cross. Examples and figures are in the how-to
-guide "Tasks with loop-free networks".
+and `star_graph` are recognized, even when they are built by hand, and drawn with the layouts
+of the figures in the documentation. A binary tree has its sites in one row below its layers,
+a chain is one row, a fork has its backbone as a column and one arm in each row, and a star
+has its arms around its center. Any other graph is drawn as a tree with `root` on top, each
+node one row below its neighbor toward `root`, and the sites in increasing order from left to
+right as far as the graph allows. The links and legs never cross.
 
 #### Named arguments and their default values:
  - `layout::Symbol = :auto`: `:auto` uses the layout of the graph functions above when the
@@ -54,14 +53,14 @@ guide "Tasks with loop-free networks".
  - `nodelabels::Bool = true`: Whether to write the label `(ll, nn)` in each node (not for an
    operator, whose squares are too small).
  - `sitelabels::Bool = true`: Whether to write the site number at the end of each leg.
- - `linkdims::Bool = true`: Whether to write the bond dimension on each link (not for a
-   graph).
+ - `linkdims::Bool = true`: Whether to write the bond dimension on each link. A graph has no
+   bond dimensions, so it is ignored for a graph.
  - `arrows::Bool = true`: Whether to draw the directions of the indices of a QN-conserving
-   network (only for a network).
+   network. It is ignored for an operator and for a graph, which are drawn without arrows.
  - `scale::Real = 1.0`: Size of the drawing.
 
 #### Return values:
- - `::NetworkDrawing`: The drawing, which Jupyter shows as an image.
+ - `::NetworkDrawing`: The drawing, which Jupyter, Pluto and VS Code show as an image.
 
 #### Example:
     sites = siteinds("S=1/2", 12; conserve_qns = true)
@@ -79,14 +78,18 @@ function draw_network(psi::AbstractLFTN; linkdims::Bool = true, arrows::Bool = t
                          kwargs...)
 end
 
-function draw_network(H::AbstractLFTNO; linkdims::Bool = true, kwargs...)::NetworkDrawing
+# `arrows` is accepted for every input, so that the same call draws a network, an operator or
+# a graph; an operator is drawn without arrows
+function draw_network(H::AbstractLFTNO; linkdims::Bool = true, arrows::Bool = true,
+                      kwargs...)::NetworkDrawing
     dims = linkdims ?
         _link_labels(H.graph, (a, b) -> dim(commonind(H.tensors[a], H.tensors[b]))) : nothing
     return _draw_network(H.graph, H.nodesites; linklabels = dims, operator = true, kwargs...)
 end
 
+# A graph has no bond dimensions and no index directions: `linkdims` and `arrows` are ignored
 function draw_network(graph::Graph{LFTNNode}, site_to_node::Dict{Int, LFTNNode};
-                      kwargs...)::NetworkDrawing
+                      linkdims::Bool = true, arrows::Bool = true, kwargs...)::NetworkDrawing
     if isempty(graph.nodes) || has_cycle(graph) || !_is_connected(graph)
         error("`draw_network()`: The graph is empty, not connected or has loops !!")
     end
@@ -105,7 +108,7 @@ end
 
 # The directions of the indices of a QN-conserving network: whether the index of each site
 # is `Out` in the tensor of its node, the node that each link points to (the index is `In`
-# in its tensor), and whether the dummy QN index is `Out`
+# in its tensor), and whether the QN index is `Out`
 function _index_arrows(psi::AbstractLFTN)::NamedTuple
     out(ind) = ITensors.dir(ind) == ITensors.Out
     sites = Dict{Int, Bool}(n => out(commonind(psi[node], psi.sites[n]))
@@ -379,7 +382,7 @@ end
 # Any loop-free graph, as a tree with `root` on top. The sites of a node, and the branches
 # below it, are put side by side in the order of their smallest site: each site has its own
 # column and each branch its own columns, so that no two branches overlap. Each node is at the
-# mean position of its columns and branches, one row below its neighbor towards `root`. A row
+# mean position of its columns and branches, one row below its neighbor toward `root`. A row
 # is lower than the default when a link would pass too close to a node of the next row. The
 # legs of a node without branches go to its columns; those of the other nodes point as close
 # to down as the links allow.
@@ -464,6 +467,13 @@ const _SVG_COLORS = (node = "#77A969", center = "#C16461", operator = "#987CB0",
 
 _svgnum(x::Real) = string(round(x; digits = 1) + 0.0)        # never "-0.0"
 
+# Width of `str` in a serif font, in units of the font size (digits 0.5, parentheses 0.33,
+# others 0.25)
+_label_width(str::String)::Float64 =
+    sum(c -> isdigit(c) ? 0.5 : (c in "()" ? 0.33 : 0.25), str; init = 0.0)
+
+#################################################################################
+
 # Where a label goes at the end of a leg that points in the direction `(dx, dy)` (y up)
 function _label_side(dx::Real, dy::Real)::Symbol
     abs(dy) >= 0.5 * abs(dx) && return dy > 0 ? :above : :below
@@ -496,8 +506,8 @@ function _network_svg(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{I
         dy = side == :below ? 3 * scale + 0.8 * fontsize :
              (side == :above ? -4 * scale : 0.35 * fontsize)
         println(io, "<text x=\"", _svgnum(p[1] + dx), "\" y=\"", _svgnum(p[2] + dy),
-                "\" font-size=\"", _svgnum(fontsize), "\" text-anchor=\"", anchor, "\" ",
-                attrs, ">", str, "</text>")
+                "\" font-size=\"", _svgnum(fontsize), "\" text-anchor=\"", anchor, "\"",
+                isempty(attrs) ? "" : " " * attrs, ">", str, "</text>")
     end
     # A filled arrowhead with its tip at `tip`, pointing away from `from`
     function arrowhead(io, tip, from, color)
@@ -552,12 +562,12 @@ function _network_svg(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{I
                               arrowhead(io, outside(p, q), q, "black")
         end
     end
-    # The dummy QN index, in the largest free angle around its node
+    # The QN index, in the largest free angle around its node
     if !isnothing(qnode)
         p = nodepos[qnode]
         targets = [nodepos[x] for x in graph[qnode]]
         append!(targets, [sitepos[n] for n in nodesites[qnode]])
-        e = only(_legs_between(p, targets, [0], 0.7, pi / 3)).second
+        e = only(_legs_between(p, targets, [0], 1.0, pi / 3)).second
         a = atan(e[2] - p[2], e[1] - p[1])
         q = px(e)
         grow!(q, 0.6 * cm)
@@ -575,8 +585,9 @@ function _network_svg(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{I
         for link in links
             p, q = px(nodepos[link[1]]), px(nodepos[link[2]])
             mid = ((p[1] + q[1]) / 2, (p[2] + q[2]) / 2)
-            text(io, mid, linklabels[link], 9 * scale, :middle,
-                 "class=\"dim\" font-family=\"sans-serif\" stroke=\"white\" " *
+            text(io, mid, linklabels[link], 8.5 * scale, :middle,
+                 "class=\"dim\" font-family=\"sans-serif\" fill=\"#555555\" " *
+                 "stroke=\"white\" " *
                  "stroke-width=\"$(_svgnum(3 * scale))\" paint-order=\"stroke\"")
         end
     end
@@ -598,9 +609,9 @@ function _network_svg(graph::Graph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{I
                     "\" stroke=\"black\" stroke-width=\"", _svgnum(1.1 * scale), "\"/>")
         end
         if nodelabels && !operator
-            label = "($(node[1]),$(node[2]))"
-            fontsize = min(10.0, 1.7 * radius / (0.55 * length(label)) / scale) * scale
-            text(io, p, label, fontsize, :middle, "font-family=\"sans-serif\"")
+            label = "($(node[1]), $(node[2]))"
+            fontsize = min(11.0 * scale, 1.7 * radius / _label_width(label))
+            text(io, p, label, fontsize, :middle, "")
         end
     end
     # Site numbers

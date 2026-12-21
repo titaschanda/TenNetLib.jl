@@ -1,8 +1,9 @@
 # Tasks with loop-free networks
 
-Each section shows one task. Time evolution with TDVP, the Global Subspace Expansion in DMRG
-and changing the Hamiltonian are in the tutorials
-[DMRG on loop-free networks](../tutorials/lftn_dmrg.md) and
+Short recipes for loop-free networks: inspecting, drawing and changing a network, measuring
+it, applying operators and gates, and sweeps written by hand. Each section shows one task. Time
+evolution with TDVP, the Global Subspace Expansion in DMRG and changing the Hamiltonian are in
+the tutorials [DMRG on loop-free networks](../tutorials/lftn_dmrg.md) and
 [Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).
 
 !!! info "Assumes"
@@ -21,9 +22,37 @@ sitenode(psi, 5)               # the node of site 5
 nodesites(psi, (1, 1))         # the sites on node (1, 1)
 psi[(2, 1)]                    # the tensor on node (2, 1)
 linkind(psi, (2, 1), (3, 1))   # the link index between two neighboring nodes
-maxlinkdim(psi)                # the largest link dimension
+maxlinkdim(psi)                # the largest bond dimension
 orthocenter(psi)               # the orthogonality center
-qnnode(psi)                    # the node of the index that fixes the QN sector
+qnnode(psi)                    # the node of the QN index
+```
+
+## Moving the orthogonality center
+
+All tensors except the one at the orthogonality center are isometries pointing toward it.
+[`orthogonalize!`](@ref ITensorMPS.orthogonalize!(::AbstractLFTN, ::LFTNNode)) moves the
+center to another node; with `cutoff = 0.0`, it does not truncate. The norm of the network is
+then the norm of the tensor at the center. For the network held by a `StateEnvs`, use
+`move_center!` instead (see [Environments](../advanced/environments.md)).
+
+```julia
+orthogonalize!(psi, (1, 3); cutoff = 0.0)    # move the center to the node (1, 3)
+nrm = norm(psi)
+normalize!(psi)
+```
+
+## Moving the index that fixes the symmetry sector
+
+The symmetry sector of a network with QNs is fixed by an extra index, tagged `"QN"`, the QN
+index, on the node `qnnode(psi)`.
+[`move_qnnode!`](@ref move_qnnode!(::AbstractLFTN, ::LFTNNode)) moves it to another node
+without changing the state, the bond dimensions or the orthogonality center.
+`+` does this by itself when the networks to be added have it on different nodes. For the
+network of a `StateEnvs`, `move_qnnode!(sysenv, node)` also discards the environments that
+change.
+
+```julia
+move_qnnode!(psi, (1, 1))
 ```
 
 ## Drawing a network
@@ -42,13 +71,14 @@ draw_network(phi)
 
 ![Drawing of a network with QNs](../assets/figures/draw_fork.svg)
 *`draw_network(phi)` for a fork network with QNs: the orthogonality center is red, and the
-dashed red leg is the index that fixes the QN sector.*
+dashed red leg marked QN is the QN index.*
 
 Each node shows its label `(ll, nn)`, each leg the number of its site, and each link its bond
-dimension. With QNs, an arrowhead on each link and leg gives the direction of its index: it
-points away from the tensor in which the index is `Out` (`ITensors.dir`). Here the site
-indices point out of their nodes, the links point away from the orthogonality center, and the
-QN index points into its node `qnnode(phi)`.
+dimension; with QNs, a bond dimension can be smaller than `linkdims`, since a link holds only
+the sectors that the sites on its two sides can form. With QNs, an arrowhead on each link and
+leg gives the direction of its index: it points away from the tensor in which the index is
+`Out` (`ITensors.dir`). Here the site indices point out of their nodes, the links point away
+from the orthogonality center, and the QN index points into its node `qnnode(phi)`.
 
 The layout depends only on the graph. Moving the orthogonality center moves the red node and
 changes the directions of the links on the way, while the nodes stay in place:
@@ -59,8 +89,8 @@ draw_network(phi)
 ```
 
 ![The same network after moving its orthogonality center](../assets/figures/draw_fork_moved.svg)
-*The same network after `orthogonalize!(phi, (3, 3))`. The links between `(2, 1)` and
-`(3, 3)` have turned, and the QN index is still on `(2, 1)`.*
+*The same network after `orthogonalize!(phi, (3, 3))`. The links on the path from `(2, 1)` to
+`(3, 3)` have reversed direction, and the QN index is still on `(2, 1)`.*
 
 ### Checking a graph before building a network
 
@@ -80,10 +110,10 @@ draw_network(graph, site_to_node)
 graph, so it is drawn as a tree with its central node on top.*
 
 The graphs of `binary_tree_graph`, `chain_graph`, `fork_graph` and `star_graph` are recognized,
-also when they are built by hand, and drawn with the layouts of the figures in
+even when they are built by hand, and drawn with the layouts of the figures in
 [Building loop-free networks](../tutorials/lftn_networks.md). Any other graph is drawn as a
 tree: its central node ([`find_eccentric_central_node`](@ref)) is on top, each node is one row
-below its neighbor towards the top, and the sites go from left to right in increasing order as
+below its neighbor toward the top, and the sites go from left to right in increasing order as
 far as the graph allows. No two links or legs cross. Another node can be put on top, and any
 graph can be drawn as a tree:
 
@@ -101,6 +131,10 @@ operator on its links:
 draw_network(H)
 ```
 
+![Drawing of an operator](../assets/figures/draw_bttno.svg)
+*The `BTTNO` of the Heisenberg chain of 8 sites: squares for the tensors, a double leg for the
+two indices of each site, and the bond dimensions of the operator on its links.*
+
 ### Large networks and files
 
 For a large network, the labels can be left out and the drawing made smaller. `write` saves
@@ -113,37 +147,10 @@ draw_network(psi; arrows = false)          # without the directions of the indic
 write("psi.svg", draw_network(psi))
 ```
 
-## Moving the orthogonality center
-
-All tensors except the one at the orthogonality center are isometries pointing towards it.
-[`orthogonalize!`](@ref ITensorMPS.orthogonalize!(::AbstractLFTN, ::LFTNNode)) moves the
-center to another node; with `cutoff = 0.0`, it does not truncate. The norm of the network is
-then the norm of the tensor at the center. For the network held by a `StateEnvs`, use
-`move_center!` instead (see [Environments](../advanced/environments.md)).
-
-```julia
-orthogonalize!(psi, (1, 3); cutoff = 0.0)    # move the center to the node (1, 3)
-nrm = norm(psi)
-normalize!(psi)
-```
-
-## Moving the index that fixes the symmetry sector
-
-The sector of a network with QNs is fixed by an extra index, tagged `"QN"`, on the node
-`qnnode(psi)`. [`move_qnnode!`](@ref move_qnnode!(::AbstractLFTN, ::LFTNNode)) moves it to
-another node without changing the state, the bond dimensions or the orthogonality center.
-`+` does this by itself when the networks to be added have it on different nodes. For the
-network of a `StateEnvs`, `move_qnnode!(sysenv, node)` also discards the environments that
-change.
-
-```julia
-move_qnnode!(psi, (1, 1))
-```
-
 ## Computing the entanglement across a link
 
-A link is given by its two nodes. To cut the chain between the groups of sites of two nodes,
-for instance between the node of site 5 and the node of site 12, take the first link on the
+A link is given by its two nodes. To cut the network between two nodes that are not
+neighbors, for instance the node of site 5 and the node of site 12, take the first link on the
 path between them, found with `nextnode_in_path`:
 
 ```julia
@@ -153,13 +160,13 @@ S = entropy(psi, LFTNLink(node, toward))
 spec = bond_spectrum(psi, LFTNLink(node, toward); by_charge = true)
 ```
 
-With `by_charge = true`, each eigenvalue is labelled by the QN of the sites on the side of the
+With `by_charge = true`, each eigenvalue is labeled by the QN of the sites on the side of the
 first node of the link. `entropy(psi)` and `bond_spectrum(psi)` return a `Dict` with every
 link; a link can be looked up with its nodes in either order.
 
 ## Computing the energy variance
 
-A `BTTNO` or an `LFTNO` is applied with `apply` as well. For a normalized state `psi`, the
+A `BTTNO` or an `LFTNO` is applied to a network with `apply`. For a normalized state `psi`, the
 energy variance $\langle H^2\rangle - \langle H\rangle^2$, which vanishes for an eigenstate,
 follows from $\| H|\psi\rangle \|^2 = \langle\psi|H^2|\psi\rangle$ for a Hermitian $H$:
 
@@ -205,8 +212,8 @@ Networks in different sectors raise an error.
 
 ## Applying a Trotter step
 
-[`apply`](@ref ITensors.product(::ITensor, ::AbstractLFTN)) applies a gate, an `ITensor` on any
-number of sites, or a list of gates to a network, and returns a new network with the same
+[`apply`](@ref ITensors.product(::ITensor, ::AbstractLFTN)) applies a gate (an `ITensor` on any
+number of sites) or a list of gates to a network, and returns a new network with the same
 structure. A gate acts on the nodes on the paths between its sites, so a gate on sites that are
 far apart in the tree costs more than one on sites of the same node. (TDVP needs no gates; see
 [Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).) One second-order Trotter step
@@ -243,8 +250,8 @@ psi_up = apply(op("S+", sites, 5), psi; normalize = true)
 
 ## Writing a sweep by hand
 
-`dmrg1`, `dmrg!` and `fullsweep!` run the sweeps by themselves. Written by hand, one sweep
-along the default path and back, without noise, updates one node at a time.
+`dmrg1`, `dmrg!` and `fullsweep!` run the sweeps by themselves. A sweep written by hand, along
+the default path and back and without noise, updates one node at a time.
 [`update_position!`](@ref update_position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::LFTNNode))
 first moves the orthogonality center to the node:
 
@@ -252,11 +259,11 @@ first moves the orthogonality center to the node:
 sysenv = StateEnvs(psi0, H)
 path = default_sweeppath(psi0)
 
-for node in path                 # first half of the sweep
+for node in path                 # first half sweep
     energy, truncerr = update_position!(sysenv, eig_solver, node;
                                         maxdim = 64, cutoff = 1e-12)
 end
-for node in reverse(path)        # second half
+for node in reverse(path)        # second half sweep
     energy, truncerr = update_position!(sysenv, eig_solver, node;
                                         maxdim = 64, cutoff = 1e-12)
 end
@@ -273,7 +280,7 @@ Updates of single nodes do not change the bond dimension of the links.
 neighbor `nextnode`: it adds to the link new basis states, padding the tensors of both nodes
 with random tensors whose norm, relative to the tensor, is `noise`. Afterwards,
  - the environments of the link are out of date and must be discarded;
- - the network has no orthogonality center, since neither tensor is an isometry any more.
+ - the network has no orthogonality center, since neither tensor is an isometry anymore.
    `nextnode` is declared the center, so that the next update, at `node`, moves the center back
    by orthogonalizing only the tensor of `nextnode`, which restores the canonical form;
  - the two nodes are updated alternately. As in
@@ -282,7 +289,9 @@ with random tensors whose norm, relative to the tensor, is `noise`. Afterwards,
 
 This is what [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData))
 does at every node while the noise is on, so that `dmrg1` and `dmrg!` need no such code.
-Written by hand, with the `StateEnvs` `sysenv` of the previous section:
+Written by hand, with the `StateEnvs` `sysenv` of the previous section;
+[`invalidate_env!`](@ref invalidate_env!(env::LFTNProjCouplingModel, link::LFTNLink)) discards
+the environments of a link whose tensors have changed:
 
 ```julia
 node = (2, 1)

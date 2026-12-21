@@ -20,7 +20,7 @@ include("helpers.jl")
         @test isreal(en)
         @test orthocenter(psi) in getgraph(psi).nodes
         # The same state, if the ground state is not degenerate
-        e[2] - e[1] > 1e-6 && @test fidelity(statevector(psi), v[:, 1]) > 1 - 1e-6
+        @test e[2] - e[1] <= 1e-6 || fidelity(statevector(psi), v[:, 1]) > 1 - 1e-6
     end
 
 end

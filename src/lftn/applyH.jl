@@ -6,9 +6,7 @@
 Returns ``H|\\phi\\rangle`` as a network of the type of `phi`, directly from the terms of the
 `CouplingModel`. The terms are joined into an operator network with the structure of `phi`,
 with the channels of an `LFTNO` on each link. This operator is compressed by SVDs with
-`operator_cutoff`, as `MPO(os, sites)` compresses an MPO, and applied by `apply` (zip-up). A
-network with QNs needs a `CouplingModel` with QNs; for a dense network, the QNs of the
-`CouplingModel` are removed.
+`operator_cutoff`, as `MPO(os, sites)` compresses an MPO, and applied by `apply` (zip-up).
 
 #### Named arguments and their default values:
  - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond dimension of the resulting network.
@@ -90,40 +88,45 @@ function _add_penalty(P::LFTNProjPenalty, phi::AbstractLFTN, Hphi::AbstractLFTN,
     return length(states) == 1 ? states[1] : +(states...; maxdim = maxdim, cutoff = cutoff)
 end
 
-# Passes `operator_cutoff`, `cache_operator` and `oversample` only to the inbuilt
+# Passes `operator_cutoff`, `cache_operator` and `oversample` only to the built-in
 # environments. A user-defined
 # `applyH` gets `maxdim` and `cutoff` only, so it can pass them on to, e.g., `apply`.
-_applyH(P::AbstractLFTNProjEnv, phi::AbstractLFTN; kwargs...)::AbstractLFTN =
-    applyH(P, phi; maxdim = get(kwargs, :maxdim, maxlinkdim(phi) + 2),
-           cutoff = get(kwargs, :cutoff, Float64_threshold()))
+function _applyH(P::AbstractLFTNProjEnv, phi::AbstractLFTN; kwargs...)::AbstractLFTN
+    res = applyH(P, phi; maxdim = get(kwargs, :maxdim, maxlinkdim(phi) + 2),
+                 cutoff = get(kwargs, :cutoff, Float64_threshold()))
+    _check_qns("applyH", hasqns(phi), hasqns(res), "the network and the result of `applyH`")
+    return res
+end
 
 _applyH(P::Union{ProjLFTNO, LFTNProjCouplingModel, LFTNProjPenalty}, phi::AbstractLFTN;
         kwargs...)::AbstractLFTN = applyH(P, phi; kwargs...)
 
 #################################################################################
 
-_has_applyH(P::AbstractLFTNProjEnv)::Bool = hasmethod(applyH, Tuple{typeof(P), AbstractLFTN})
+_has_applyH(P::AbstractLFTNProjEnv, psi::AbstractLFTN)::Bool =
+    hasmethod(applyH, Tuple{typeof(P), typeof(psi)})
 
-_has_applyH(P::LFTNProjPenalty)::Bool = _has_applyH(P.PH)
+_has_applyH(P::LFTNProjPenalty, psi::AbstractLFTN)::Bool = _has_applyH(P.PH, psi)
 
 #################################################################################
 
 # The operator of a `CouplingModel` (or of its environment) as an LFTNO with the structure of
-# `phi`, compressed with `operator_cutoff`. A network with QNs needs a `CouplingModel` with
-# QNs; for a dense network, the QNs of the terms are removed.
+# `phi`, compressed with `operator_cutoff`. The network and the `CouplingModel` must both have
+# QNs or both not.
 function _operator_of(fname::String, phi::AbstractLFTN, H::CouplingModel,
                       operator_cutoff::Float64)::LFTNO
     if siteinds(phi) != siteinds(H)
         error("`$fname()`: The network and the `CouplingModel` have different sites !!")
     end
+    _check_qns(fname, hasqns(phi), hasqns(siteinds(H)), "the network and the `CouplingModel`")
     terms = Vector{IDTensors}(undef, length(H))
     for n = 1 : length(H)
-        if hasqns(phi) && any(x -> !hasqns(x), values(H[n]))
-            error(string("`$fname()`: The network conserves QNs, but some terms ",
-                         "of the `CouplingModel` at site $n do not !!"))
+        # A `CouplingModel` whose terms were changed by hand
+        if any(x -> hasqns(x) != hasqns(phi), values(H[n]))
+            error(string("`$fname()`: Only one of the network and some terms ",
+                         "of the `CouplingModel` at site $n has QNs !!"))
         end
-        terms[n] = !hasqns(phi) && any(hasqns, values(H[n])) ?
-            IDTensors(x.first => removeqns(x.second) for x in H[n]) : H[n]
+        terms[n] = H[n]
     end
     return _compress_lftno(_lftno_from_terms(phi, terms), operator_cutoff)
 end
@@ -132,12 +135,13 @@ end
 # They already have the QNs of the network. With `cache_operator = true`, the operator is
 # kept in the environment (`P.opcache`) and reused while the cutoff and
 # the structure of the network are the same; with `false`, a kept operator is dropped.
-function _operator_of(fname::String, phi::AbstractLFTN, P::LFTNProjCouplingModel,
-                      operator_cutoff::Float64; cache_operator::Bool = true)::LFTNO
+function _operator_of(fname::String, phi::AbstractLFTN, P::LFTNProjCouplingModel{T},
+                      operator_cutoff::Float64; cache_operator::Bool = true)::LFTNO where T
     if cache_operator && !isnothing(P.opcache) && first(P.opcache) == operator_cutoff
         op = last(P.opcache)
-        _same_structure(op, phi) && return op
+        hasqns(op) == hasqns(phi) && _same_structure(op, phi) && return op
     end
+    # The environment and the network must both have QNs or both not
     _check_env_structure(fname, P, phi)
     terms = IDTensors[get(P.tensors.tensors, LFTNLink((0, n), sitenode(phi, n)), IDTensors())
                       for n = 1 : numsites(phi)]

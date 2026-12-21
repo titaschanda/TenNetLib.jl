@@ -58,10 +58,60 @@ end
                     ("MPO", MPO(opstrings(terms), s)),
                     ("Vector{MPO}", MPO[MPO(opsum(terms[1 : k]), s),
                                         MPO(opsum(terms[k + 1 : end]), s)])]
+        # Objects with and without QNs cannot be mixed (only `measure` mixes them)
+        if qn
+            pd = random_mps(sd, state; linkdims = 2)
+            @test_throws "Only one of the MPS and the `MPO` has QNs" StateEnvs(
+                psi, MPO(opstrings(terms), sd))
+            @test_throws "Only one of the MPS and the `MPO` has QNs" StateEnvs(pd, forms[2][2])
+            @test_throws "Only one of the MPS and the `CouplingModel` has QNs" StateEnvs(
+                pd, forms[1][2])
+            @test_throws "Only one of the MPS and the `CouplingModel` has QNs" applyH(
+                forms[1][2], pd)
+            @test_throws "Only one of the MPS and a penalty state has QNs" StateEnvs(
+                psi, forms[2][2], [pd]; weight = 2)
+            @test_throws "Only one of the MPS and the `MPO` has QNs" krylov_extend!(
+                copy(pd), forms[2][2]; extension_maxdim = 2)
+            # Environments given directly, penalty environments and sums of MPOs
+            Hm, Hmd = forms[2][2], MPO(opstrings(terms), sd)
+            msg = "Only one of the MPS and the environment has QNs"
+            @test_throws msg StateEnvs(pd, ProjMPO(Hm))
+            @test_throws "Only one of the Hamiltonian and a penalty state has QNs" StateEnvs(
+                pd, ProjMPO(Hm), [pd]; weight = 2)
+            @test_throws msg updateH!(StateEnvs(psi, ProjMPO(Hm)), ProjMPO(Hmd))
+            @test_throws msg krylov_extend!(copy(pd), ProjMPO(Hm); extension_maxdim = 2)
+            @test_throws msg applyH(ProjMPO(Hm), pd)
+            @test_throws msg applyH(ProjPenalty(Hm, [psi]; weight = 1), pd)
+            @test_throws "Only one of the Hamiltonian and a penalty state has QNs" ProjPenalty(
+                Hm, [pd]; weight = 1)
+            @test_throws "Only some of the MPOs have QNs" CouplingModel(Hm, Hmd)
+            @test_throws "Only some of the MPOs have QNs" ProjMPOSum2([Hm, Hmd])
+            @test StateEnvs(psi, ProjMPO(Hm)) isa StateEnvs
+        end
         for (name, H) in forms
             @test worst_energy(StateEnvs(psi, H), E) < 1e-10
             @test worst_energy(StateEnvs(psi, H, [M]; weight = 2.0), Epen) < 1e-10
         end
+        # Every field of the environment of a `CouplingModel` and of the penalty environment
+        # has a concrete type (or a union of concrete types); `weight` may be any real number
+        P = StateEnvs(psi, coupling_model(terms, s)).PH
+        @test concrete_fields(P)
+        @test typeof(copy(P)) == typeof(P)
+        Pp = StateEnvs(psi, coupling_model(terms, s), [M]; weight = 2).PH
+        @test concrete_fields(Pp)
+        @test concrete_fields(Pp.PH)
+        @test Pp.weight === 2.0
+        @test typeof(copy(Pp)) == typeof(Pp)
+        # `ProjPenalty` built directly: `weight` has no default, and must be positive
+        @test_throws UndefKeywordError ProjPenalty(MPO(opsum(terms), s), [M])
+        @test_throws "`ProjPenalty()`: `weight` must be > 0" ProjPenalty(MPO(opsum(terms), s), [M];
+                                                                       weight = -1)
+        @test ProjPenalty(MPO(opsum(terms), s), [M]; weight = 3).weight === 3.0
+        # updateH! with penalty states and an integer weight
+        se = StateEnvs(psi, coupling_model(terms, s))
+        updateH!(se, coupling_model(terms, s), [M]; weight = 2)
+        @test se.PH.weight === 2.0
+        @test worst_energy(se, Epen) < 1e-10
         # A user-defined environment, alone and with a penalty state
         P = ShiftedEnv(ProjMPO(MPO(opsum(terms), s)), 0.7)
         @test worst_energy(StateEnvs(psi, P), E + 0.7) < 1e-10

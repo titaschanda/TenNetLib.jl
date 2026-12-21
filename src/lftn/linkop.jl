@@ -5,12 +5,12 @@
 # Each link holds `<psi|H|psi>` contracted on the side of the link away from `center`, with
 # the link indices of the bra primed. `centertensors` caches, for the current center, the
 # tensors that multiply `v` in `product`, and `centerseq` the order of the contraction.
-mutable struct _LinkOp{T} <: _AbstractLinkEnv
+mutable struct _LinkOp{O <: AbstractLFTNO} <: _AbstractLinkEnv
     tensors::Dict{LFTNLink, ITensor}
     center::LFTNNode
-    H::AbstractLFTNO{T}
+    H::O
     centertensors::Union{Nothing, Vector{ITensor}}
-    centerseq::Any
+    centerseq::Union{Nothing, Int, Vector{Any}}
 end
 
 Base.copy(env::_LinkOp) = _LinkOp(Base.copy(env.tensors), env.center, env.H,
@@ -20,7 +20,7 @@ _reset_cache!(env::_LinkOp) = (env.centertensors = nothing)
 
 #################################################################################
 
-# Bra of the tensor `T` of a node: all indices primed except the dummy QN index
+# Bra of the tensor `T` of a node: all indices primed except the QN index
 function _bra(T::ITensor)::ITensor
     return dag(prime(T, filter(!hastags("QN"), inds(T))...))
 end
@@ -79,7 +79,7 @@ end
 
 #################################################################################
 
-function _LinkOp(psi::AbstractLFTN, H::AbstractLFTNO{T})::_LinkOp{T} where T
+function _LinkOp(psi::AbstractLFTN, H::AbstractLFTNO)::_LinkOp
 
     if siteinds(psi) != siteinds(H)
         error("`ProjLFTNO()`: The network and the operator have different site indices !!")

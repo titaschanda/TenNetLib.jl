@@ -276,16 +276,20 @@ end
 
 Returns an `LFTN` with random elements on any loop-free `graph`, from the site indices
 `sites`, `site_to_node::Dict{Int, LFTNNode}` that maps each site to its node, the initial bond
-dimension `linkdims` and (optional) global QN sector `qn`.
+dimension `linkdims` and (optional) symmetry sector `qn`.
 
 #### Named arguments and their default values:
  - `linkdims::Int` (required): Initial bond dimension.
- - `qn::QN = QN()`: Global QN sector.
- - `numclean::Int = 100`: Number of passes that bring the link dimensions of a QN-conserving
+ - `qn::QN = QN()`: Symmetry sector.
+ - `numclean::Int = 100`: Number of passes that bring the bond dimensions of a QN-conserving
    network close to `linkdims`. Not used without QNs.
 
-**Note**: For QN conserving networks, the bond dimension can be smaller than `linkdims`:
-the QN sectors of each link are limited to those that the sites can form.
+**Note**: For QN-conserving networks, the bond dimension can be smaller than `linkdims`:
+the symmetry sectors of each link are limited to those that the sites can form.
+
+#### Return values:
+ - `::LFTN`: The network, normalized, with its orthogonality center on the central node of
+   the graph.
 
 #### Example:
     graph, site_to_node = fork_graph([4, 4, 4])

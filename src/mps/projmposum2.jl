@@ -20,6 +20,9 @@ end
 Constructor of the `ProjMPOSum2`.
 """
 function ProjMPOSum2(Hs::Vector{MPO})
+    if !all(H -> hasqns(H) == hasqns(first(Hs)), Hs)
+        error("`ProjMPOSum2()`: Only some of the MPOs have QNs !!")
+    end
     return ProjMPOSum2(ProjMPO[ProjMPO(ph) for ph in Hs])
 end
 
@@ -46,7 +49,7 @@ Base.copy(P::ProjMPOSum2) = ProjMPOSum2(Base.copy.(P.PHs))
 """
     function nsite(P::ProjMPOSum2)
 
-Returns `nsite` of ProjMPOSum2
+Returns `nsite` of the `ProjMPOSum2`.
 """
 nsite(P::ProjMPOSum2) = nsite(P.PHs[begin])
 
@@ -55,7 +58,7 @@ nsite(P::ProjMPOSum2) = nsite(P.PHs[begin])
 """
     function set_nsite!(P::ProjMPOSum2, nsite::Int)::ProjMPOSum2
 
-Set `nsite` of the `ProjMPOSum2` object.
+Sets `nsite` of the `ProjMPOSum2`.
 """
 function set_nsite!(Ps::ProjMPOSum2, nsite::Int)::ProjMPOSum2
     for P in Ps.PHs
@@ -81,7 +84,7 @@ end
 """
     function product(P::ProjMPOSum2, v::ITensor)::ITensor
 
-Compute the matrix-vector product between ProjMPOSum2 and input ITensor `v`.
+Returns the effective Hamiltonian at the current position applied to `v`.
 """
 function product(P::ProjMPOSum2, v::ITensor)::ITensor
 
@@ -114,7 +117,7 @@ end
 """
     function position!(P::ProjMPOSum2, psi::MPS, k::Int)::ProjMPOSum2
 
-Compute Left and Right Environments for the MPS `psi` at position `k`.
+Computes the left and right environments of `psi` at position `k`.
 """
 function position!(P::ProjMPOSum2, psi::MPS, pos::Int)::ProjMPOSum2
     @threaded_loop for p in P.PHs

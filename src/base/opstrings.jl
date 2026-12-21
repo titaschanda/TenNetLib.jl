@@ -7,10 +7,10 @@
         ops::Vector{Pair{String, Int}}
     end
 
-Holds operator strings (operator names with corresponding positions) along with
-the coefficient.
- - `coeff::T`: Coefficient of the operator string.
- - `ops::Vector{Pair{String, Int}}`: String of operator names along with the positions.
+One term of an `OpStrings`: a coefficient times a product of operators, each given as
+`"Op" => site`.
+ - `coeff::T`: The coefficient.
+ - `ops::Vector{Pair{String, Int}}`: The operators, as pairs of an operator name and a site.
 """
 struct OpString{T <: Number}
     coeff::T
@@ -56,7 +56,7 @@ coefficient(opstr::OpString)::Number =
 """
     function operators(opstr::OpString)
 
-Returns the operator string of the `OpString`.
+Returns the operators of the `OpString`, as a `Vector` of `"Op" => site` pairs.
 """
 operators(opstr::OpString) = opstr.ops
 
@@ -93,7 +93,8 @@ Base.length(opstr::OpString) = Base.length(opstr.ops)
     function Base.isless(opstr1::OpString{T1},
                          opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
 
-Comparison between two `OpString`s, used for sorting.
+Orders `OpString`s by the site of their first operator, then by their number of operators;
+used by `mergeterms`.
 """
 function Base.isless(opstr1::OpString{T1},
                      opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
@@ -135,9 +136,8 @@ end
     function bosonize(opstr::OpString{T1},
                       sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 
-Returns an `OpString` after "bosonizing" the original with Jordan-Wigner strings
-as needed. See
-[`bosonize`](@ref bosonize(oppair::Vector{Pair{String, Int}}, sites::Vector{Index{T}}) where T).
+Returns the `OpString` with the Jordan-Wigner strings of its fermionic operators added; see
+[`bosonize` of operator pairs](@ref bosonize(oppair::Vector{Pair{String, Int}}, sites::Vector{Index{T}}) where T).
 """
 function bosonize(opstr::OpString{T1},
                   sites::Vector{Index{T2}}
@@ -153,7 +153,8 @@ end
 """
     const OpStrings{T} = Vector{OpString{T}}
 
-Collection of `OpString`s.
+A vector of `OpString` terms, i.e., a sum of operator strings. `OpStrings()` returns an
+empty `OpStrings{ComplexF64}`.
 
 #### Syntax:
     os = OpStrings()
@@ -172,11 +173,7 @@ const OpStrings{T} = Vector{OpString{T}}
 
 #################################################################################
 
-"""
-    function OpStrings()
-
-Constructor for empty `OpStrings`.
-"""
+# An empty `OpStrings` (see the docstring of `OpStrings`)
 OpStrings() = Vector{OpString{ComplexF64}}()
 
 #################################################################################
@@ -191,7 +188,7 @@ OpStrings() = Vector{OpString{ComplexF64}}()
 
 Adds a term to `os::OpStrings` in-place. If `coeff` is not given, it is set to `1`.
 
-**Note**: `os += term` creates a new `OpStrings` by copying `os` every time. For large number
+**Note**: `os += term` creates a new `OpStrings` by copying `os` every time. For a large number
 of terms, `add!` is much faster.
 
 #### Example:
@@ -254,9 +251,9 @@ end
     function bosonize(os::OpStrings{T1},
                       sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 
-Returns an `OpStrings` after "bosonizing" the original with Jordan-Wigner strings
-as needed. See
-[`bosonize`](@ref bosonize(oppair::Vector{Pair{String, Int}}, sites::Vector{Index{T}}) where T).
+Returns the `OpStrings` with the Jordan-Wigner strings of the fermionic operators added to
+every term; see
+[`bosonize` of operator pairs](@ref bosonize(oppair::Vector{Pair{String, Int}}, sites::Vector{Index{T}}) where T).
 """
 function bosonize(os::OpStrings{T1},
                   sites::Vector{Index{T2}}

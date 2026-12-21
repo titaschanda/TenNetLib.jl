@@ -36,19 +36,66 @@
     font-weight: normal;
 }
 
+/* Section headings: a rule under the second level, a smaller third level, so that the two
+   are told apart */
+.content h2 {
+    padding-bottom: 0.2em;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+}
+.content h3 {
+    font-size: 1.15em;
+}
+.content h4 {
+    font-size: 1.05em;
+}
+/* The theme draws these at weight 600 in "Lato Medium", which has no bold face (see the bold
+   text below): the family "Lato" makes them bold */
+.content h3, .content h4, .content th {
+    font-family: Lato, sans-serif;
+}
+
 /* All tables span the width of the text */
 .content table > tbody {
     display: table;
     width: 100%;
 }
+/* "MPS and loop-free networks side by side": the columns of all its tables line up */
+.content h1#MPS-and-loop-free-networks-side-by-side ~ table > tbody {
+    table-layout: fixed;
+}
+.content h1#MPS-and-loop-free-networks-side-by-side ~ table th:nth-child(1) {
+    width: 22%;
+}
+.content h1#MPS-and-loop-free-networks-side-by-side ~ table th:nth-child(2),
+.content h1#MPS-and-loop-free-networks-side-by-side ~ table th:nth-child(3) {
+    width: 39%;
+}
+
+/* "Environments": the two tables of environments, and the two tables of the functions an
+   environment must define, have the same columns */
+.content h1#Environments ~ table > tbody {
+    table-layout: fixed;
+}
+.content h1#Environments ~ table th:first-child:nth-last-child(2) {
+    width: 30%;
+}
+.content h1#Environments ~ table th:first-child:nth-last-child(3) {
+    width: 36%;
+}
+.content h1#Environments ~ table th:nth-child(2):nth-last-child(2) {
+    width: 26%;
+}
+
 /* In tables, code in the first column (a function or a form) stays on one line */
 .content td:first-child code {
     white-space: nowrap;
 }
 
-/* Bold text: the theme's weight 600 is barely visible with Lato */
+/* Bold text: the body font of the theme, "Lato Medium", has no bold face, so bold text would
+   look regular; the family "Lato" has one at weight 600 */
 .content strong {
-    font-weight: 700;
+    font-family: Lato, sans-serif;
+    font-weight: 600;
 }
 .content pre code.language-text {
     white-space: pre-wrap;
@@ -65,8 +112,9 @@
 .content .docstring h4 {
     display: block;
     margin-top: 0.6em;
+    font-family: Lato, sans-serif;
     font-size: 0.8em;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     opacity: 0.7;

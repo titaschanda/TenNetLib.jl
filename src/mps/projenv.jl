@@ -5,16 +5,16 @@
     abstract type AbstractProjEnv end
 
 Parent type of the environments that can be used in `StateEnvs`, in addition to the
-subtypes of `AbstractProjMPO` from ITensorMPS.jl.
+subtypes of `AbstractProjMPO` from ITensorMPS.
 
 A new environment `P::MyEnv`, where `MyEnv <: AbstractProjEnv`, must define the following
 methods:
  - `Base.length(P)`, `Base.copy(P)`.
- - `nsite(P)`, `set_nsite!(P, nsite::Int)`, for `nsite` equal to `1` and `2` and, for one-site
-   and dynamic TDVP, `0`: the backward steps of TDVP act on the bond between two sites.
- - `position!(P, psi::MPS, pos::Int)`: Compute the environments at `pos`.
- - `product(P, v::ITensor)`: matrix-vector product.
- - `invalidate_env!(P, first::Int, last::Int)`: Discard the environments that contain any of
+ - `nsite(P)`, `set_nsite!(P, nsite::Int)`: for `nsite = 1` and `2`, and also `0` for
+   single-site and dynamic TDVP, whose backward step acts on the bond between two sites.
+ - `position!(P, psi::MPS, pos::Int)`: Computes the environments at `pos`.
+ - `product(P, v::ITensor)`: Returns the effective Hamiltonian applied to `v`.
+ - `invalidate_env!(P, first::Int, last::Int)`: Discards the environments that contain any of
    the sites `first:last`.
  - `ITensorMPS.noiseterm(P, phi::ITensor, ortho::String)`: Optional, only to use `noise`.
  - `applyH(P, phi::MPS; kwargs...)`: Optional, only for Global Subspace Expansion
@@ -25,7 +25,7 @@ methods:
     import ITensors: product
     import TenNetLib: invalidate_env!
 
-    # an environment that adds a constant `shift` to another one
+    # an environment that adds a constant shift to another one
     struct ShiftedEnv{T} <: AbstractProjEnv
         PH::T
         shift::Float64
@@ -58,7 +58,7 @@ const ProjEnv = Union{AbstractProjMPO, AbstractProjEnv}
 """
     function invalidate_env!(P, first::Int, last::Int)
 
-Discard the environments in `P` that contain any of the sites `first:last`, such that
+Discards the environments in `P` that contain any of the sites `first:last`, such that
 the next `position!` recomputes them.
 """
 function invalidate_env!(P::AbstractProjMPO, first::Int, last::Int)

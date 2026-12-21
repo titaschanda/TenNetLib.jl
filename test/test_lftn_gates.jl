@@ -64,11 +64,10 @@ end
     @testset "Gates: QNs" begin
         Random.seed!(1234)
         s = siteinds("S=1/2", 8; conserve_qns = true)
-        # A gate with QNs on a dense network
+        # A gate with QNs on a network without QNs, and the other way round, raise an error
         dense = random_bttn(removeqns.(s); linkdims = 4)
         o = op("Sz", s, 1) * op("Sz", s, 6) + 0.5 * op("S+", s, 1) * op("S-", s, 6)
-        @test relerr(statevector(apply(o, dense; cutoff = 0.0)),
-                     apply_exact(o, statevector(dense), removeqns.(s))) < 1e-12
+        @test_throws "Only one of the network and the gate has QNs" apply(o, dense)
         # A gate that changes the sector, with the dummy QN index pointing out
         psi = random_bttn(s; linkdims = 4, qn = QN("Sz", 2))
         q = only(filter(hastags("QN"), inds(psi[qnnode(psi)])))
@@ -87,7 +86,8 @@ end
         @test_throws ErrorException apply(op("Sz", t, 1), psi)
         @test_throws ErrorException apply(op("Sz", s, 1) * delta(t[1], dag(t[1]')), psi)
         @test_throws ErrorException apply(op("Sz", s, 1) * onehot(dag(s[2]) => 1), psi)
-        @test_throws ErrorException apply(op("Sz", removeqns.(s), 1), psi)
+        @test_throws "Only one of the network and the gate has QNs" apply(
+            op("Sz", removeqns.(s), 1), psi)
     end
 
 end

@@ -19,7 +19,7 @@ include("helpers.jl")
         for k = 1 : 3
             psi0 = random_bttn(s; linkdims = 4, qn = QN("Sz", 0))
             en, psi = k == 1 ? ground_state(psi0, H) :
-                dmrg1(psi0, H, states, dmrg_params(); weight = 10.0, outputlevel = 0)
+                dmrg1(psi0, H, states, dmrg_params(); weight = 10, outputlevel = 0)
             @test abs(en - e[k]) < 1e-7
             push!(states, psi)
         end

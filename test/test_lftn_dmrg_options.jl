@@ -36,8 +36,8 @@ include("helpers.jl")
         _, psi = dmrg1(random_bttn(s; linkdims = 32, qn = QN("Sz", 0)), coupling_model(terms, s),
                        DMRGParams(; maxdim = [8], nsweeps = [2], noise = 1e-4); outputlevel = 0)
         @test maxlinkdim(psi) <= 8
-        # A dense network with a CouplingModel that has QNs
-        en, _ = ground_state(random_bttn(removeqns.(s); linkdims = 4), coupling_model(terms, s))
-        @test abs(en - exact_lowest(terms, removeqns.(s))[1][1]) < ETOL
+        # A network without QNs needs a CouplingModel without QNs
+        @test_throws "Only one of the network and the `CouplingModel` has QNs" ground_state(
+            random_bttn(removeqns.(s); linkdims = 4), coupling_model(terms, s))
     end
 end

@@ -31,10 +31,10 @@ can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment that defines
    be left out at each link. It is at least the rounding level, `Float64_threshold()` times
    the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: The largest number of states added to each link.
-   The states with the largest weights are kept, whatever their QN sector. With QNs, states
-   (nearly) degenerate with the last one kept are left out together with it, so that a
-   multiplet is never split. If this would leave out every state, the whole degenerate group
-   is added: a few states more than `extension_maxdim`.
+   The states with the largest weights are kept, whatever their symmetry sector. With QNs,
+   states (nearly) degenerate with the last one kept are left out together with it, so that
+   a multiplet is never split. If this would leave out every state, the whole degenerate
+   group is added: a few states more than `extension_maxdim`.
 
 #### Example:
     # psi: a network of small bond dimension; H: its Hamiltonian
@@ -85,7 +85,7 @@ end
 
 Performs Global Subspace Expansion of the network in `sysenv`, as
 [`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref), with the Hamiltonian of the
-environment, which must define `applyH` (all the inbuilt ones do), and recomputes all the
+environment, which must define `applyH` (all the built-in ones do), and recomputes all the
 environments. Always give `extension_maxdim`: see the warning there.
 
 #### Named arguments and their default values:
@@ -104,7 +104,7 @@ The options of [`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref), and
 function krylov_extend!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}; kwargs...)::Nothing
 
     _check_options("krylov_extend!", exp_solver, kwargs, _lftn_options; pairing = false)
-    _has_applyH(sysenv.PH) ||
+    _has_applyH(sysenv.PH, sysenv.psi) ||
         error("`krylov_extend!()`: The environment does not define `applyH` !!")
 
     extension_krylovdim::Int = get(kwargs, :extension_krylovdim, 3)
@@ -161,14 +161,14 @@ _gse_operator(psi::AbstractLFTN, P::ProjLFTNO, operator_cutoff::Float64, cache::
 
 function _gse_operator(psi::AbstractLFTN, P::LFTNProjPenalty, operator_cutoff::Float64,
                        cache::Bool)
-    _has_applyH(P) ||
+    _has_applyH(P, psi) ||
         error("`krylov_extend!()`: The environment does not define `applyH` !!")
     return (inner = _gse_operator(psi, P.PH, operator_cutoff, cache), penalty = P)
 end
 
 function _gse_operator(psi::AbstractLFTN, P::AbstractLFTNProjEnv, operator_cutoff::Float64,
                        cache::Bool)
-    _has_applyH(P) ||
+    _has_applyH(P, psi) ||
         error("`krylov_extend!()`: The environment does not define `applyH` !!")
     return P
 end
@@ -238,13 +238,14 @@ function _krylov_addbasis!(psi::AbstractLFTN, phis::Vector{<:AbstractLFTN},
     parent, order = _rooted_graph(psi.graph, root)
     qns = hasqns(psi)
 
-    # The Krylov vectors with the dummy QN index of `psi`, on the same node
+    # The Krylov vectors with the QN index of `psi`, on the same node
     phis = AbstractLFTN[copy(phi) for phi in phis]
     for phi in phis
         if siteinds(phi) != siteinds(psi) || phi.graph != psi.graph ||
             phi.nodesites != psi.nodesites
             error("`krylov_extend!()`: The Krylov vectors must have the structure of the network !!")
         end
+        _check_same_qns("krylov_extend!", psi, phi)
         _match_qnind!(phi, psi, "krylov_extend!")
     end
 

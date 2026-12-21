@@ -1,17 +1,17 @@
 #################################################################################
 #
-# One-site TDVP for loop-free networks (Bauernfeind and Aichhorn, SciPost Phys. 8, 024
-# (2020)), second order: the first half of a sweep follows `sweeppath`, the second half its
+# Single-site TDVP for loop-free networks (Bauernfeind and Aichhorn, SciPost Phys. 8, 024
+# (2020)), second order: the first half sweep follows `sweeppath`, the second half sweep its
 # reverse, each with half the time step. Every node is evolved forward (exp(tau H_eff)); when
 # the orthogonality center crosses a link from a node already evolved in this half sweep to
 # one not yet evolved, the bond matrix on the link is evolved backward (exp(-tau K)). With the
 # default depth-first path, every link is evolved backward exactly once per half sweep.
 #
-# The backward step needs the bond Hamiltonian K. The inbuilt environments compute K C from
+# The backward step needs the bond Hamiltonian K. The built-in environments compute K C from
 # the environment of the node side (with the new isometry Q, computed once per step) and the
 # stored environment of the other side. Any other environment uses
-# K C = Q^dagger H_eff (Q C), with its one-site `product`, so user-defined environments need
-# nothing new.
+# K C = Q^dagger H_eff (Q C), with its single-site `product`, so user-defined environments
+# need nothing new.
 #
 #################################################################################
 
@@ -21,7 +21,7 @@
 # `psi[node] = Q * C` by a QR decomposition, with the isometry `Q` toward `nextnode` (already
 # stored in `psi[node]`) and the bond matrix `C` on the indices `r` (between Q and C) and the
 # link to `nextnode`. `_bond_product(P, psi, node, nextnode, Q, r)` returns two functions:
-# C -> K C, and `store`, called once the environment has moved to `nextnode`. For the inbuilt
+# C -> K C, and `store`, called once the environment has moved to `nextnode`. For the built-in
 # environments, the environment of the node side (computed with Q for K) is exactly the
 # environment of the link that `nextnode` needs next: `store` puts it there, instead of
 # letting it be computed again. This takes no more memory: the link holds one tensor either
@@ -115,6 +115,24 @@ end
 
 #################################################################################
 
+# The environments of the links of `node`, from the tensor of `node` before it is replaced by
+# Q: the link from `nextnode` toward `node` cannot be computed from Q, which no longer shares
+# a link with `nextnode` (for a `CouplingModel`, the link is found with `commonind`). In the
+# sweeps they are already there after the update at `node`; this keeps the backward step
+# correct in any order of the steps. Other environments compute nothing from Q there.
+_prepare_bond!(P::AbstractLFTNProjEnv, psi::AbstractLFTN)::Nothing = nothing
+
+_prepare_bond!(P::Union{ProjLFTNO, LFTNProjCouplingModel}, psi::AbstractLFTN)::Nothing =
+    _ensure_center!(P.tensors, psi)
+
+function _prepare_bond!(P::LFTNProjPenalty, psi::AbstractLFTN)::Nothing
+    _prepare_bond!(P.PH, psi)
+    foreach(proj -> _ensure_center!(proj, psi), P.projs)
+    return nothing
+end
+
+#################################################################################
+
 # --- the steps of TDVP ------------------------------------------------------------
 
 # Moves the orthogonality center (and the environment) from `node` to its neighbor
@@ -129,10 +147,11 @@ function _backward_link!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver,
     lind = commonind(A, psi[nextnode])
     Q, C = qr(A, uniqueinds(A, psi[nextnode]); tags = tags(lind))
     r = commonind(Q, C)
+    _prepare_bond!(sysenv.PH, psi)
     psi.tensors[node] = Q
 
     K, store = _bond_product(sysenv.PH, psi, node, nextnode, Q, r)
-    _, C = solver(K, C, -time_step; kwargs...)
+    _, C = solver(K, C, -time_step; kwargs..., normalize)
     normalize && (C = C / norm(C))
 
     psi.tensors[nextnode] = psi[nextnode] * C
@@ -191,7 +210,8 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
 
     psi = sysenv.psi
     graph = psi.graph
-    swdata.sweepcount += 1
+    # Counted in `swdata` only once the sweep has completed
+    sweep = swdata.sweepcount + 1
 
     if (outputlevel > 1)
         @printf("###################################################################################\n")
@@ -228,7 +248,7 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
                 push!(evolved, node)
 
                 if (outputlevel > 1)
-                    println("At sweep $(swdata.sweepcount) evolved node ($(node[1]),$(node[2])) => ",
+                    println("At sweep $sweep evolved node ($(node[1]),$(node[2])) => ",
                             "MaxLinkDim $(ITensors.maxdim(psi[node]))")
                     flush(stdout)
                 end
@@ -239,6 +259,7 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
     center = orthocenter(psi)
     energy = _energy(sysenv, psi[center], ishermitian)
 
+    swdata.sweepcount = sweep
     push!(swdata.maxchi, maxlinkdim(psi))
     push!(swdata.energy, energy)
     push!(swdata.maxtruncerr, 0.0)
@@ -272,17 +293,25 @@ end
 
 """
     function TDVPEngine(psi::AbstractLFTN, H)
-    function TDVPEngine(psi::AbstractLFTN, H, Ms::Vector{<:AbstractLFTN}; weight::Float64)
+    function TDVPEngine(psi::AbstractLFTN, H, Ms::Vector{<:AbstractLFTN}; weight::Real)
     function TDVPEngine(sysenv::StateEnvs{<:AbstractLFTNProjEnv})
 
 Constructors of the `TDVPEngine` of a loop-free network (`LFTN` or `BTTN`). `H` can be a
 `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment of type `AbstractLFTNProjEnv`.
-`Ms` are penalty states with the weight `weight`, as in `StateEnvs`.
+`Ms` are penalty states with the weight `weight`, as in `StateEnvs`; the first two forms copy
+`psi`, which the time evolution leaves unchanged.
+
+The third form continues a calculation from `sysenv`, e.g., after `dmrg!`, without computing
+its environments again. The engine works on `sysenv` itself, not on a copy, so `sysenv`
+follows the time evolution; `TDVPEngine(copy(sysenv))` keeps `sysenv` unchanged.
 
 Only single-site TDVP is available for loop-free networks: the bond dimensions do not change
 during the time evolution. Start from a state with large enough bond dimensions, or enlarge
 them with [`krylov_extend!(engine)`](@ref krylov_extend!(engine::TDVPEngine; kwargs...)) from
 time to time.
+
+#### Named arguments and their default values:
+ - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
 
 #### Example:
     engine = TDVPEngine(psi0, H)
@@ -294,8 +323,10 @@ time to time.
 """
 TDVPEngine(psi::AbstractLFTN, H) = TDVPEngine(StateEnvs(psi, H), SweepData(), 0.0)
 
-TDVPEngine(psi::AbstractLFTN, H, Ms::Vector{<:AbstractLFTN}; weight::Float64) =
-    TDVPEngine(StateEnvs(psi, H, Ms; weight = weight), SweepData(), 0.0)
+function TDVPEngine(psi::AbstractLFTN, H, Ms::Vector{<:AbstractLFTN}; weight::Real)
+    _check_weight("TDVPEngine", weight)
+    return TDVPEngine(StateEnvs(psi, H, Ms; weight = weight), SweepData(), 0.0)
+end
 
 TDVPEngine(sysenv::StateEnvs{<:AbstractLFTNProjEnv}) = TDVPEngine(sysenv, SweepData(), 0.0)
 
@@ -312,15 +343,15 @@ Performs one TDVP sweep of a loop-free network, which applies ``e^{\\tau H}`` to
 where ``\\tau`` is `time_step`. For real-time dynamics with step `dt`, `time_step` is
 therefore `-im * dt`.
 
-The sweep is the single-site TDVP of Bauernfeind and Aichhorn (SciPost Phys. 8, 024 (2020)),
-second order: the nodes are evolved along `sweeppath` and then along its reverse, each half
-with ``\\tau/2``. Each node is evolved forward; when the orthogonality center leaves an
-evolved node toward one not yet evolved in this half sweep, the bond matrix of the link is
-evolved backward. The bond dimensions do not change.
+The integrator is second order: the nodes are evolved along `sweeppath` and then along its
+reverse, each half with ``\\tau/2``. Each node is evolved forward; when the orthogonality
+center leaves an evolved node toward one not yet evolved in this half sweep, the bond matrix
+of the link is evolved backward. The bond dimensions do not change, so the truncation options
+`maxdim`, `mindim`, `cutoff` and `svd_alg` are not used.
 
 #### Arguments:
- - `engine::TDVPEngine` of a loop-free network.
- - `time_step::Union{Float64, ComplexF64}`.
+ - `engine::TDVPEngine`: The engine of a loop-free network. Modified.
+ - `time_step::Union{Float64, ComplexF64}`: The step ``\\tau`` of ``e^{\\tau H}``.
 
 #### Named arguments and their default values:
  - `nsite::Union{Int, String} = 1`: Only `1` is available for loop-free networks; any other
@@ -347,7 +378,7 @@ See the documentation of KrylovKit.jl.
 #### Example:
     engine = TDVPEngine(psi0, H)
     tdvpsweep!(engine, -im * dt)    # real time
-    tdvpsweep!(engine, -dt)         # imaginary time
+    tdvpsweep!(engine, -dbeta)      # imaginary time
     # enlarge the bond dimensions by about 8 states on each link, then go on
     krylov_extend!(engine; extension_applyH_maxdim = 64, extension_maxdim = 8)
     tdvpsweep!(engine, -im * dt)
@@ -383,7 +414,7 @@ end
 """
     function updateH!(engine::TDVPEngine{<:AbstractLFTNProjEnv}, H)
     function updateH!(engine::TDVPEngine{<:AbstractLFTNProjEnv}, H,
-                      Ms::Vector{<:AbstractLFTN}; weight::Float64)
+                      Ms::Vector{<:AbstractLFTN}; weight::Real)
 
 Updates the Hamiltonian `H` (and the penalty states `Ms`) of the `TDVPEngine` of a loop-free
 network. All the environments are recalculated. See
@@ -400,7 +431,7 @@ network. All the environments are recalculated. See
 updateH!(engine::TDVPEngine{<:AbstractLFTNProjEnv}, H) = updateH!(engine.sysenv, H)
 
 updateH!(engine::TDVPEngine{<:AbstractLFTNProjEnv}, H, Ms::Vector{<:AbstractLFTN};
-         weight::Float64) = updateH!(engine.sysenv, H, Ms; weight)
+         weight::Real) = updateH!(engine.sysenv, H, Ms; weight)
 
 #################################################################################
 

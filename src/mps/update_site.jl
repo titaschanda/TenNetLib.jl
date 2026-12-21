@@ -7,7 +7,7 @@
 Check whether half sweep (left-to-right or right-to-left) is completed.
  - `N::Int`: Length of the MPS.
  - `pos::Int`: Current position.
- - `nsite::Int`: `1` for a one-site update and `2` for a two-site update.
+ - `nsite::Int`: `1` for a single-site update and `2` for a two-site update.
  - `ortho::String`: Direction of the sweep. Either `"left"` or `"right"`.
 """
 function halfsweep_done(N::Int, pos::Int, nsite::Int, ortho::String)::Bool
@@ -49,7 +49,8 @@ function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     energy, phi = solver(sysenv, phi, time_step; kwargs...)
     normalize && (phi = phi / norm(phi))
 
-    # The energy is computed only if it is asked for, and not by the reverse step
+    # The energy is computed only if it is asked for (`calc_energy`); when a reverse step
+    # follows, it is computed there instead, after the backward evolution
     backward = reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
     isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
 
@@ -83,7 +84,7 @@ end
 
 #################################################################################
 
-# Backward evolution of the orthogonality centre at site `pos1`, done after a two-site
+# Backward evolution of the orthogonality center at site `pos1`, done after a two-site
 # update in TDVP. Returns the energy (`NaN` if `calc_energy = false` and the solver does
 # not give it).
 function _backward_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos1::Int,
@@ -114,7 +115,7 @@ end
 #################################################################################
 
 # Squared norm of the part of `H|ψ⟩` that a two-site update at bond `pos` captures but a
-# one-site update does not:
+# single-site update does not:
 # ϵ = ‖(1 - P_L) H θ (1 - P_R)‖², with θ = ψ[pos] ψ[pos+1], P_L the projector onto the
 # left basis of the bond, and P_R the projector onto its right basis.
 function _projection_error(sysenv::StateEnvs{<:ProjEnv}, pos::Int, ortho::String)::Float64
@@ -128,7 +129,7 @@ function _projection_error(sysenv::StateEnvs{<:ProjEnv}, pos::Int, ortho::String
     B = sysenv.psi[pos+1]
     eta = product(sysenv.PH, A * B)
 
-    # The orthogonality centre is turned into an isometry
+    # The orthogonality center is turned into an isometry
     if ortho == "left"
         A, _ = qr(A, uniqueinds(A, B))
     else
@@ -173,7 +174,8 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     # copies share
     normalize && (phi = phi / norm(phi))
 
-    # The energy is computed only if it is asked for, and not by the reverse step
+    # The energy is computed only if it is asked for (`calc_energy`); when a reverse step
+    # follows, it is computed there instead, after the backward evolution
     backward = (reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
                && abs(noise) <= Float64_threshold())
     isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
@@ -253,11 +255,11 @@ end
 Updates the `StateEnvs` at position `pos` with `solver`.
 
 #### Arguments:
- - `sysenv::StateEnvs`.
+ - `sysenv::StateEnvs`: Holds the MPS and its environments. Modified.
  - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
    user-defined solver with the same signature (see `eig_solver`).
  - `pos::Int`: Position of the bond (`nsite=2`) or site (`nsite=1`).
- - `nsite` of the environment. Either `1` or `2` for one-site or two-site update respectively.
+ - `nsite::Int`: `1` for a single-site update, `2` for a two-site update.
  - `ortho::String`: Direction of the sweep. Either `"left"` or `"right"`.
 
 #### Named arguments and their default values:
@@ -269,7 +271,8 @@ Updates the `StateEnvs` at position `pos` with `solver`.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `noise::Float64 = 0.0`: Strength of the noise, a perturbation of the reduced density
    matrix of each truncation. Raises an error with `reverse_step = true`.
- - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise.
+ - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise: Whether to evolve
+   the site (or the bond) backward in time after the update, as TDVP needs.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
@@ -291,7 +294,7 @@ See the documentation of KrylovKit.jl.
    singular values).
 
 #### Example:
-    # a two-site sweep, from left to right and back, as `fullsweep!` does
+    # a two-site sweep, from left to right and back, as fullsweep! does
     sysenv = StateEnvs(psi0, H)
     for j = 1 : N - 1
         update_position!(sysenv, eig_solver, j, 2, "left"; maxdim = 64, cutoff = 1e-12)
@@ -307,7 +310,7 @@ update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
 
 #################################################################################
 
-# `evolve = false` skips the update of the site tensor in a one-site update (used by
+# `evolve = false` skips the update of the site tensor in a single-site update (used by
 # `dynamic_fullsweep!` when the update would undo the reverse step just before it).
 # `calc_energy = false` skips the computation of the energy when the solver does not give
 # it (e.g., `exp_solver`); the returned energy is then `NaN`.
@@ -332,9 +335,9 @@ function _update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
     noise::Float64 = get(kwargs, :noise, 0.0)
     reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
 
-    if noise > 0 && reverse_step
-        error(string("`update_position!()`: `noise=$noise` cannot be greater than zero",
-                     " for `reverse_step=$reverse_step` !!"))
+    # Any nonzero noise: a negative one would also skip the backward step
+    if abs(noise) > Float64_threshold() && reverse_step
+        error("`update_position!()`: `noise` must be zero with `reverse_step = true` !!")
     end
 
     # Make sure that the orthogonality center is where the update needs it

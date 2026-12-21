@@ -1,8 +1,8 @@
 # Measurements of loop-free networks
 
 Expectation values and entanglement of a loop-free tensor network. These functions move the
-orthogonality center of the network they are given. `entropy` adds methods to the function of
-the same name of ITensors, whose header shows the module in which it is defined.
+orthogonality center of the network they are given. `entropy` adds methods to the `entropy` of
+ITensors, which is defined in `NDTensors.RankFactorization`, as the headers show.
 
 **On this page:** [`entropy`](@ref TenNetLib.entropy(psi::AbstractLFTN, link::LFTNLink)), [`bond_spectrum`](@ref bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)), [`measure`](@ref measure(::Type{T}, psi::AbstractLFTN, opstr::String; kwargs...) where T <: Union{ComplexF64, Float64}).
 

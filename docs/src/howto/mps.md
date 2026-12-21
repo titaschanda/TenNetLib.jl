@@ -1,11 +1,12 @@
 # Tasks with MPS
 
-Each section shows one task.
+Short recipes for an MPS: excited and highest states, measurements, the entanglement, saving a
+calculation, and sweeps written by hand. Each section shows one task.
 
 !!! info "Assumes"
-    The Heisenberg chain of the [DMRG tutorial](../tutorials/dmrg.md): `N`, the number of
-    sites; `sites`, the site indices; `H`, the Hamiltonian as an `MPO`; `psi0`, an initial
-    MPS; `params`, a `DMRGParams`; `psi`, a converged ground state.
+    The chain of the tutorial [DMRG with MPS](../tutorials/dmrg.md): `N`, the number of sites;
+    `sites`, the site indices; `H`, the Hamiltonian as an `MPO`; `psi0`, an initial MPS;
+    `params`, a `DMRGParams`; `psi`, a converged ground state.
 
 ## Finding excited states
 
@@ -14,9 +15,9 @@ where $|\psi_i\rangle$ are the $k$ states below it and the `weight` $w$ must be 
 $E_k - E_0$. The four lowest states, starting from the ground state:
 
 ```julia
-energy_0, psi_0 = dmrg2(psi0, H, params)
-Es = [energy_0]
-states = [psi_0]
+energy_gs, psi_gs = dmrg2(psi0, H, params)
+Es = [energy_gs]
+states = [psi_gs]
 for k = 1 : 3
     energy_k, psi_k = dmrg2(psi0, H, states, params; weight = 10.0)
     push!(Es, energy_k)
@@ -35,6 +36,9 @@ energy_max, psi_max = dmrg2(psi0, H, params; solver_which_eigenvalue = :LR)
 
 ## Measuring local expectation values
 
+[`measure`](@ref measure(::Type{T}, psi::MPS, opstr::String; kwargs...) where T <: Union{ComplexF64, Float64})
+returns the expectation values of an operator on every site or on some sites:
+
 ```julia
 sz = measure(psi, "Sz")                             # every site, complex numbers
 sz = measure(Float64, psi, "Sz")                    # every site, real part
@@ -42,7 +46,8 @@ sz = measure(Float64, psi, "Sz"; sites = 1 : 10)    # sites 1 to 10
 sz5 = measure(Float64, psi, "Sz", 5)                # site 5
 ```
 
-With `Float64`, a warning is printed if an imaginary part is not zero.
+With `Float64`, the real part is returned, and a warning is printed if the imaginary part is
+not negligible.
 
 ## Measuring correlation functions
 
@@ -61,21 +66,11 @@ A term can contain any number of operators. Operators on the same site are multi
 given order. For fermionic operators, the Jordan-Wigner strings are added; see
 [Fermions](../tutorials/fermions.md).
 
-## Measuring operators that do not conserve the QNs
-
-An operator such as $S^x$ changes $S^z$ by $\pm 1$, so it cannot be defined on QN-conserving
-sites. It can still be measured when it is given as an `ITensor` on the sites without QNs:
-
-```julia
-s = removeqns.(sites)
-sx = measure(psi, op("Sx", s[5]))                         # <Sx_5>
-cxx = measure(psi, [op("Sx", s[5]), op("Sx", s[12])])     # <Sx_5 Sx_12>
-```
-
 ## Computing the entanglement
 
-The von Neumann entropy of the bond between sites `b` and `b + 1`, of every bond, or of some
-bonds:
+The von Neumann entropy, with
+[`entropy`](@ref TenNetLib.entropy(::MPS, ::Int)), of one bond (bond `b` lies between the sites
+`b` and `b + 1`), of every bond, or of some bonds:
 
 ```julia
 S = entropy(psi, N ÷ 2)
@@ -83,8 +78,9 @@ S_all = entropy(psi)
 S_some = entropy(psi; bonds = [10, 20, 30])
 ```
 
-The entanglement spectrum of a bond, i.e., the eigenvalues of the reduced density matrix of
-the sites `1 : b`, either all together or grouped by the QN of these sites:
+The entanglement spectrum of a bond, with [`bond_spectrum`](@ref bond_spectrum(::MPS, ::Int)),
+i.e., the eigenvalues of the reduced density matrix of the sites `1 : b`, either all together or
+grouped by the QN of these sites:
 
 ```julia
 spec = bond_spectrum(psi, N ÷ 2)
@@ -97,10 +93,10 @@ end
 
 ## Saving and continuing a calculation
 
-A `StateEnvs` or a `TDVPEngine` keeps the state together with its environments. It can be saved
-with the `Serialization` standard library, and the calculation continued later with the same
-versions of Julia and of the packages (files written by `serialize` are not portable across
-versions):
+A [`StateEnvs`](@ref) or a [`TDVPEngine`](@ref) keeps the state together with its environments.
+It can be saved with the `Serialization` standard library, and the calculation continued later
+with the same versions of Julia and of the packages (files written by `serialize` are not
+portable across versions):
 
 ```julia
 using Serialization
@@ -117,8 +113,9 @@ dmrg!(sysenv, params, 2)
 ## Writing sweeps by hand
 
 `dmrg2` and `dmrg!` run the sweeps by themselves, with the bond dimension of each stage set
-by `DMRGParams`. Two-site sweeps written by hand, with the bond dimension raised from sweep to
-sweep:
+by `DMRGParams`. Two-site sweeps written by hand with
+[`update_position!`](@ref update_position!(::StateEnvs{<:ProjEnv}, ::Any, ::Int, ::Int, ::String)),
+with the bond dimension raised from sweep to sweep:
 
 ```julia
 sysenv = StateEnvs(psi0, H)

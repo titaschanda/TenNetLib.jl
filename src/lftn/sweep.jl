@@ -10,7 +10,7 @@ moves over few bonds between updates. It starts from the central node of the gra
 the top node `(numlayers, 1)` of a `BTTN`.
 
 #### Return values:
- - `::Vector{LFTNNode}`: The nodes in the order of the first half of a sweep.
+ - `::Vector{LFTNNode}`: The nodes in the order of the first half sweep.
 """
 function default_sweeppath(psi::AbstractLFTN)::Vector{LFTNNode}
     sweeppath = Vector{LFTNNode}()
@@ -30,14 +30,15 @@ Performs a full sweep of the loop-free tensor network with `solver`: DMRG with `
 or single-site TDVP with `exp_solver` and `time_step`.
 
 #### Arguments:
- - `sysenv::StateEnvs` holding an `AbstractLFTN`.
+ - `sysenv::StateEnvs`: Holds the network and its environments. Modified.
  - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
    user-defined solver with the same signature (see `eig_solver`).
- - `swdata::SweepData`. Only `sweepcount`, `maxchi`, `energy` and `maxtruncerr` are filled.
+ - `swdata::SweepData`: The data of the sweeps. Updated: only `sweepcount`, `maxchi`,
+   `energy` and `maxtruncerr` are filled.
 
 #### Named arguments and their default values:
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
-   first half of the sweep; the second half follows the reverse order. Must contain every
+   first half sweep; the second half sweep follows the reverse order. Must contain every
    node of the network once and no other node.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
@@ -47,8 +48,9 @@ or single-site TDVP with `exp_solver` and `time_step`.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `noise::Float64 = 0.0`: Norm, relative to the tensor, of the random tensors by which the
    subspace expansion pads the tensors of a link. The expansion is done only for `noise > 0`.
- - `expand_dim::Int = 0` if `noise == 0`, `20` otherwise: Number of states kept on top of
-   `maxdim` by the updates between the first and the last during the subspace expansion.
+ - `expand_dim::Int = 0` if `noise == 0`, `20` otherwise: Of the `expand_numiter` alternate
+   updates of an expanded link, the first keeps up to `maxdim + max_expand_dim` states, the
+   following ones up to `maxdim + expand_dim`, and the last truncates back to `maxdim`.
  - `max_expand_dim::Int = 2 * expand_dim`: Largest number of states added to a link by the
    subspace expansion.
  - `expand_numiter::Int = 4`: Number of alternate updates of the two nodes of an expanded
@@ -59,11 +61,11 @@ or single-site TDVP with `exp_solver` and `time_step`.
    no lasting effect.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for single-site TDVP,
-   with `solver = exp_solver`: the sweep applies ``e^{2\\tau H}``, each half sweep
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for single-site
+   TDVP, with `solver = exp_solver`: the sweep applies ``e^{2\\tau H}``, each half sweep
    ``e^{\\tau H}`` (``\\tau`` = `time_step`). With a time step, the truncation and noise
-   options are not used (noise raises an error), and every node of `sweeppath` after the
-   first must be a neighbor of an earlier node.
+   options are not used (noise raises an error), and, with `reverse_step = true`, every node
+   of `sweeppath` after the first must be a neighbor of an earlier node.
  - `reverse_step::Bool = true`: Only with `time_step`: whether to evolve the bonds backward,
    as TDVP needs.
 
@@ -84,10 +86,8 @@ See the documentation of KrylovKit.jl.
  - `::Union{Float64, ComplexF64}`: Change of the energy since the previous sweep (`NaN` after
    the first sweep). It is complex if `ishermitian == false`.
 
-`swdata::SweepData` gets updated.
-
 #### Example:
-    # ten sweeps of DMRG, the first six with noise, as `dmrg!` does with `DMRGParams`
+    # ten sweeps of DMRG, the first six with noise, as dmrg! does with DMRGParams
     sysenv = StateEnvs(psi0, H)
     swdata = SweepData()
     for sweep = 1 : 10
@@ -107,7 +107,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                      "and no other node !!"))
     end
 
-    # One-site TDVP
+    # Single-site TDVP
     if !isnothing(get(kwargs, :time_step, nothing))
         return _tdvp_fullsweep!(sysenv, solver, swdata; kwargs...)
     end
@@ -143,7 +143,8 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
     energy = NaN
     maxtruncerr = 0.0
-    swdata.sweepcount += 1
+    # Counted in `swdata` only once the sweep has completed
+    sweep = swdata.sweepcount + 1
     sw_time = NaN
 
     if (outputlevel > 1)
@@ -165,7 +166,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                 maxtruncerr = max(err, maxtruncerr)
 
                 if (outputlevel > 1)
-                    println("At sweep $(swdata.sweepcount) updated node ($(node[1]),$(node[2])) => ",
+                    println("At sweep $sweep updated node ($(node[1]),$(node[2])) => ",
                             "Energy $(energy), MaxLinkDim $(ITensors.maxdim(sysenv.psi[node]))")
                     flush(stdout)
                 end
@@ -188,7 +189,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                                                    svd_alg = svd_alg)
                     maxtruncerr = max(err, maxtruncerr)
                     if (outputlevel > 1)
-                        println("At sweep $(swdata.sweepcount) updated node ($(node[1]),$(node[2])) => ",
+                        println("At sweep $sweep updated node ($(node[1]),$(node[2])) => ",
                                 "Energy $(string(energy)), MaxLinkDim $(ITensors.maxdim(sysenv.psi[node]))")
                         flush(stdout)
                     end
@@ -230,7 +231,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                         maxtruncerr = max(err, maxtruncerr)
 
                         if (outputlevel > 1)
-                            println("At sweep $(swdata.sweepcount) updated node ($(newnode[1]), $(newnode[2])) => ",
+                            println("At sweep $sweep updated node ($(newnode[1]), $(newnode[2])) => ",
                                     "Energy $(string(energy)), MaxLinkDim $(ITensors.maxdim(sysenv.psi[newnode]))")
                             flush(stdout)
                         end
@@ -240,6 +241,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
         end
     end
 
+    swdata.sweepcount = sweep
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
     push!(swdata.maxtruncerr, maxtruncerr)

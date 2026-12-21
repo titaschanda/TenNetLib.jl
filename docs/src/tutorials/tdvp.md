@@ -60,6 +60,8 @@ The same script is in [`examples/tdvp.jl`](https://github.com/titaschanda/TenNet
 The snippets in the rest of this tutorial use the variables of the code above (`N`, `sites`,
 `H`, `psi0`, `dt`) as if they were defined at the top level.
 
+### The initial state
+
 The sites and the Hamiltonian are set up as in the [DMRG tutorial](dmrg.md). The initial state
 is the Néel product state, made with `MPS` of ITensorMPS:
 
@@ -68,6 +70,8 @@ neel = [isodd(n) ? "Up" : "Dn" for n = 1 : N]
 psi0 = MPS(sites, neel)
 ```
 
+### The engine and the time step
+
 A [`TDVPEngine`](@ref) holds the state, its environments, the time evolved so far, and the
 history of the sweeps:
 
@@ -75,18 +79,22 @@ history of the sweeps:
 engine = TDVPEngine(psi0, H)
 ```
 
-Each call of [`tdvpsweep!`](@ref tdvpsweep!(::TDVPEngine{<:ProjEnv}, ::Union{Float64, ComplexF64})) runs one sweep, which evolves the state by one time step.
+Each call of
+[`tdvpsweep!`](@ref tdvpsweep!(::TDVPEngine{<:ProjEnv}, ::Union{Float64, ComplexF64})) runs
+one sweep, which evolves the state by one time step.
 
 !!! info "Convention"
     `tdvpsweep!(engine, time_step)` applies $e^{\tau H}$ to the state, where $\tau$ is
-    `time_step`. For
-    real time with step `dt`, use `time_step = -im * dt`; for imaginary time, use
-    `time_step = -dt`. A sweep evolves by half of `time_step` from left to right, and by the
-    other half from right to left, which makes the integration second order.
+    `time_step`. For real time with step `dt`, use `time_step = -im * dt`; for imaginary time
+    with step $\beta$, use `time_step` $= -\beta$. Each half sweep, from left to right and from
+    right to left, evolves by half of `time_step`, which makes the integration second order.
 
 With `nsite = 2`, each local update evolves the tensor of two neighboring sites, and splits it
 again by an SVD truncated with `cutoff` and `maxdim`. The bond dimension grows with the
-entanglement, up to `maxdim`. The truncation is then the main source of error.
+entanglement, up to `maxdim`. Once `maxdim` is reached, the truncation is the main source of
+error.
+
+### Results
 
 [`getpsi`](@ref getpsi(::TDVPEngine)) returns a copy of the state, which can be measured
 freely, and [`abstime`](@ref) the time evolved so far. The engine also keeps data of the
@@ -105,9 +113,10 @@ err = totalerror(engine)     # sum of the largest truncation error of each sweep
 
 Single-site TDVP (`nsite = 1`) is cheaper than two-site TDVP and conserves the energy and the
 norm, but it cannot increase the bond dimension. Started from a product state, whose bonds
-have dimension one, the state would stay a product state; the Néel state of this example would not evolve
-at all. The Global Subspace Expansion (GSE)
-of [Phys. Rev. B **102**, 094315 (2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315)
+have dimension one, the state would stay a product state; the Néel state of this example, with
+the QNs conserved, would not change at all apart from a phase. The Global Subspace Expansion (GSE) of M. Yang and
+S. R. White,
+[Phys. Rev. B **102**, 094315 (2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315),
 solves this. [`krylov_extend!`](@ref krylov_extend!(::TDVPEngine)) adds to every bond new basis
 states taken from the Krylov vectors $H|\psi\rangle$, $H^2|\psi\rangle$ and so on, which contain
 the directions in which the state is about to evolve. The state itself does not change. The
@@ -133,11 +142,16 @@ for step = 1 : 100
 end
 ```
 
+!!! warning "Set extension_maxdim"
+    Without it, a bond can grow by up to about `extension_krylovdim * extension_applyH_maxdim`
+    states at each expansion, and the sweeps that follow can become far slower (see
+    [Choosing the parameters](../howto/parameters.md#Global-Subspace-Expansion)).
+
 ## Dynamic TDVP
 
-At a given time of an evolution, the bond dimension usually has to grow on some bonds but not
-on others, which have reached `maxdim` or whose entanglement has stopped growing. The
-expensive two-site updates are needed only on the first kind. With `nsite = "dynamic"`, the
+At a given time of an evolution, the bond dimension usually has to grow on some bonds, but not
+on bonds that have reached `maxdim` or whose entanglement has stopped growing. Only the bonds
+that still grow need the expensive two-site updates. With `nsite = "dynamic"`, the
 default of `tdvpsweep!`, the update is chosen bond by bond (see [`dynamic_fullsweep!`](@ref)):
  - a bond that has reached `maxdim` gets a single-site update;
  - any other bond gets a two-site update if that update would add more than
@@ -164,9 +178,9 @@ stopped growing.
 
 ## Imaginary time
 
-With a real `time_step = -tau`, each sweep applies $e^{-\tau H}$, which drives the state
-towards the ground state of its symmetry sector. The state is normalized after each local
-update (`normalize = true`, the default). Here $\tau = 0.5$:
+A negative real time step, `time_step` $= -\beta$, makes each sweep apply $e^{-\beta H}$,
+which drives the state toward the ground state of its symmetry sector. The state is
+normalized after each local update (`normalize = true`, the default). Here $\beta = 0.5$:
 
 ```julia
 engine = TDVPEngine(psi0, H)
@@ -189,7 +203,8 @@ engine = TDVPEngine(psi0, H, [psi_gs]; weight = 10.0)
 
 ## Time-dependent Hamiltonians
 
-[`updateH!`](../mps/tdvp.md) replaces the Hamiltonian of the engine. For a Hamiltonian
+[`updateH!`](@ref updateH!(engine::TDVPEngine{<:ProjEnv}, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel})
+replaces the Hamiltonian of the engine. For a Hamiltonian
 $H(t)$, we can replace it before every step by its value at the middle of the step:
 
 ```julia
@@ -205,21 +220,23 @@ end
 This is accurate as long as $H(t)$ changes little during one step. A Hamiltonian that
 changes fast needs a smaller time step.
 
-## Lower levels
+## Sweeps and local updates
 
 `tdvpsweep!` calls [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:ProjEnv}, ::Any, ::Int, ::SweepData))
 or [`dynamic_fullsweep!`](@ref) with the solver [`exp_solver`](@ref) and half of the time step
 in each direction. When a `time_step` is given, these sweeps also perform the backward steps of
 TDVP (`reverse_step = true` by default): after each forward update, the tensor that is passed
-on to the next site is evolved backwards in time by the same step, as the projector-splitting
-integrator of TDVP requires. Noise cannot be used together with these backward steps. `tdvpsweep!` does all this by
-itself; written by hand with a [`StateEnvs`](@ref), the same evolution reads:
+on to the next site is evolved backward in time by the same step, as the projector-splitting
+integrator of TDVP requires. Noise cannot be used together with these backward steps.
+
+`tdvpsweep!` does all this by itself; written by hand with a [`StateEnvs`](@ref), the same
+evolution reads:
 
 ```julia
 sysenv = StateEnvs(psi0, H)
 swdata = SweepData()
 for step = 1 : 100
-    # each half of the sweep evolves by time_step: half of the full step
+    # each half sweep evolves by time_step: half of the full step
     fullsweep!(sysenv, exp_solver, 2, swdata; time_step = -0.5im * dt, maxdim = 128,
                cutoff = 1e-12)
 end
@@ -235,3 +252,5 @@ engine = TDVPEngine(sysenv)
 
 The options of `exp_solver` start with `solver_` and are passed to `exponentiate` of
 [KrylovKit.jl](https://jutho.github.io/KrylovKit.jl/stable/).
+
+**Next:** [Building loop-free networks](lftn_networks.md).

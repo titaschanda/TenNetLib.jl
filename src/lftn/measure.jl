@@ -4,10 +4,11 @@
 """
     function measure(::Type{T} = ComplexF64, psi::AbstractLFTN, opten::ITensor)
 
-Returns (complex / real) local expectation value (`::ComplexF64` / `::Float64`)
-of a given network `psi::AbstractLFTN`. The operator `opten::ITensor` must be single-site operator.
+Returns the expectation value of the single-site operator `opten` in the network `psi`, as a
+`ComplexF64`, or as a `Float64` if `T = Float64`.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::AbstractLFTN,
                  opten::ITensor)::T where T <: Union{ComplexF64, Float64}
@@ -21,6 +22,8 @@ function measure(::Type{T}, psi::AbstractLFTN,
     end
     removeqn = !hasqns(opten) && hasqns(psi) ? true : false
     conditional_removeqns(A) = removeqn && hasqns(A) ? removeqns(A) : A
+    # An operator with QNs on a network without QNs
+    hasqns(opten) && !hasqns(psi) && (opten = removeqns(opten))
 
     node = sitenode(psi, pos)
     orthogonalize!(psi, node; normalize = false, cutoff = 0.0)
@@ -47,11 +50,11 @@ measure(psi::AbstractLFTN, opten::ITensor) = measure(ComplexF64, psi, opten)
     function measure(::Type{T} = ComplexF64, psi::AbstractLFTN, opstr::String,
                      pos::Int)
 
-Returns (complex / real) local expectation value (`::ComplexF64` / `::Float64`) of a
-given network `psi::AbstractLFTN` for a given operator name (`opstr::String`) and a site
-index (`pos::Int`).
+Returns the expectation value of the operator named `opstr` on the site `pos` of the
+network `psi`, as a `ComplexF64`, or as a `Float64` if `T = Float64`.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 """
 measure(::Type{T}, psi::AbstractLFTN, opstr::String,
         pos::Int) where T <: Union{ComplexF64, Float64} =
@@ -66,13 +69,12 @@ measure(psi::AbstractLFTN, opstr::String, pos::Int) =
     function measure(::Type{T} = ComplexF64, psi::AbstractLFTN, opstr::String;
                      sites = 1 : numsites(psi))
 
-Returns (complex / real) local expectation values (`::Vector{ComplexF64}` / `::Vector{Float64}`)
-of a given network `psi::AbstractLFTN` for a given operator name (`opstr::String`) at all the sites.
+Returns the expectation values of the operator named `opstr` on every site of the network
+`psi`, or on the sites `sites`, e.g., `sites = [1, 2, 3]`, as a `Vector{ComplexF64}`, or as a
+`Vector{Float64}` if `T = Float64`.
 
-Optionally, for specific sites, keyword argument `sites` can be specified, e.g.,
-`sites = [1, 2, 3]`.
-
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::AbstractLFTN, opstr::String;
                  kwargs...) where T <: Union{ComplexF64, Float64}
@@ -90,17 +92,19 @@ measure(psi::AbstractLFTN, opstr::String; kwargs...) =
     function measure(::Type{T} = ComplexF64, psi::AbstractLFTN,
                      optens::Vector{ITensor})
 
-Returns (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`)
-of a given network `psi::AbstractLFTN` for a given vector of single-site operators
-(`optens::Vector{ITensor}`), i.e., ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle``. Operators on the
+Returns the expectation value ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle`` of a product of
+single-site operators `optens` in the network `psi`, as a `ComplexF64`, or as a `Float64` if
+`T = Float64`. Operators on the
 same site are multiplied in the given order. No Jordan-Wigner strings are added: for
 fermionic operators, use the method with `oppairs`.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::AbstractLFTN,
                  optens::Vector{ITensor})::T where T <: Union{ComplexF64, Float64}
 
+    isempty(optens) && error("`measure()`: No operators are given !!")
     opnodes = Set{LFTNNode}()
     for o in optens
         node = findnode(psi, o)
@@ -138,16 +142,17 @@ measure(psi::AbstractLFTN, optens::Vector{ITensor}) = measure(ComplexF64, psi, o
                      oppairs::Vector{Pair{String, Int}};
                      isfermions::Bool = true)
 
-Returns (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`) of
-a given network `psi::AbstractLFTN`. `oppairs::Vector{Pair{String, Int}}` contains pairs of operator
-names (`String`) and site locations (`Int`).
+Returns the expectation value of a product of operators in the network `psi`, as a
+`ComplexF64`, or as a `Float64` if `T = Float64`. `oppairs` contains pairs of operator names
+and sites.
 For example, ``\\langle\\psi| O_i O_j O_k \\cdots |\\psi\\rangle`` is given by
 `oppairs = ["O" => i, "O" => j, "O" => k, ...]`.
 
-Fermionic JW strings are added automatically for fermionic operators if
-`isfermions::Bool = true` (default).
+With `isfermions = true` (the default), the Jordan-Wigner strings of the fermionic operators
+are added.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 
 #### Example:
     measure(psi, ["Sz" => 1, "Sz" => 7])
@@ -157,6 +162,7 @@ For `T = Float64`, a warning is printed if the expectation value is complex.
 function measure(::Type{T}, psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
                  isfermions::Bool = true)::T where T <: Union{ComplexF64, Float64}
 
+    isempty(oppairs) && error("`measure()`: No operators are given !!")
     sites = siteinds(psi)
     if isfermions
         perm, oppairs = bosonize(oppairs, sites)
@@ -228,7 +234,7 @@ function _bond_spectrum_by_charge(psi::AbstractLFTN,
     # The index between U and S, as it appears in U
     u = commonind(U, S)
 
-    # Charge of the dummy QN index, if it is on the side of `node`
+    # Charge of the QN index, if it is on the side of `node`
     qn_node = qnnode(psi)
     qnshift = QN()
     if qn_node == node || node in shortest_path(psi.graph, qn_node, nextnode)
@@ -313,15 +319,16 @@ end
 """
     function bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)
 
-Computes the eigenvalue spectrum ``\\{ \\lambda_k \\}`` of the reduced density matrix obtained by
-cutting the network `psi` at `link`. Moves the orthogonality center of `psi` to `link.first`.
+Computes the eigenvalue spectrum ``\\{ \\lambda_k \\}`` of the reduced density matrix
+obtained by cutting the network `psi` at `link`. Moves the orthogonality center of `psi` to
+`link.first`.
 
 If `by_charge == false`, the function returns the full spectrum as a `Vector{Float64}`.
 
-If `by_charge == true`, the spectrum is grouped into different QN sectors, and the result is
-returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN label and its
-associated eigenvalue spectrum. The QN label is the total QN of the sites on the side of
-`link.first`, so the order of the two nodes matters here.
+If `by_charge == true`, the spectrum is grouped into different symmetry sectors, and the
+result is returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN
+label and its associated eigenvalue spectrum. The QN label is the total QN of the sites on
+the side of `link.first`, so the order of the two nodes matters here.
 
 `link` must join two neighboring nodes, as in
 [`entropy(psi::AbstractLFTN, link::LFTNLink)`](@ref).
@@ -330,7 +337,7 @@ associated eigenvalue spectrum. The QN label is the total QN of the sites on the
     # psi: a BTTN of 16 sites (binary_tree_graph(16)), where the link between
     # the two top nodes (3, 1) and (3, 2) cuts the system in halves
     spec = bond_spectrum(psi, LFTNLink((3, 1), (3, 2)))
-    # the same spectrum by QN sector, labelled by the QN of the sites 1 to 8 ...
+    # the same spectrum by symmetry sector, labeled by the QN of the sites 1 to 8 ...
     spec = bond_spectrum(psi, LFTNLink((3, 1), (3, 2)); by_charge = true)
     # ... or by the QN of the sites 9 to 16
     spec = bond_spectrum(psi, LFTNLink((3, 2), (3, 1)); by_charge = true)
@@ -350,9 +357,9 @@ end
                            links::Union{Nothing, Vector{LFTNLink}} = nothing,
                            by_charge::Bool = false)
 
-Computes the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices obtained by
-cutting the network `psi` at all the links, or at the links given by `links`. Moves the
-orthogonality center of `psi`.
+Computes the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices
+obtained by cutting the network `psi` at all the links, or at the links given by `links`.
+Moves the orthogonality center of `psi`.
 
 Returns a `Dict` with the spectrum of each link. The type of the spectra depends on
 `by_charge`, as in [`bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)`](@ref).

@@ -17,11 +17,10 @@
                    cutoff::Float64 = Float64_threshold(),
                    maxdim::Int = typemax(Int)) where T
 
-Binary tree tensor network operator (BTTNO): the operator `os` as a binary tree tensor network
-with the structure of the `BTTN` `psi`. The second form uses the structure of
-`random_bttn(sites)`, i.e., `binary_tree_graph(length(sites))`: the structure is fixed by the
-number of sites. The root is the top node `(numlayers, 1)`. Apart from that, it is built as
-an `LFTNO`.
+Binary tree tensor network operator (BTTNO): the operator `os` as a binary tree tensor
+network with the structure of the `BTTN` `psi`. The second form uses the structure of
+`binary_tree_graph(length(sites))`: the structure is fixed by the number of sites. The root
+is the top node `(numlayers, 1)`. Apart from that, it is built as an `LFTNO`.
 
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient

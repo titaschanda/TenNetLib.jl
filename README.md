@@ -6,11 +6,11 @@ A Tensor Network Library (TenNetLib.jl) built on top of [ITensors.jl](https://gi
 |:----------------:|:-----------------:|
 | [![Build Status](https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml?query=branch%3Amain) | [![](https://img.shields.io/badge/docs-dev-blue.svg)](https://titaschanda.github.io/TenNetLib.jl/dev/) |
 
-TenNetLib.jl is a Julia library of tensor network algorithms for quantum many-body problems.
-It works with the tensors, site indices and matrix product states of ITensors.jl and
-ITensorMPS.jl. The source code is on [GitHub](https://github.com/titaschanda/TenNetLib.jl), and
-the documentation is [here](https://titaschanda.github.io/TenNetLib.jl/dev/). TenNetLib.jl
-requires Julia 1.10 or later.
+TenNetLib.jl implements DMRG and TDVP for matrix product states and for tensor networks on any
+graph without loops. It works with the tensors, site indices and matrix product states of
+ITensors.jl and ITensorMPS.jl. See the
+[documentation](https://titaschanda.github.io/TenNetLib.jl/dev/). TenNetLib.jl requires Julia
+1.10 or later.
 
 ## Features
 
@@ -30,7 +30,7 @@ trees (`BTTN`), fork tensor networks or stars, with physical sites on any node:
  - application of gates and of operators, and sums of networks,
  - expectation values of products of operators, entanglement entropies, and entanglement
    spectra resolved by symmetry sector,
- - drawings of networks, operators and graphs, shown as images in Jupyter.
+ - drawings of networks, operators and graphs, shown as images in Jupyter, Pluto and VS Code.
 
 Hamiltonians are written once, as `OpStrings`, and converted to an `MPO`, to a
 `CouplingModel` (a list of terms that can be applied in parallel), or to an `LFTNO`/`BTTNO`
@@ -116,8 +116,8 @@ end
 
 ## Documentation
 
- - [Getting started](https://titaschanda.github.io/TenNetLib.jl/dev/getting_started/): the main objects of the library and how they
-   fit together.
+ - [Getting started](https://titaschanda.github.io/TenNetLib.jl/dev/getting_started/): a first
+   calculation, step by step, and the conventions of the library.
  - **Tutorials**: [DMRG with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/dmrg/),
    [time evolution with TDVP](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/tdvp/),
    [building loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_networks/),
@@ -129,9 +129,12 @@ end
    [tasks with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/howto/mps/),
    [tasks with loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/howto/lftn/) and
    [MPS and loop-free networks side by side](https://titaschanda.github.io/TenNetLib.jl/dev/howto/side_by_side/).
- - **Advanced topics**: the layers of abstraction, environments and how to write new ones,
-   tensor network operators and their application, solvers, and threads.
- - [Troubleshooting](https://titaschanda.github.io/TenNetLib.jl/dev/troubleshooting/), the **API reference**, and the
+ - **Advanced topics**: [the layers of abstraction](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/layers/),
+   [environments and how to write new ones](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/environments/),
+   [tensor network operators and their application](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/operators/),
+   [solvers](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/solvers/) and [threads](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/threads/).
+ - [Troubleshooting](https://titaschanda.github.io/TenNetLib.jl/dev/troubleshooting/), the
+   [API reference](https://titaschanda.github.io/TenNetLib.jl/dev/base/opstrings/) and the
    [changelog](https://titaschanda.github.io/TenNetLib.jl/dev/changelog/).
 
 ## Citing

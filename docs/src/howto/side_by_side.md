@@ -2,12 +2,10 @@
 
 The same tasks for a matrix product state and for a loop-free tensor network. Functions marked
 "ITensorMPS" come from ITensorMPS.jl; all others are functions of TenNetLib.jl. The loop-free
-column works for both `LFTN` and `BTTN`.
-
-!!! info "Assumes"
-    `sites`, the site indices; `os`, an `OpStrings`; `params`, a `DMRGParams`; `psi`, a
-    state; for a loop-free network also `graph` and `site_to_node`
-    (see [Building loop-free networks](../tutorials/lftn_networks.md)).
+column works for both `LFTN` and `BTTN`. Arguments are named as in the tutorials, e.g., `psi0`
+for an initial state, `sysenv` for a `StateEnvs` and `engine` for a `TDVPEngine`; `graph` and
+`site_to_node` describe the structure of a network (see
+[Building loop-free networks](../tutorials/lftn_networks.md)).
 
 ## States and operators
 
@@ -26,7 +24,7 @@ column works for both `LFTN` and `BTTN`.
 | Excited state | `dmrg2(psi0, H, [psi], params; weight)` | `dmrg1(psi0, H, [psi], params; weight)` |
 | Leaving a local minimum | noise, `krylov_extend!(sysenv)` | noise, `krylov_extend!(sysenv)` |
 
-## Lower levels
+## Lower-level functions
 
 | Task | MPS | Loop-free network |
 |:-----|:----|:------------------|
@@ -37,9 +35,9 @@ column works for both `LFTN` and `BTTN`.
 | One local update | `update_position!(sysenv, solver, pos, nsite, ortho)` | `update_position!(sysenv, solver, node)` |
 | Enlarging all bonds | `krylov_extend!(sysenv)` | `krylov_extend!(sysenv)` |
 | Enlarging one link | not needed | `subspace_expand!(sysenv.psi, node, nextnode, maxadd, noise)` |
-| Moving the center | `move_center!(sysenv, pos)` | `move_center!(sysenv, node)` |
-| Moving the center of a state without environments | `orthogonalize!(psi, j)` (ITensorMPS) | `orthogonalize!(psi, node)` |
-| Environments at a place | `position!(sysenv, pos)`, without moving the center | `position!(sysenv, node)`, which moves the center |
+| Moving the orthogonality center | `move_center!(sysenv, pos)` | `move_center!(sysenv, node)` |
+| Moving the orthogonality center of a state without environments | `orthogonalize!(psi, j)` (ITensorMPS) | `orthogonalize!(psi, node)` |
+| Environments at a position | `position!(sysenv, pos)`, without moving the center | `position!(sysenv, node)`, which moves the center |
 | New Hamiltonian | `updateH!(sysenv, H)` | `updateH!(sysenv, H)` |
 
 ## Time evolution, gates and operators
@@ -47,8 +45,7 @@ column works for both `LFTN` and `BTTN`.
 | Task | MPS | Loop-free network |
 |:-----|:----|:------------------|
 | Time evolution with TDVP | `TDVPEngine(psi0, H)`, `tdvpsweep!(engine, time_step)` | the same, single-site only |
-| Time evolution with gates | `apply(gates, psi)` (ITensorMPS) | `apply(gates, psi)` |
-| Applying a gate | `apply(gate, psi)` (ITensorMPS) | `apply(gate, psi)` |
+| Applying gates | `apply(gate, psi)`, `apply(gates, psi)` (ITensorMPS) | `apply(gate, psi)`, `apply(gates, psi)` |
 | Applying an operator | `apply(H, psi)` (ITensorMPS), `applyH(model, psi)` | `apply(H, psi)`, `applyH(model, psi)` |
 | Sum of states | `+(psi, phi; maxdim, cutoff)` (ITensorMPS) | `+(psi, phi; maxdim, cutoff)`, `add!(psi, phi; maxdim, cutoff)` |
 

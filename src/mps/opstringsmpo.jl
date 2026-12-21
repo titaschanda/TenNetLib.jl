@@ -6,11 +6,11 @@
                             cutoff::Float64 = Float64_threshold(),
                             maxdim::Int = typemax(Int)) where {T1 <: Number, T2}
 
-Creates `MPO` from `os::OpStrings`, as `MPO(::OpSum, sites)` of ITensorMPS does: every bond
-carries the channels identity, one complete term, and the distinct parts of the terms that
-cross the bond; the channels of the parts are compressed by one SVD of their coefficient
-matrix per bond and QN sector. The links are tagged `"Link,l=n"`. With QNs, all terms must
-have the same flux.
+Creates an `MPO` from `os::OpStrings`, as `MPO(::OpSum, sites)` of ITensorMPS does. Each
+bond carries three kinds of channels: the identity, one channel for the completed terms, and
+one for each distinct part of a term that crosses the bond. The channels of the parts are
+compressed by one SVD of their coefficient matrix per bond and symmetry sector. The links are
+tagged `"Link,l=n"`. With QNs, all terms must have the same flux.
 
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient matrix of

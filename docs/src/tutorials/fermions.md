@@ -4,8 +4,9 @@ Fermionic operators on different sites anticommute, while operators built from l
 on different sites commute. The Jordan-Wigner transformation connects the two: it orders the
 sites by their numbers, and writes each fermionic operator as a local operator times a string
 of parity operators $F = (-1)^{n}$ on all the sites before it. TenNetLib.jl does this
-automatically in `OpStrings` and in `measure`. Terms are written as products of operators, in
-the same order as in the formula.
+automatically when an `OpStrings` is converted (to an `MPO`, a `CouplingModel`, a `BTTNO` or an
+`LFTNO`) and in `measure`. Terms are written as products of operators, in the same order as in
+the formula.
 
 In this tutorial, we take the Hubbard chain,
 ```math
@@ -13,7 +14,7 @@ H = -t \sum_{j=1}^{N-1} \sum_{\sigma = \uparrow, \downarrow}
     \left(c^\dagger_{j\sigma} c_{j+1,\sigma} + c^\dagger_{j+1,\sigma} c_{j\sigma}\right)
     + U \sum_{j=1}^{N} n_{j\uparrow} n_{j\downarrow} ,
 ```
-at half filling and total $S^z = 0$.
+at half filling and total $S^z = 0$. The DMRG calls are those of [DMRG with MPS](dmrg.md).
 
 ## The code
 
@@ -91,11 +92,11 @@ j = 10
 P = measure(psi, ["Cdagup" => 1, "Cdagdn" => 1, "Cdn" => j, "Cup" => j])
 ```
 
-With the keyword argument `isfermions = false`, `measure` adds no strings.
+With the named argument `isfermions = false`, `measure` adds no strings.
 
 ## The Jordan-Wigner transformation
 
-[`bosonize`](../base/fermions.md) makes the transformation explicit. It returns the sign of the
+[`bosonize`](../base/opstrings.md#Fermions) makes the transformation explicit. It returns the sign of the
 reordering, and the operators with their strings, sorted by site:
 
 ```julia
@@ -103,11 +104,11 @@ sites8 = siteinds("Electron", 8)
 phase, ops = bosonize(["Cup" => 5, "Cdagup" => 2], sites8)
 ```
 
-Here $c_{5\uparrow} c^\dagger_{2\uparrow} = -c^\dagger_{2\uparrow} c_{5\uparrow}$, so `phase` is
-$-1$, and `ops` is `["Cdagup * F" => 2, "F" => 3, "F" => 4, "Cup" => 5]`: the operator
-$c^\dagger_{2\uparrow} c_{5\uparrow}$ written with local operators only. A product with an odd
-number of fermionic operators has no such form, and `bosonize`, `measure` and the conversion of
-an `OpStrings` raise an error for it.
+Here $c_{5\uparrow} c^\dagger_{2\uparrow} = -c^\dagger_{2\uparrow} c_{5\uparrow}$: `phase` is
+the sign of this reordering, and `ops` lists `"Cdagup * F"` on site 2, `"F"` on sites 3 and 4,
+and `"Cup"` on site 5, i.e., the operator $c^\dagger_{2\uparrow} c_{5\uparrow}$ written with
+local operators only. A product with an odd number of fermionic operators has no such form, and
+`bosonize`, `measure` and the conversion of an `OpStrings` raise an error for it.
 
 ## Loop-free tensor networks
 
@@ -173,3 +174,6 @@ phi = apply(hop, psi)    # psi: the Hubbard ground state, as an MPS or as a BTTN
 
 `apply` works in the same way for an MPS (the `apply` of ITensorMPS) and for a loop-free
 network. The hopping operator is not unitary, so the result is not normalized.
+
+**Next:** the how-to guides, starting with
+[Choosing the parameters](../howto/parameters.md).

@@ -13,10 +13,8 @@ const _Float64_threshold = Ref{Float64}(1e-15)
     function Float64_threshold()
     function Float64_threshold(threshold::Float64)
 
-Returns threshold for floating point calculations. In most cases, any number below this will be
-treated as zero. E.g., in `cutoff`. Default: `1e-15`.
-
-Optionally, change the threshold as per the input `threshold`.
+Returns the threshold below which a floating-point number is treated as zero, e.g., the
+default `cutoff` (default `1e-15`). `Float64_threshold(threshold)` sets a new value.
 """
 Float64_threshold() = _Float64_threshold[]
 
@@ -38,9 +36,8 @@ const _using_threaded_loop = Ref{Bool}(false)
     function using_threaded_loop()
     function using_threaded_loop(condition::Bool)
 
-Returns the condition whether to use threaded loop in inbuilt TenNetLib.jl functions.
-
-Optionally, change the condition as per the input `condition`.
+Returns whether the built-in functions loop over terms in parallel threads (default
+`false`). `using_threaded_loop(true)` switches it on.
 """
 using_threaded_loop() = _using_threaded_loop[]
 
@@ -54,11 +51,8 @@ end
 """
     macro threaded_loop(code)
 
-Conditional threaded loop by `Threads.@threads`. If `using_threaded_loop()` returns true,
-performs parallel loop, otherwise performs serial loop.
-
-Note: All other forms of parallelization are switched off inside the loop body, if
-parallel loop is being executed.
+Runs the loop with `Threads.@threads` if `using_threaded_loop()` is `true`, and serially
+otherwise. Inside a threaded loop, BLAS, Strided and block-sparse threading are switched off.
 
 #### Example:
     total = Ref(0.0)

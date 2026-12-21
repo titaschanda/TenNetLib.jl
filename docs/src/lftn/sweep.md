@@ -19,7 +19,7 @@ fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData; 
 
 ## Global Subspace Expansion
 
-As for an MPS, the Global Subspace Expansion of
+As for an MPS, the Global Subspace Expansion of M. Yang and S. R. White,
 [Phys. Rev. B **102**, 094315 (2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315)
 enlarges the basis of every link with the directions of the Krylov vectors $H|\psi\rangle$,
 $H^2|\psi\rangle$ and so on, which `applyH` computes. A user-defined environment can use the

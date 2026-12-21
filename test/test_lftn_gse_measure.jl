@@ -3,6 +3,16 @@
 
 include("helpers.jl")
 
+# An environment whose `applyH` returns a network without QNs
+struct DenseResultEnv <: AbstractLFTNProjEnv end
+TenNetLib.applyH(P::DenseResultEnv, phi::AbstractLFTN; kwargs...) = TNL._dense(phi)
+
+# An environment that defines `applyH` only for a `BTTN`
+struct BTTNOnlyEnv <: AbstractLFTNProjEnv
+    H::BTTNO
+end
+TenNetLib.applyH(P::BTTNOnlyEnv, phi::BTTN; kwargs...) = apply(P.H, phi; kwargs...)
+
 @testset "Loop-free networks: applyH, GSE, measurements, options" begin
     N = 8
     terms = heisenberg(N; J2 = 0.3)
@@ -12,6 +22,7 @@ include("helpers.jl")
     Hd = exact_matrix(terms, sd)
     Hq = CouplingModel(os, sq)
     fg, fs = fork_graph([3, 3, 2])
+    dmrgp(; kw...) = DMRGParams(; kw...)
 
     @testset "applyH" begin
         Random.seed!(1234)
@@ -46,13 +57,39 @@ include("helpers.jl")
         # A network with another structure
         @test_throws ErrorException applyH(LFTNProjCouplingModel(random_bttn(sd; linkdims = 2),
                                                                  Hlr), pf)
+        # Objects with and without QNs cannot be mixed: an environment, a `CouplingModel` or
+        # penalty states with QNs and a network without, and the other way round
+        Pq = LFTNProjCouplingModel(psi, Hq)
+        pd = random_bttn(sd; linkdims = 2)
+        @test_throws "Only one of the network and the environment has QNs" applyH(Pq, pd)
+        @test_throws "Only one of the network and the `CouplingModel` has QNs" applyH(Hq, pd)
+        @test_throws "Only one of the network and the `CouplingModel` has QNs" applyH(
+            CouplingModel(os, sd), psi)
+        @test_throws "Only one of the network and the environment has QNs" applyH(P, pd)
+        @test_throws "Only one of the network and the `CouplingModel` has QNs" krylov_extend!(
+            copy(pd), Hq; extension_maxdim = 2)
+        # A `CouplingModel` whose terms were changed by hand
+        Cd = CouplingModel(os, sd)
+        Cd.terms[2][first(keys(Cd.terms[2]))] = first(values(Hq.terms[2]))
+        @test_throws "Only one of the network and some terms of the `CouplingModel` at site 2" applyH(
+            Cd, pd)
+        @test_throws "Only one of the network and some terms of the `CouplingModel` at site 2" StateEnvs(
+            pd, Cd)
+        # The result of a user-defined `applyH` must have the QN status of the network
+        @test_throws "Only one of the network and the result of `applyH` has QNs" krylov_extend!(
+            copy(psi), DenseResultEnv(); extension_maxdim = 2, outputlevel = 0)
+        # A user-defined `applyH` for the type of the network only (here `BTTN`)
+        P1 = BTTNOnlyEnv(BTTNO(os, psi))
+        @test TNL._has_applyH(P1, psi) && !TNL._has_applyH(P1, LFTN(psi))
+        @test isnothing(krylov_extend!(copy(psi), P1; extension_maxdim = 2, outputlevel = 0))
     end
 
     @testset "Global Subspace Expansion" begin
         Random.seed!(1234)
         Hcm_d = CouplingModel(os, sd)
         for (psi, H) in ((random_bttn(sq; linkdims = 2, qn = QN("Sz", 0)), Hq),
-                         (random_lftn(sd, fg, fs; linkdims = 1), Hcm_d))
+                         (random_lftn(sd, fg, fs; linkdims = 1), Hcm_d),
+                         (random_bttn(sd; linkdims = 2), Hcm_d))
             v0 = statevector(psi)
             # The state does not change; the links grow by about extension_maxdim
             p = copy(psi)
@@ -65,6 +102,12 @@ include("helpers.jl")
                 krylov_extend!(sysenv; extension_applyH_maxdim = 16, extension_maxdim = 4,
                                outputlevel = 0)
                 @test fidelity(statevector(sysenv.psi), v0) > 1 - 1e-10
+                # The operator kept by a CouplingModel has the QNs of the network
+                if env isa CouplingModel
+                    @test siteinds(last(sysenv.PH.opcache)) == siteinds(psi)
+                    @test hasqns(last(sysenv.PH.opcache)) == hasqns(psi)
+                    @test concrete_fields(sysenv.PH)
+                end
                 sw = SweepData()
                 for k = 1 : 4
                     fullsweep!(sysenv, eig_solver, sw; maxdim = 16, outputlevel = 0)
@@ -235,8 +278,7 @@ include("helpers.jl")
         Random.seed!(1234)
         psi0 = random_bttn(sq; linkdims = 4, qn = QN("Sz", 0))
         path = default_sweeppath(psi0)
-        P(; kw...) = DMRGParams(; kw...)
-        p1 = P(maxdim = [8], nsweeps = [1], noise = 1e-3)
+        p1 = dmrgp(maxdim = [8], nsweeps = [1], noise = 1e-3)
         @test_throws ErrorException dmrg1(psi0, Hq, p1; outputlevl = 0)
         @test_throws ErrorException dmrg1(psi0, Hq, p1; maxdim = 8, outputlevel = 0)
         @test_throws ErrorException dmrg1(psi0, Hq, p1; time_step = 0.1, outputlevel = 0)
@@ -250,12 +292,15 @@ include("helpers.jl")
                                                outputlevel = 0)
         # Options that would have no effect
         @test_throws ErrorException dmrg1(psi0, Hq, p1; extension_maxdim = 8, outputlevel = 0)
-        @test_throws ErrorException dmrg1(psi0, Hq, p1; weight = 10.0, outputlevel = 0)
+        @test_throws "`dmrg1()`: `weight` needs penalty states" dmrg1(psi0, Hq, p1; weight = 10,
+                                                                      outputlevel = 0)
+        @test_throws "`dmrg1()`: Penalty states need `weight`" dmrg1(psi0, Hq, [psi0], p1;
+                                                                     outputlevel = 0)
         @test_throws ErrorException tdvpsweep!(TDVPEngine(psi0, Hq), -0.1im; extension_maxdim = 8,
                                                outputlevel = 0)
         @test_throws ErrorException measure(psi0, [op("Sz", siteinds("S=1/2", 1)[1])])
         @test_logs (:warn, r"without noise") match_mode=:any dmrg1(psi0, Hq,
-                                                                   P(maxdim = [16], nsweeps = [1]);
+                                                                   dmrgp(maxdim = [16], nsweeps = [1]);
                                                                    outputlevel = 0)
     end
 
@@ -264,19 +309,18 @@ include("helpers.jl")
         # copy taken with `getpsi` may change when the sweeps go on, so the sweeps, and
         # `normalize!`, replace tensors instead of changing them in place.
         Random.seed!(1234)
-        P(; kw...) = DMRGParams(; kw...)
         saved(p) = Dict(node => copy(t) for (node, t) in p.tensors)
         unchanged(p, s) = all(norm(p[node] - s[node]) == 0 for node in keys(s))
         for psi0 in (random_bttn(sq; linkdims = 4, qn = QN("Sz", 0)),
                      random_lftn(sq, fg, fs; linkdims = 4, qn = QN("Sz", 0)))
             s0 = saved(psi0)
             sysenv = StateEnvs(psi0, Hq)
-            dmrg!(sysenv, P(maxdim = [16], nsweeps = [2], noise = 1e-3); outputlevel = 0)
-            dmrg!(sysenv, P(maxdim = [16], nsweeps = [1]); outputlevel = 0)
+            dmrg!(sysenv, dmrgp(maxdim = [16], nsweeps = [2], noise = 1e-3); outputlevel = 0)
+            dmrg!(sysenv, dmrgp(maxdim = [16], nsweeps = [1]); outputlevel = 0)
             @test unchanged(psi0, s0)
             psi = getpsi(sysenv)
             s1 = saved(psi)
-            dmrg!(sysenv, P(maxdim = [16], nsweeps = [2]); outputlevel = 0)
+            dmrg!(sysenv, dmrgp(maxdim = [16], nsweeps = [2]); outputlevel = 0)
             @test unchanged(psi, s1)
         end
         # `normalize!` of a copy leaves the network it was copied from unchanged

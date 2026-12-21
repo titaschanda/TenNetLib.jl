@@ -13,6 +13,24 @@ All of them are built from the same [`OpStrings`](../base/opstrings.md). A
 [`CouplingModel`](@ref), which keeps the terms of the Hamiltonian apart instead, is described
 in [Writing Hamiltonians](../howto/operators.md).
 
+The examples on this page use the Heisenberg chain of 16 sites,
+```math
+H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
+  = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right] :
+```
+
+```julia
+N = 16
+sites = siteinds("S=1/2", N; conserve_qns = true)
+
+os = OpStrings()
+for j = 1 : N - 1
+    os += 1.0, "Sz" => j, "Sz" => j + 1
+    os += 0.5, "S+" => j, "S-" => j + 1
+    os += 0.5, "S-" => j, "S+" => j + 1
+end
+```
+
 ## Matrix product operators
 
 A matrix product operator (MPO) has one tensor on each site. Each tensor carries the two
@@ -50,9 +68,10 @@ three arms of three sites:
 ![An operator on a fork tensor network](../assets/figures/op_fork.svg)
 *An `LFTNO` on a fork tensor network with three arms of three sites.*
 
-They are compressed in the same way as an MPO, link by link, with the keyword arguments
+They are compressed in the same way as an MPO, link by link, with the named arguments
 `cutoff` and `maxdim`. The structure is taken from a network, from the sites alone for a
-binary tree, or given directly:
+binary tree, or given directly by a graph (see
+[Building loop-free networks](../tutorials/lftn_networks.md)):
 
 ```julia
 H = BTTNO(os, psi)          # psi: a BTTN
@@ -78,25 +97,11 @@ site:
 *The product of an operator and a network at one node: the links of dimension $\chi$ and $D$ merge into links of dimension $\chi D$.*
 
 The links of the product are then compressed by SVDs, to the bond dimension set by `maxdim` and
-`cutoff`. The examples below use the Heisenberg chain of 16 sites,
-```math
-H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
-  = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right] :
-```
-
-```julia
-N = 16
-sites = siteinds("S=1/2", N; conserve_qns = true)
-
-os = OpStrings()
-for j = 1 : N - 1
-    os += 1.0, "Sz" => j, "Sz" => j + 1
-    os += 0.5, "S+" => j, "S-" => j + 1
-    os += 0.5, "S-" => j, "S+" => j + 1
-end
-```
+`cutoff`.
 
 ### An MPO and an MPS
+
+For an MPS, the operator is an MPO, and the product is again an MPS:
 
 ![An MPO applied to an MPS](../assets/figures/op_mpo.svg)
 *An MPO applied to an MPS. The product is an MPS with links of dimension $\chi D$.*
@@ -116,7 +121,10 @@ Hpsi = apply(H, psi_mps; maxdim = 64, cutoff = 1e-12)
 E = real(inner(psi_mps', H, psi_mps))
 ```
 
-### A BTTNO and a BTTN
+### A `BTTNO` and a `BTTN`
+
+For a binary tree tensor network, the operator is a `BTTNO`, and the product is computed node by
+node:
 
 ![A BTTNO applied to a BTTN](../assets/figures/op_apply_bttno.svg)
 *A `BTTNO` applied to a `BTTN`, node by node.*
@@ -135,24 +143,24 @@ E = real(inner(psi, H, psi))
 ```
 
 `apply` multiplies the nodes one after the other, from the leaves of the tree to the top node
-`(numlayers, 1)`.
-With `alg = "zipup"`, the default, each node is truncated by an SVD as soon as it has been
-multiplied, so that the full product is never stored. With `alg = "naive"`, the exact product
-is formed first and truncated afterwards. This is more accurate, but needs much more memory:
-a node with $k$ links holds a tensor of size about $(\chi D)^k$.
+`(numlayers, 1)`. With `alg = "zipup"`, the default, each node is truncated by an SVD as soon
+as it has been multiplied, so that the full product is never stored. With `alg = "naive"`, the
+exact product is formed first and truncated afterwards. This is more accurate, but needs much
+more memory: a node with $k$ links holds a tensor of size about $(\chi D)^k$.
 
 ```julia
 Hpsi = apply(H, psi; alg = "naive", maxdim = 64, cutoff = 1e-12)
 ```
 
-### An LFTNO and an LFTN
+### An `LFTNO` and an `LFTN`
+
+The same `apply` works on any loop-free graph, here a fork tensor network:
 
 ![An LFTNO applied to an LFTN on a fork tensor network](../assets/figures/op_apply_fork.svg)
 *An `LFTNO` applied to an `LFTN` on a fork tensor network with three arms of three sites.*
 
-The same `apply` works on any loop-free graph. The figure shows a small fork tensor network
-with three arms of three sites; the code uses a fork with two arms of 8 sites, for the 16 sites
-of the chain:
+The figure shows a small fork tensor network with three arms of three sites; the code uses a
+fork with two arms of 8 sites, for the 16 sites of the chain:
 
 ```julia
 graph, site_to_node = fork_graph([8, 8])
@@ -162,7 +170,7 @@ H = LFTNO(os, psi)
 Hpsi = apply(H, psi; maxdim = 64, cutoff = 1e-12)
 ```
 
-### A CouplingModel and an MPS
+### A `CouplingModel` and an MPS
 
 A `CouplingModel` has no tensor network of its own.
 [`applyH`](@ref applyH(::CouplingModel, ::MPS)) computes an approximation of $H|\psi\rangle$
@@ -174,7 +182,7 @@ H = CouplingModel(os, sites)
 Hpsi = applyH(H, psi_mps; maxdim = 64)
 ```
 
-### A CouplingModel and a loop-free network
+### A `CouplingModel` and a loop-free network
 
 For a loop-free network, the randomized method would need tensors too large: at a node with
 $k$ links, its tensors grow as a power $k + 1$ of the number of random states.

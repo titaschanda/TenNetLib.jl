@@ -3,29 +3,27 @@
 """
     function StateEnvs(psi::AbstractLFTN, H::CouplingModel)
     function StateEnvs(psi::AbstractLFTN, H::AbstractLFTNO)
+    function StateEnvs(psi::AbstractLFTN, P::AbstractLFTNProjEnv)
     function StateEnvs(psi::AbstractLFTN, H, Ms::Vector{<:AbstractLFTN};
-                       weight::Float64)
+                       weight::Real)
 
 Constructors of the `StateEnvs` for a loop-free tensor network. `H` can be a
-`CouplingModel`, an `LFTNO` or `BTTNO` (with the structure of `psi`), or any environment of
-type `AbstractLFTNProjEnv`, of which a copy is used, without the environments it may hold of
-another network.
-`Ms` are the penalty states used for excited states. Each term in the `CouplingModel` is
-contracted in parallel if threading is enabled.
+`CouplingModel`, an `LFTNO` or `BTTNO` (with the structure of `psi`), or `P` any environment
+of type `AbstractLFTNProjEnv`, of which a copy is used, without the environments it may hold
+of another network. `Ms` are the penalty states used for excited states; with QNs, they must
+be in the symmetry sector of `psi`. Each term in the `CouplingModel` is contracted in
+parallel if threading is enabled.
 
-#### Named arguments:
- - `weight::Float64` (required with `Ms`, `> 0`): Weight of the penalty projectors.
+#### Named arguments and their default values:
+ - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
 """
 StateEnvs(psi::AbstractLFTN, H::CouplingModel) = StateEnvs(psi, LFTNProjCouplingModel(psi, H))
 
 StateEnvs(psi::AbstractLFTN, H::AbstractLFTNO) = StateEnvs(psi, ProjLFTNO(psi, H))
 
 function StateEnvs(psi::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO, AbstractLFTNProjEnv},
-                   Ms::Vector{<:AbstractLFTN}; weight::Float64)
-    if weight <= 0.0
-        error(string("`StateEnvs()`: `weight` parameter should be > 0.0",
-                     " (value passed was `weight=$weight`) !!"))
-    end
+                   Ms::Vector{<:AbstractLFTN}; weight::Real)
+    _check_weight("StateEnvs", weight)
     return StateEnvs(psi, LFTNProjPenalty(psi, _lftn_projenv(psi, H), Ms; weight = weight))
 end
 
@@ -58,7 +56,9 @@ end
                        normalize::Bool = true)
 
 Moves the orthogonality center of the network to `node` and the environments with it. The
-bonds on the way are truncated with `maxdim` and `cutoff`.
+bonds on the way are truncated with `maxdim` and `cutoff`. Unlike `position!` for an MPS, which
+only computes the environments, it moves the orthogonality center; `move_center!` moves it
+without truncation.
 
 #### Named arguments and their default values:
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
@@ -117,7 +117,7 @@ end
 """
     function move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
 
-Moves the dummy `Index` tagged `"QN"` of the network in `sysenv` to `node`, as
+Moves the QN index (tagged `"QN"`) of the network in `sysenv` to `node`, as
 [`move_qnnode!(psi::AbstractLFTN, node::LFTNNode)`](@ref), and discards the environments that
 contain the tensors that change. The orthogonality center does not move.
 
@@ -160,16 +160,18 @@ end
 """
     function updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H)
     function updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H,
-                      Ms::Vector{<:AbstractLFTN}; weight::Float64)
+                      Ms::Vector{<:AbstractLFTN}; weight::Real)
 
 Updates the Hamiltonian `H` in `sysenv::StateEnvs`, and the penalty states `Ms` if given.
 `H` can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment of type
-`AbstractLFTNProjEnv`. All the environments are recalculated. With `Ms`, the named argument
-`weight::Float64` (`> 0`) is required: the weight of the penalty projectors.
+`AbstractLFTNProjEnv`. All the environments are recalculated.
 
 The new environment must be of the same type as the one `sysenv` was created with, e.g., a
 `CouplingModel` again for a `StateEnvs` created with a `CouplingModel`. The network must have
 an orthogonality center, as after any sweep.
+
+#### Named arguments and their default values:
+ - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
 
 #### Example:
     sysenv = StateEnvs(psi0, H(0.0))
@@ -182,11 +184,8 @@ updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H) =
     _replace_env!(sysenv, _lftn_projenv(_lftn_check_center("updateH!", sysenv.psi), H))
 
 function updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H, Ms::Vector{<:AbstractLFTN};
-                  weight::Float64)
-    if weight <= 0.0
-        error(string("`updateH!()`: `weight` parameter should be > 0.0",
-                     " (value passed was `weight=$weight`) !!"))
-    end
+                  weight::Real)
+    _check_weight("updateH!", weight)
     psi = _lftn_check_center("updateH!", sysenv.psi)
     return _replace_env!(sysenv, LFTNProjPenalty(psi, _lftn_projenv(psi, H), Ms;
                                                  weight = weight))
@@ -205,6 +204,7 @@ end
 #################################################################################
 
 function _replace_env!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, PH::AbstractLFTNProjEnv)
+    _check_env_structure("updateH!", PH, sysenv.psi)
     if typeof(PH) != typeof(sysenv.PH)
         error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
     end
@@ -221,8 +221,7 @@ end
 """
     function product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor)
 
-Returns the matrix-vector product between the environment and input ITensor `v` at the
-orthogonality center.
+Returns the effective Hamiltonian at the orthogonality center applied to `v`.
 """
 product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor) = product(sysenv.PH, sysenv.psi, v)
 

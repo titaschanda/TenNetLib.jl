@@ -8,9 +8,8 @@
     end
 
 Undirected graph where nodes are of type `T`.
- - `nodes::Set{T}`: Holds the nodes of the graph.
- - `edges::Dict{T, Set{T}}`: Holds the edges of the graph. For a given node as `key`,
-    holds all the connected nodes as `value` of the `Dict`.
+ - `nodes::Set{T}`: The nodes of the graph.
+ - `edges::Dict{T, Set{T}}`: The neighbors of each node.
 """
 mutable struct Graph{T}
     nodes::Set{T}
@@ -22,7 +21,7 @@ end
 """
     function Graph{T}()
 
-Constructor of empty `Graph`.
+Constructor of an empty `Graph`.
 """
 Graph{T}() where T = Graph{T}(Set{T}(), Dict{T, Set{T}}())
 
@@ -98,7 +97,7 @@ Base.setindex!(graph::Graph{T}, neighbors::Vector{T}, node::T) where T =
 """
     function Base.:(==)(graph1::Graph{T}, graph2::Graph{T}) where T
 
-Equality between two `Graph` objects.
+Returns whether the two graphs have the same nodes and edges.
 """
 Base.:(==)(graph1::Graph{T}, graph2::Graph{T}) where T =
     graph1.nodes == graph2.nodes &&
@@ -142,8 +141,8 @@ end
 """
     function addedge!(graph::Graph{T}, node1::T, node2::T) where T
 
-Adds an edge between `node1` and `node2`. If `node1` or `node2` are not present in
-the `Graph`, they are added. If `node1` and `node2` are same, throws an error.
+Adds an edge between `node1` and `node2`. If `node1` or `node2` is not present in
+the `Graph`, it is added. If `node1` and `node2` are the same, raises an error.
 """
 function addedge!(graph::Graph{T}, node1::T, node2::T)::Nothing where T
     if node1 == node2
@@ -162,8 +161,8 @@ end
 """
     function removeedge!(graph::Graph{T}, node1::T, node2::T) where T
 
-Removes the edge between `node1` and `node2`. If `node1` or `node2` are not present in
-the `Graph`, throws an error. If the edge does not exist, nothing is changed.
+Removes the edge between `node1` and `node2`. If `node1` or `node2` is not present in
+the `Graph`, raises an error. If the edge does not exist, nothing is changed.
 """
 function removeedge!(graph::Graph{T}, node1::T, node2::T)::Nothing where T
     if !hasnode(graph, node1) || !hasnode(graph, node2)
@@ -200,11 +199,12 @@ end
                  source::T,
                  destination::Union{Nothing, T} = nothing) where T
 
-Performs a BFS starting from the node `source` (and optionally, to the `destination`).
+Performs a breadth-first search from `source`, stopping when `destination` (if given) is
+reached.
 
 #### Return values:
- - `::Dict{T, Int}`: Distances of nodes (key) in the BFS path.
- - `::Dict{T, T}`: Parents of nodes (key) in the BFS path.
+ - `::Dict{T, Int}`: Distance of each reached node from `source`.
+ - `::Dict{T, T}`: Parent of each reached node in the search tree.
 """
 function bfs(graph::Graph{T},
              source::T,
@@ -248,8 +248,8 @@ end
                             destinations::Union{Set{T}, Vector{T}};
                             reverse::Bool = false) where T
 
-Returns the `Vector` of nodes in the BFS path from the `source` (optionally, towards the
-`destinations`). If `reverse=true` returns the reverse order of nodes.
+Returns the nodes reached from `source` in breadth-first order (with `destinations`, only
+the nodes on the paths to them); `reverse = true` reverses the order.
 """
 function nodes_from_bfs(graph::Graph{T}, source::T;
                         reverse::Bool = false)::Vector{T} where T
@@ -325,8 +325,8 @@ end
 """
     function nextnode_in_path(graph::Graph{T}, source::T, destination::T, n=1) where T
 
-Returns the next node in the shortest path between `source` and `destination` in a `Graph`.
-Optionally, finds `n`th next-node in the path.
+Returns the next node after `source` on the shortest path to `destination`; with `n`, the
+`n`th node after `source` on the path.
 """
 nextnode_in_path(graph::Graph{T}, source::T, destination::T, n=1) where T =
     shortest_path(graph, source, destination)[n+1]
@@ -337,7 +337,7 @@ nextnode_in_path(graph::Graph{T}, source::T, destination::T, n=1) where T =
     function _has_cycle_dfs(graph::Graph{T}, node::T, parents::Union{Nothing, T},
                             visited::Dict{T, Bool})::Bool where T
 
-Internal helper function to check whether a `Graph` has cycles/loops in it.
+Internal helper function to check whether a `Graph` has loops.
 """
 function _has_cycle_dfs(graph::Graph{T}, node::T, parents::Union{Nothing, T},
                         visited::Dict{T, Bool})::Bool where T
@@ -359,7 +359,7 @@ end
 """
     function has_cycle(graph::Graph{T}) where T
 
-Checks whether a `Graph` has cycles/loops in it.
+Checks whether a `Graph` has loops.
 """
 function has_cycle(graph::Graph{T}) where T
     visited = Dict{T, Bool}()
@@ -387,7 +387,10 @@ _is_connected(graph::Graph{T}) where T =
     function find_sum_central_node(graph::Graph{T}, nodes::Vector{T}) where T
 
 Finds the node with the smallest sum of distances to all nodes of a `Graph`, or to the given
-`nodes`. Raises an error if the graph is empty, not connected or has loops.
+`nodes`. Of several such nodes, the smallest one is returned (if the nodes can be compared with
+`isless`, as `LFTNNode` can), so that the result does not depend on the order in which the
+nodes are stored. Raises an error if the graph is empty, not connected or has loops, or if
+none of the given `nodes` is in the graph.
 """
 function find_sum_central_node(graph::Graph{T},
                                nodes::Union{Nothing, Set{T}} = nothing) where T
@@ -395,11 +398,16 @@ function find_sum_central_node(graph::Graph{T},
     if isempty(graph.nodes) || has_cycle(graph) || !_is_connected(graph)
         error("`find_sum_central_node()`: Graph is empty, not connected or contains cycles !!")
     end
+    if !isnothing(nodes) && !any(x -> hasnode(graph, x), nodes)
+        error("`find_sum_central_node()`: None of the given nodes is in the graph !!")
+    end
 
     center_node::T = first(graph.nodes)
     min_sum_distances::Int = typemax(Int)
 
-    for node in graph.nodes
+    # In increasing order, so that of several central nodes the smallest one is found first
+    ordered = hasmethod(isless, Tuple{T, T}) ? sort(collect(graph.nodes)) : collect(graph.nodes)
+    for node in ordered
         distances, _ = bfs(graph, node)
         !isnothing(nodes) && (distances = filter(x -> x.first in nodes, distances))
         sum_distances = sum(values(distances))
@@ -425,7 +433,7 @@ Finds the node whose largest distance (eccentricity) to all nodes of a `Graph`, 
 given `nodes`, is smallest. A tree has one or two such nodes; of two, the smaller one is
 returned (if the nodes can be compared with `isless`, as `LFTNNode` can), so that the result
 does not depend on the order in which the nodes are stored. Raises an error if the graph is
-empty, not connected or has loops.
+empty, not connected or has loops, or if none of the given `nodes` is in the graph.
 """
 function find_eccentric_central_node(graph::Graph{T},
                                      nodes::Union{Nothing, Set{T}} = nothing) where T
@@ -433,6 +441,9 @@ function find_eccentric_central_node(graph::Graph{T},
     if isempty(graph.nodes) || has_cycle(graph) || !_is_connected(graph)
         error(string("`find_eccentric_central_node()`: Graph is empty, not connected or ",
                      "contains cycles !!"))
+    end
+    if !isnothing(nodes) && !any(x -> hasnode(graph, x), nodes)
+        error("`find_eccentric_central_node()`: None of the given nodes is in the graph !!")
     end
 
     center_node::T = first(graph.nodes)
@@ -470,9 +481,15 @@ end
 
 function Base.show(io::IO, ::MIME"text/plain", graph::Graph{T}) where T
     show(io, graph)
+    # Sorted if the nodes can be compared; each link is listed once
+    ordered = hasmethod(isless, Tuple{T, T})
+    nodes = ordered ? sort(collect(graph.nodes)) : collect(graph.nodes)
     links = Tuple{T, T}[]
-    for node in sort(collect(graph.nodes)), x in sort(collect(graph[node]))
-        node < x && push!(links, (node, x))
+    seen = Set{Tuple{T, T}}()
+    for node in nodes, x in (ordered ? sort(collect(graph[node])) : collect(graph[node]))
+        (x, node) in seen && continue
+        push!(seen, (node, x))
+        push!(links, (node, x))
     end
     if length(links) <= 30
         for (a, b) in links

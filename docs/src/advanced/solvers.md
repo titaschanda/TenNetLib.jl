@@ -24,7 +24,8 @@ where
  - `env` is the [`StateEnvs`](@ref), with its environments prepared for the update. `env(v)`
    applies the effective Hamiltonian to a tensor `v`;
  - `phi0` is the current tensor at the place of the update, used as the starting vector;
- - `time_step` is `nothing` for DMRG, and the time step for TDVP;
+ - `time_step` is `nothing` for DMRG, and the time step for TDVP, with the opposite sign
+   (`-time_step`) in the backward steps;
  - `kwargs` are all the options given to the function that called the solver.
 
 The solver returns the energy and the new tensor. A solver for time evolution can return
@@ -33,9 +34,8 @@ The solver returns the energy and the new tensor. A solver for time evolution ca
 ## Options of the built-in solvers
 
 Apart from `ishermitian`, the options of the built-in solvers start with `solver_`. Like all
-options, they can be given to
-any function above the solver, from `dmrg2` down to `update_position!`. Most of them are passed
-on to `eigsolve` or `exponentiate` of KrylovKit:
+options, they can be given to any function above the solver, from `dmrg2` down to
+`update_position!`. Most of them are passed on to `eigsolve` or `exponentiate` of KrylovKit:
 
 | Option | Meaning | `eig_solver` | `exp_solver` |
 |:-------|:--------|:-------------|:-------------|
@@ -60,6 +60,10 @@ below is a Lanczos eigensolver, written with `eigsolve` of KrylovKit, that reads
 dimension from the option `my_krylovdim`. KrylovKit is a dependency of TenNetLib.jl, but must
 be added to your own environment (`pkg> add KrylovKit`) before `using KrylovKit` works.
 
+!!! info "Assumes"
+    The chain of the tutorial [DMRG with MPS](../tutorials/dmrg.md): `H`, the Hamiltonian;
+    `psi0`, an initial MPS.
+
 ```julia
 using KrylovKit
 
@@ -72,7 +76,7 @@ function lanczos_solver(env, phi0, time_step; kwargs...)
     return vals[1], vecs[1]
 end
 
-# ten two-site sweeps, as `dmrg!` does with `eig_solver`
+# ten two-site sweeps, as dmrg! does with eig_solver
 sysenv = StateEnvs(psi0, H)
 swdata = SweepData()
 for sweep = 1 : 10
@@ -83,4 +87,4 @@ end
 
 Solvers are used in the same way for loop-free tensor networks. In the backward steps of
 their TDVP, `env` is a function that applies the Hamiltonian of a link to the tensor of that
-link, so a solver for time evolution must only call `env(v)`.
+link, so a solver for time evolution must use `env` only through `env(v)`.

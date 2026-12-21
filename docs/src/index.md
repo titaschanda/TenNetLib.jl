@@ -22,7 +22,8 @@ TenNetLib.jl requires Julia 1.10 or later. Its source code is on
  - **[Getting started](getting_started.md)**
    A first calculation, step by step, and the conventions of the library.
  - **[Tutorials](tutorials/dmrg.md)**
-   Complete calculations: DMRG and TDVP with MPS and with loop-free networks, fermions.
+   Complete calculations: DMRG and TDVP with MPS, building loop-free networks, DMRG and TDVP
+   on them, and fermions.
  - **[How-to guides](howto/parameters.md)**
    Single tasks, from choosing the parameters to measuring correlation functions.
  - **[Advanced topics](advanced/layers.md)**
@@ -43,16 +44,18 @@ TenNetLib.jl requires Julia 1.10 or later. Its source code is on
  - **[Loop-free tensor networks](tutorials/lftn_networks.md)**
    Binary trees, fork tensor networks, stars and networks on any graph without loops, with
    their own DMRG, single-site TDVP, Global Subspace Expansion, operators and gates, and
-   drawings shown as images in Jupyter.
+   drawings shown as images in Jupyter, Pluto and VS Code.
  - **[Hamiltonians and fermions](tutorials/fermions.md)**
-   Written once as an `OpStrings`, converted to an MPO, a `CouplingModel` or a tree operator.
+   Written once as an `OpStrings`, converted to an `MPO`, a `CouplingModel`, or an
+   `LFTNO`/`BTTNO` for loop-free networks.
    Jordan-Wigner strings are added automatically.
  - **[Measurements](howto/mps.md)**
    Expectation values of products of operators, correlation functions, entanglement entropies
    and entanglement spectra resolved by symmetry sector.
- - **[Every level open](advanced/layers.md)**
-   From one call of `dmrg2` down to a single local update, with your own environments at
-   every level and your own solvers in the sweeps and local updates.
+ - **[Layers of abstraction](advanced/layers.md)**
+   From one call of `dmrg2` down to a single local update. User-defined environments work
+   with `StateEnvs` and everything built on it (`dmrg!`, `TDVPEngine`, the sweeps and the
+   local updates); user-defined solvers work with the sweeps and the local updates.
 
 ## Example
 
@@ -89,8 +92,6 @@ end
 The same ground state on a binary tree tensor network is computed in the tutorial
 [DMRG on loop-free networks](tutorials/lftn_dmrg.md).
 
-**[Next: Getting started →](getting_started.md)**
-
 ## MPS and loop-free networks compared
 
 | | Matrix product states | Loop-free tensor networks |
@@ -106,7 +107,8 @@ The same ground state on a binary tree tensor network is computed in the tutoria
 
 Both work with quantum numbers, add the Jordan-Wigner strings of fermionic operators
 automatically, accept user-defined environments and solvers, and can apply the terms of a
-`CouplingModel` in parallel over threads.
+`CouplingModel` in parallel over threads. The functions of both are compared in
+[MPS and loop-free networks side by side](howto/side_by_side.md).
 
 ## Citing
 
@@ -121,3 +123,5 @@ Network Calculations*, [SciPost Phys. Codebases 4 (2022)](https://scipost.org/10
 
 Bugs and questions go to the [GitHub issue tracker](https://github.com/titaschanda/TenNetLib.jl/issues);
 pull requests are welcome.
+
+**[Next: Getting started →](getting_started.md)**

@@ -80,11 +80,12 @@ end
 """
     function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
 
-Returns ``H|\\phi\\rangle`` as an MPS, directly from the terms of the `CouplingModel`. The basis is found
-from the environments between a random MPS and `phi` (randomize-then-orthogonalize).
+Returns ``H|\\phi\\rangle`` as an MPS, directly from the terms of the `CouplingModel`. No MPO
+is built: the result is projected onto a basis found from the environments between a random
+MPS and `phi` (randomize-then-orthogonalize).
 
 #### Named arguments and their default values:
- - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond/link dimension of the resulting MPS.
+ - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond dimension of the resulting MPS.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
  - `oversample::Int = 10`: Number of extra random states (in each symmetry sector). Larger
    values give a more accurate result at a higher cost; `oversample` close to `maxdim` gives
@@ -100,6 +101,7 @@ function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
     if siteinds(phi) != siteinds(H)
         error("`applyH()`: The MPS and the `CouplingModel` have different sites !!")
     end
+    _check_qns("applyH", hasqns(phi), hasqns(siteinds(H)), "the MPS and the `CouplingModel`")
     sketchdim = maxdim > typemax(Int) - oversample ? typemax(Int) : maxdim + oversample
     bra = _random_bra(siteinds(H), sketchdim)
 
@@ -140,23 +142,30 @@ for Global Subspace Expansion, so it is optional for user-defined environments. 
 user-defined method with `maxdim` and `cutoff` only.
 
 #### Named arguments and their default values:
- - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond/link dimension of the resulting MPS.
+ - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond dimension of the resulting MPS.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
- - `oversample::Int = 10`: Only for `CouplingModel` and `Vector{MPO}`; see
+ - `oversample::Int = 10`: Only for `ProjCouplingModel` and `ProjMPOSum2`; see
    [`applyH(H::CouplingModel, phi::MPS; kwargs...)`](@ref).
 """
 function applyH(P::ProjMPO, phi::MPS; kwargs...)::MPS
+    _check_env_qns("applyH", P, phi)
     maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi) + 2)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
     return apply(P.H, phi; maxdim = maxdim, cutoff = cutoff)
 end
 
-applyH(P::ProjMPOSum2, phi::MPS; kwargs...)::MPS =
-    applyH(CouplingModel([PH.H for PH in P.PHs]...), phi; kwargs...)
+function applyH(P::ProjMPOSum2, phi::MPS; kwargs...)::MPS
+    _check_env_qns("applyH", P, phi)
+    return applyH(CouplingModel([PH.H for PH in P.PHs]...), phi; kwargs...)
+end
 
 applyH(P::ProjCouplingModel, phi::MPS; kwargs...)::MPS = applyH(P.M, phi; kwargs...)
 
 function applyH(P::ProjPenalty, phi::MPS; kwargs...)::MPS
+    _check_env_qns("applyH", P, phi)
+    for p in P.pm
+        _check_qns("applyH", hasqns(phi), hasqns(p.M), "the MPS and a penalty state")
+    end
     maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi) + 2)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
 
@@ -168,7 +177,7 @@ function applyH(P::ProjPenalty, phi::MPS; kwargs...)::MPS
     return length(states) == 1 ? states[1] : +(states...; maxdim = maxdim, cutoff = cutoff)
 end
 
-# Passes `oversample` only to the inbuilt environments. A user-defined `applyH` gets `maxdim`
+# Passes `oversample` only to the built-in environments. A user-defined `applyH` gets `maxdim`
 # and `cutoff` only, so it can pass them on to, e.g., `apply`.
 _applyH(P::ProjEnv, phi::MPS; kwargs...)::MPS =
     applyH(P, phi; maxdim = get(kwargs, :maxdim, maxlinkdim(phi) + 2),

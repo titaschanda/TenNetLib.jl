@@ -22,7 +22,7 @@ const IDType = ITensors.IDType
 """
     const IDTensors = Dict{IDType, ITensor}
 
-Dictionary of `key` = randomly generated id and `value` = `ITensor` objects.
+Dictionary from randomly generated ids to `ITensor`s.
 """
 const IDTensors = Dict{IDType, ITensor}
 
@@ -31,7 +31,8 @@ const IDTensors = Dict{IDType, ITensor}
 """
     function _scalartype(idt::IDTensors)
 
-Internal helper function that returns the element type (e.g., `Float64` or `ComplexF64`) of the `IDTensors`.
+Internal helper function that returns the element type (e.g., `Float64` or `ComplexF64`) of
+the `IDTensors`.
 """
 function _scalartype(idt::IDTensors)
     if length(idt) == 0

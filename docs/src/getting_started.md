@@ -1,5 +1,8 @@
 # Getting started
 
+This page goes through a first calculation, lists the forms of the Hamiltonian, and states
+the conventions of the library and of its figures.
+
 ## Loading the packages
 
 TenNetLib.jl is installed together with ITensors.jl and ITensorMPS.jl, as shown on the
@@ -9,10 +12,10 @@ TenNetLib.jl is installed together with ITensors.jl and ITensorMPS.jl, as shown 
 using ITensors, ITensorMPS, TenNetLib
 ```
 
-TenNetLib.jl uses the types of ITensors and ITensorMPS directly. Site indices are made with
+TenNetLib.jl uses the types of ITensors.jl and ITensorMPS.jl directly. Site indices are made with
 `siteinds`, quantum numbers are `QN`s, and matrix product states and operators are the `MPS`
 and `MPO` of ITensorMPS. An `MPS`, `MPO` or `ITensor` returned by TenNetLib.jl can therefore be
-passed to any function of ITensors and ITensorMPS, and the other way round. The loop-free
+passed to any function of ITensors.jl and ITensorMPS.jl, and the other way round. The loop-free
 tensor networks and their operators are types of TenNetLib.jl.
 
 ## A first calculation
@@ -79,15 +82,9 @@ The same `OpStrings` gives all the forms of the Hamiltonian:
 The tutorial [Building loop-free networks](tutorials/lftn_networks.md) shows how `tree` and
 `net` are made.
 
-## Levels of control
-
-`dmrg2` runs the whole calculation with one call. The same calculation can also be written
-step by step, down to the update of a single site, and continued with other parameters; see
-[Layers of abstraction](advanced/layers.md).
-
 ## Conventions
 
- - Options of the algorithms are keyword arguments. They are passed down from the top-level
+ - Options of the algorithms are named arguments. They are passed down from the top-level
    functions to the lowest ones, so that, for example, the options of the eigensolver can be
    given to `dmrg2`. With the built-in solvers, an unknown option, such as a misspelled one,
    raises an error.
@@ -95,17 +92,17 @@ step by step, down to the update of a single site, and continued with other para
    each local update, and `outputlevel = 0` prints nothing.
  - A sweep of an MPS goes from left to right and back. A sweep of a loop-free network goes
    along a path through all nodes and back.
- - [`tdvpsweep!(engine, time_step)`](@ref tdvpsweep!(::TDVPEngine{<:ProjEnv}, ::Union{Float64, ComplexF64})) applies $e^{\tau H}$, where $\tau$ is
-   `time_step`. A real-time step `dt` is therefore `time_step = -im * dt`, and an
-   imaginary-time step is `time_step = -dt`. The `engine` is a [`TDVPEngine`](@ref), which
-   holds the state during the evolution.
- - `OpStrings` and `measure` add the Jordan-Wigner strings of fermionic operators. Gates are
-   applied as they are given.
+ - [`tdvpsweep!(engine, time_step)`](@ref tdvpsweep!(::TDVPEngine{<:ProjEnv}, ::Union{Float64, ComplexF64}))
+   applies $e^{\tau H}$, where $\tau$ is `time_step`. A real-time step `dt` is therefore
+   `time_step = -im * dt`, and an imaginary-time step $\beta$ is `time_step` $= -\beta$. The
+   `engine` is a [`TDVPEngine`](@ref), which holds the state during the evolution.
+ - The conversion of an `OpStrings` (to an `MPO`, a `CouplingModel`, a `BTTNO` or an `LFTNO`)
+   and `measure` add the Jordan-Wigner strings of fermionic operators. Gates are applied as
+   they are given.
  - A [`StateEnvs`](@ref) holds a state together with its environments, and is updated in place
    by the sweeps; it is called `sysenv` in this documentation. `getpsi(sysenv)` returns a
-   shallow copy of its state. `sysenv.psi` is
-   the state itself, and must not be changed without updating the environments; see
-   [Environments](advanced/environments.md).
+   shallow copy of its state. `sysenv.psi` is the state itself, and must not be changed
+   without updating the environments; see [Environments](advanced/environments.md).
 
 ## Diagrams
 
@@ -121,6 +118,9 @@ middle, and $\langle\psi|$ at the bottom.
 
 ## Where to go next
 
+ - `dmrg2` runs the whole calculation with one call. The same calculation can also be written
+   step by step, down to the update of a single site, and continued with other parameters;
+   see [Layers of abstraction](advanced/layers.md).
  - The tutorials go through complete calculations: [DMRG with MPS](tutorials/dmrg.md),
    [time evolution with TDVP](tutorials/tdvp.md),
    [building loop-free networks](tutorials/lftn_networks.md),
@@ -135,3 +135,5 @@ middle, and $\langle\psi|$ at the bottom.
    [environments](advanced/environments.md),
    [operators and their application](advanced/operators.md), [solvers](advanced/solvers.md)
    and [threads](advanced/threads.md).
+
+**Next:** [DMRG with MPS](tutorials/dmrg.md).

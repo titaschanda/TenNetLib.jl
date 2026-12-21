@@ -178,11 +178,10 @@ written_dims(svg) = sort([parse(Int, m[1]) for m in eachmatch(r"class=\"dim\"[^>
         @test count_class(svg, "link") == numlinks
         @test count_class(svg, "leg") == count_class(svg, "site") == 12
         @test count("<text", svg) == count("</text>", svg)
-        @test written_dims(svg) == sort([dim(linkind(psi, a, b))
-                                         for a in psi.graph.nodes for b in psi.graph[a] if a < b])
+        @test written_dims(svg) == linkdims_of(psi)
         @test count_class(svg, "qn") == 1 && occursin(">QN<", svg)
         @test count(TNL._SVG_COLORS.center, svg) == 1
-        @test occursin(">(2,1)<", svg)
+        @test occursin(">(2, 1)<", svg)
 
         # The directions of the indices: an arrowhead on every link and leg, at the end that
         # the index points to
@@ -224,27 +223,28 @@ written_dims(svg) = sort([parse(Int, m[1]) for m in eachmatch(r"class=\"dim\"[^>
         @test parse(Float64, m[2]) ≈ -37.8 * nodepos[oc][2] atol = 0.1
         svg = draw_network(psi; nodelabels = false, sitelabels = false, linkdims = false).svg
         @test count_class(svg, "site") == count_class(svg, "dim") == 0
-        @test !occursin(">(1,1)<", svg)
+        @test !occursin(">(1, 1)<", svg)
         @test count_class(svg, "leg") == 9
         small, large = draw_network(psi).svg, draw_network(psi; scale = 2).svg
         width(s) = parse(Float64, match(r"width=\"([\d.]+)\"", s)[1])
         @test 1.9 < width(large) / width(small) < 2.1
 
-        # An operator: squares and double legs, no orthogonality center
+        # An operator with QNs: squares and double legs, no orthogonality center, no arrows
         os = OpStrings()
         for j = 1 : 7
             os += 1.0, "Sz" => j, "Sz" => j + 1
         end
-        sites = siteinds("S=1/2", 8)
+        sites = siteinds("S=1/2", 8; conserve_qns = true)
         H = LFTNO(os, sites, star_graph([3, 3, 2])...)
         svg = draw_network(H).svg
         @test count("<rect class=\"node\"", svg) == length(H.graph.nodes)
         @test count("<circle", svg) == 0
         @test count_class(svg, "leg") == 8
-        @test written_dims(svg) == sort([dim(commonind(H.tensors[a], H.tensors[b]))
-                                         for a in H.graph.nodes for b in H.graph[a] if a < b])
+        @test written_dims(svg) == linkdims_of(H)
         @test count_class(svg, "qn") == 0 && !occursin(TNL._SVG_COLORS.center, svg)
         @test count_class(svg, "arrow") == 0
+        # `arrows` does not apply to an operator, and is ignored
+        @test draw_network(H; arrows = false).svg == svg
 
         # A graph: no bond dimensions
         g, sn = binary_tree_graph(8; topsites = 1)
@@ -275,5 +275,8 @@ written_dims(svg) = sort([parse(Int, m[1]) for m in eachmatch(r"class=\"dim\"[^>
         @test_throws "not connected or has loops" draw_network(loop, sn)
         @test_throws "is not in the graph" draw_network(g, Dict(1 => (1, 1), 2 => (7, 7)))
         @test_throws MethodError draw_network(g, sn; colour = :red)
+        # Options that do not apply to a graph are ignored
+        @test draw_network(g, sn; linkdims = false, arrows = false).svg ==
+              draw_network(g, sn).svg
     end
 end

@@ -20,16 +20,39 @@ end
 #################################################################################
 
 """
-    function ProjPenalty(H, mpsv::Vector{MPS}; weight = 1.0)
+    function ProjPenalty(H, mpsv::Vector{MPS}; weight::Real)
 
-Constructor of the `ProjPenalty`. `H` can be `MPO`, `Vector{MPO}`, `CouplingModel`, or
-any environment.
+Constructor of the `ProjPenalty`. `H` can be an `MPO`, a `Vector{MPO}`, a `CouplingModel`,
+or any environment.
+
+#### Named arguments and their default values:
+ - `weight::Real` (required): Weight of the projectors onto the states `mpsv`. It must be
+   larger than the energy differences between the state sought and the states `mpsv`.
 """
-ProjPenalty(H, mpsv::Vector{MPS}; weight=1.0) =
-    ProjPenalty(_projenv(H), ProjMPS2[ProjMPS2(m) for m in mpsv], Float64(weight))
+function ProjPenalty(H, mpsv::Vector{MPS}; weight::Real)::ProjPenalty
+    _check_weight("ProjPenalty", weight)
+    P = _projenv(H)
+    _check_penalty_qns(P, mpsv)
+    return ProjPenalty(P, ProjMPS2[ProjMPS2(m) for m in mpsv], Float64(weight))
+end
 
-ProjPenalty{T}(H, mpsv::Vector{MPS}; weight=1.0) where T <: ProjEnv =
-    ProjPenalty{T}(_projenv(H), ProjMPS2[ProjMPS2(m) for m in mpsv], Float64(weight))
+function ProjPenalty{T}(H, mpsv::Vector{MPS}; weight::Real)::ProjPenalty{T} where T <: ProjEnv
+    _check_weight("ProjPenalty", weight)
+    P = _projenv(H)
+    _check_penalty_qns(P, mpsv)
+    return ProjPenalty{T}(P, ProjMPS2[ProjMPS2(m) for m in mpsv], Float64(weight))
+end
+
+# The penalty states must have QNs if and only if the Hamiltonian has (not checked for an
+# environment of the user)
+function _check_penalty_qns(P::ProjEnv, mpsv::Vector{MPS})::Nothing
+    qns = _env_qns(P)
+    isnothing(qns) && return nothing
+    for m in mpsv
+        _check_qns("ProjPenalty", qns, hasqns(m), "the Hamiltonian and a penalty state")
+    end
+    return nothing
+end
 
 _projenv(H::MPO) = ProjMPO(H)
 _projenv(Hs::Vector{MPO}) = ProjMPOSum2(Hs)
@@ -61,7 +84,7 @@ end
 """
     function product(P::ProjPenalty, v::ITensor)::ITensor
 
-Compute the matrix-vector product between ProjPenalty and input ITensor `v`.
+Returns the effective Hamiltonian at the current position applied to `v`.
 """
 function product(P::ProjPenalty, v::ITensor)::ITensor
     Pv = P.PH(v)
@@ -76,7 +99,7 @@ end
 """
     function position!(P::ProjPenalty, psi::MPS, pos::Int)
 
-Compute Left and Right Environments for the MPS `psi` at position `pos`.
+Computes the left and right environments of `psi` at position `pos`.
 """
 function position!(P::ProjPenalty, psi::MPS, pos::Int)
     position!(P.PH, psi, pos)

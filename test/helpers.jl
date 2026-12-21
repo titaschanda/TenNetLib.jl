@@ -303,3 +303,17 @@ spin_charge(n::Int, k::Int) = k == 1 ? 1 : -1
 # electron
 electron_number(n::Int, k::Int) = (0, 1, 1, 2)[k]
 electron_spin(n::Int, k::Int) = (0, 1, -1, 0)[k]
+
+# Whether every field of `x` has a concrete type, or a union of concrete types (as
+# `Union{Nothing, ITensor}`); with `inner`, also the fields of the fields named in `inner`
+function concrete_fields(x; inner::Tuple = ())::Bool
+    concrete(F) = isconcretetype(F) || (F isa Union && all(isconcretetype, Base.uniontypes(F)))
+    all(concrete, fieldtypes(typeof(x))) || return false
+    return all(f -> concrete_fields(getfield(x, f)), inner)
+end
+
+# The bond dimensions of the links of a network or of an operator with the structure of one,
+# sorted
+linkdims_of(x::Union{AbstractLFTN, AbstractLFTNO})::Vector{Int} =
+    sort([dim(commonind(x.tensors[a], x.tensors[b])) for a in x.graph.nodes for b in x.graph[a]
+          if a < b])

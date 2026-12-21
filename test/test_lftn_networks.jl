@@ -336,15 +336,14 @@ end
         g, sn = fork_graph([8, 8])
         @test LFTNO(opstrings(long_range(16)), siteinds("S=1/2", 16), g, sn).root == (1, 1) ==
               first(default_sweeppath(random_lftn(siteinds("S=1/2", 16), g, sn; linkdims = 2)))
-        # A QN operator on a dense network
+        # A QN operator on a network without QNs raises an error
         g, sn, N = other_graphs()[3][2 : 4]
         s = siteinds("S=1/2", N; conserve_qns = true)
         H = LFTNO(opstrings(long_range(N)), s, g, sn)
         psi = random_lftn(removeqns.(s), g, sn; linkdims = 4)
-        v = statevector(psi)
-        @test abs(inner(psi, H, psi) - dot(v, exact_matrix(long_range(N), removeqns.(s)) * v)) <
-              1e-10
-        @test abs(inner(psi, apply(H, psi; cutoff = 0.0)) - inner(psi, H, psi)) < 1e-10
+        @test_throws "Only one of the network and the operator has QNs" inner(psi, H, psi)
+        @test_throws "Only one of the network and the operator has QNs" apply(H, psi)
+        @test_throws "Only one of the network and the operator has QNs" StateEnvs(psi, H)
     end
 
     @testset "Operators: compression, structure and errors" begin
@@ -391,7 +390,12 @@ end
         # A dense operator on a network with QNs
         psi = random_lftn(s, g, sn; linkdims = 4, qn = QN("Sz", 0))
         Hd = LFTNO(os, removeqns.(s), g, sn)
-        @test_throws ErrorException inner(psi, Hd, psi)
-        @test_throws ErrorException apply(Hd, psi)
+        @test_throws "Only one of the network and the operator has QNs" inner(psi, Hd, psi)
+        @test_throws "Only one of the network and the operator has QNs" apply(Hd, psi)
+        # Two networks of which only one has QNs
+        pdense = random_lftn(removeqns.(s), g, sn; linkdims = 4)
+        @test_throws "`inner()`: Only one of the networks has QNs" inner(psi, pdense)
+        @test_throws "`+()`: Only one of the networks has QNs" psi + pdense
+        @test_throws "`inner()`: Only one of the networks has QNs" inner(psi, LFTNO(os, psi), pdense)
     end
 end

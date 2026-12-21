@@ -15,14 +15,15 @@
 Moves the orthogonality center to `node` and updates the tensor at `node` by `solver`.
 
 #### Arguments:
- - `sysenv::StateEnvs` holding an `AbstractLFTN`.
+ - `sysenv::StateEnvs`: Holds the network and its environments. Modified.
  - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
    user-defined solver with the same signature (see `eig_solver`).
  - `node::LFTNNode`: The node to be updated.
 
 #### Named arguments and their default values:
  - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP, passed to
-   the solver: `exp_solver` applies ``e^{\\tau H_{\\mathrm{eff}}}`` with ``\\tau`` = `time_step`.
+   the solver: `exp_solver` applies ``e^{\\tau H_{\\mathrm{eff}}}`` with ``\\tau`` =
+   `time_step`.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -49,7 +50,7 @@ See the documentation of KrylovKit.jl.
    none was truncated).
 
 #### Example:
-    # one update of the node (1, 2); `fullsweep!` updates every node in turn
+    # one update of the node (1, 2); fullsweep! updates every node in turn
     sysenv = StateEnvs(psi0, H)
     energy, truncerr = update_position!(sysenv, eig_solver, (1, 2); maxdim = 64)
 """
@@ -74,7 +75,9 @@ function update_position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, node
 
     phi = sysenv.psi[node]
 
-    energy, phi = solver(sysenv, phi, time_step; kwargs...)
+    # The solver gets every option, also those used here
+    energy, phi = solver(sysenv, phi, time_step; kwargs..., time_step, normalize, maxdim,
+                         mindim, cutoff, svd_alg)
     !isnothing(time_step) && normalize && (phi = phi / norm(phi))
     sysenv.psi[node] = phi
     return energy, truncerr
@@ -101,7 +104,8 @@ link between the two nodes must be invalidated with `invalidate_env!`.
     move_center!(sysenv, node)
     subspace_expand!(sysenv.psi, node, nextnode, 16, 1e-4)
     invalidate_env!(sysenv.PH, LFTNLink(node, nextnode))
-    # declared center, so that the update at node restores the canonical form
+    # declare nextnode the center: moving the center to node then orthogonalizes the
+    # padded tensor of nextnode
     sysenv.psi.orthocenter = nextnode
     # alternate updates, starting at node, as in fullsweep!
     update_position!(sysenv, eig_solver, node; maxdim = 64 + 16, cutoff = 1e-12)

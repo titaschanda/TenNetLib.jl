@@ -18,8 +18,8 @@ Base.:*(psi::AbstractLFTN, c::Number)::AbstractLFTN = c * psi
 
 #################################################################################
 
-# Global QN sector of a network with QNs: the total charge of the sites, fixed by the dummy
-# QN index (tagged "QN"), with the arrow of the index taken into account
+# Symmetry sector of a network with QNs: the total charge of the sites, fixed by the QN index
+# (tagged "QN"), with the arrow of the index taken into account
 function _global_qn(psi::AbstractLFTN)::QN
     qind = only(filter(hastags("QN"), inds(psi[qnnode(psi)])))
     qn = first(space(qind)[1])
@@ -28,12 +28,12 @@ end
 
 #################################################################################
 
-# Gives `phi` the dummy QN index of `ref`, on the same node. Both must be in the same global
-# QN sector. The state of `phi` does not change.
+# Gives `phi` the QN index of `ref`, on the same node. Both must be in the same
+# symmetry sector. The state of `phi` does not change.
 function _match_qnind!(phi::AbstractLFTN, ref::AbstractLFTN, fname::String = "+")::Nothing
     hasqns(ref) || return nothing
     if _global_qn(phi) != _global_qn(ref)
-        error("`$fname()`: The networks are in different global QN sectors !!")
+        error("`$fname()`: The networks are in different symmetry sectors !!")
     end
     qn_node = qnnode(ref)
     qind1 = only(filter(hastags("QN"), inds(ref[qn_node])))
@@ -52,8 +52,8 @@ end
 
 #################################################################################
 
-# `y` with the dummy QN index of `x`, on the same node, for an overlap with `x`; `nothing` if
-# the networks are in different QN sectors
+# `y` with the QN index of `x`, on the same node, for an overlap with `x`; `nothing` if
+# the networks are in different symmetry sectors
 function _bra_network(fname::String, y::AbstractLFTN,
                       x::AbstractLFTN)::Union{Nothing, AbstractLFTN}
     _check_same_qns(fname, x, y)
@@ -66,12 +66,8 @@ end
 
 #################################################################################
 
-function _check_same_qns(fname::String, x::AbstractLFTN, y::AbstractLFTN)::Nothing
-    if hasqns(x) != hasqns(y)
-        error("`$fname()`: The networks must both have QNs or both be dense !!")
-    end
-    return nothing
-end
+_check_same_qns(fname::String, x::AbstractLFTN, y::AbstractLFTN)::Nothing =
+    _check_qns(fname, hasqns(x), hasqns(y), "the networks")
 
 #################################################################################
 
@@ -100,7 +96,7 @@ end
 
 Returns the sum of the networks, as a network of the type of `psi1` (`LFTN` or `BTTN`). The
 networks must have the same structure and the same site indices. With QNs, they must be in
-the same global QN sector; otherwise an error is raised.
+the same symmetry sector; otherwise an error is raised.
 
 The tensors of each node are joined block-diagonally (a direct sum over the links), which is
 exact; every link is then truncated with `maxdim` and `cutoff`. The result is not normalized.
@@ -135,7 +131,7 @@ function Base.:+(psi1::AbstractLFTN, psi2::AbstractLFTN, psis::AbstractLFTN...;
         end
         _check_same_qns("+", psi1, psi)
         if hasqns(psi1) && _global_qn(psi) != _global_qn(psi1)
-            error(string("`+()`: The networks are in different global QN sectors ",
+            error(string("`+()`: The networks are in different symmetry sectors ",
                          "($(_global_qn(psi1)) and $(_global_qn(psi))) !!"))
         end
     end
@@ -216,7 +212,7 @@ end
 Returns `-psi`, or the difference `psi1 - psi2`, as a network of the type of `psi1`, with the
 named arguments and the conditions of
 [`+`](@ref Base.:+(psi1::AbstractLFTN, psi2::AbstractLFTN, psis::AbstractLFTN...; kwargs...))
-(same structure and sites, same global QN sector).
+(same structure and sites, same symmetry sector).
 
 `psi -= phi` works as well, with the default truncation; for the in-place form with
 truncation, use `add!(psi, -phi; maxdim, cutoff)`.

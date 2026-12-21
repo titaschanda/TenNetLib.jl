@@ -8,13 +8,14 @@ Performs single-site DMRG of a loop-free tensor network. Without noise the bond 
 cannot grow; with noise they grow by subspace expansion.
 
 #### Arguments:
- - `sysenv::StateEnvs` holding an `AbstractLFTN`.
- - `params::DMRGParams`. `cutoff` is used only in sweeps with noise; without noise, only
-   `maxdim` truncates the bonds.
+ - `sysenv::StateEnvs`: Holds the network and its environments. Modified.
+ - `params::DMRGParams`: The stages of the sweeps. `cutoff` is used only in sweeps with
+   noise; without noise, only `maxdim` truncates the bonds.
 
 #### Named arguments and their default values:
- - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The path to be followed during a
-   (half)sweep. Must contain every node of the network once.
+ - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
+   first half sweep; the second half sweep follows the reverse order. Must contain every
+   node of the network once, and no other node.
  - `normalize::Bool = true`: Whether to normalize after update.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
@@ -26,10 +27,9 @@ cannot grow; with noise they grow by subspace expansion.
 error.
 
 #### Convergence criteria:
- - `energyErrGoal::Union{Nothing, Float64} = nothing`: DMRG (at a particular stage) stops
-   when the energy difference between two consecutive sweeps falls below this threshold,
-   and DMRG moves to the next stage. `noise` must be below `Float64_threshold()` to trigger
-   this early stopping.
+ - `energyErrGoal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
+   energy changes by less than this between two consecutive sweeps. Works only while the
+   noise is off (below `Float64_threshold()`).
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
@@ -45,14 +45,14 @@ See the documentation of KrylovKit.jl.
    `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
 
 #### Return values:
- - `::SweepData`: The data of all sweeps. Only `sweepcount`, `maxchi`, `energy` and `maxtruncerr`
-   are filled.
+ - `::SweepData`: The data of all sweeps. Only `sweepcount`, `maxchi`, `energy` and
+   `maxtruncerr` are filled.
 
 #### Example:
     # psi0: an LFTN or a BTTN; H: an LFTNO, a BTTNO or a CouplingModel
     sysenv = StateEnvs(psi0, H)
     params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 5], cutoff = 1e-12,
-                        noise = [1e-3, 1e-5])
+                        noise = [1e-3, 1e-5], disable_noise_after = [4, 4])
     swdata = dmrg!(sysenv, params)
     psi = getpsi(sysenv)
 """
@@ -81,7 +81,7 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
         noisedecay = params.noisedecay[ii]
         disable_noise_after = params.disable_noise_after[ii]
 
-        # One-site updates cannot grow the bonds without noise
+        # Single-site updates cannot grow the bonds without noise
         prevmaxdim = ii == 1 ? maxlinkdim(sysenv.psi) : params.maxdim[ii-1]
         if abs(noise) < 100 * Float64_threshold() && maxdim > prevmaxdim
             @warn "`dmrg!()`: Stage $ii raises `maxdim` to $maxdim without noise. The bonds cannot grow without noise !!"
@@ -153,9 +153,13 @@ end
                    Ms::Vector{<:AbstractLFTN}, params::DMRGParams; kwargs...)
 
 Performs single-site DMRG of a loop-free tensor network. An `LFTNO` or `BTTNO` must have the
-structure of `psi0`. `Ms` are the penalty states for
-excited states, and need `weight > 0`. All other details are the same as in
+structure of `psi0`. `Ms` are the penalty states for excited states; with QNs, they must be
+in the symmetry sector of `psi0`. All other details are the same as in
 [`dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)`](@ref).
+
+#### Named arguments and their default values:
+ - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty states. It has no
+   default, and without `Ms` it must not be given.
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
@@ -166,7 +170,8 @@ excited states, and need `weight > 0`. All other details are the same as in
     psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
     H = BTTNO(os, psi0)
     params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 5], cutoff = 1e-12,
-                        noise = [1e-3, 1e-5], noisedecay = 2.0)
+                        noise = [1e-3, 1e-5], noisedecay = 2.0,
+                        disable_noise_after = [4, 4])
     energy, psi = dmrg1(psi0, H, params)
 
     # first excited state
@@ -184,9 +189,10 @@ end
 function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO},
                Ms::Vector{<:AbstractLFTN}, params::DMRGParams;
                kwargs...)::Tuple{Union{Float64, ComplexF64}, AbstractLFTN}
-    weight::Float64 = get(kwargs, :weight, -1.0)
+    weight = _penalty_weight("dmrg1", kwargs)
     sysenv = StateEnvs(psi0, H, Ms; weight)
-    swdata = dmrg!(sysenv, params; kwargs...)
+    # `weight` belongs to the `StateEnvs`, not to the sweeps
+    swdata = dmrg!(sysenv, params; (k => v for (k, v) in kwargs if k != :weight)...)
     return swdata.energy[end], sysenv.psi
 end
 

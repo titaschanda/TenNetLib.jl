@@ -15,21 +15,25 @@
 # A product of one-site operators, as operator names with their sites (sorted by site)
 const _OpProduct = Vector{Pair{String, Int}}
 
-# Channels of the parts of the terms that cross a link, and their coefficient matrix
-mutable struct _OperatorLink
-    parts::Dict{_OpProduct, Int}         # parts below the link
-    fluxes::Vector{Any}                  # flux of each part below the link
-    outparts::Dict{_OpProduct, Int}      # parts above the link
-    coeffs::Dict{Tuple{Int, Int}, Any}   # coefficient matrix
-    ind::Index                           # the link index
-    idpos::Int                           # position of the identity channel
-    cpos::Int                            # position of the complete-term channel
-    weights::Dict{Int, Pair{UnitRange{Int}, Vector}}   # part => positions and weights
+# Channels of the parts of the terms that cross a link, and their coefficient matrix. `ElT` is
+# the element type of the operator, `I` the type of the link index (with or without QNs).
+mutable struct _OperatorLink{ElT <: Number, I <: Index}
+    parts::Dict{_OpProduct, Int}                # parts below the link
+    fluxes::Vector{Union{Nothing, QN}}          # flux of each part below the link
+    outparts::Dict{_OpProduct, Int}             # parts above the link
+    coeffs::Dict{Tuple{Int, Int}, ElT}          # coefficient matrix
+    ind::I                                      # the link index
+    idpos::Int                                  # position of the identity channel
+    cpos::Int                                   # position of the complete-term channel
+    weights::Dict{Int, Pair{UnitRange{Int}, Vector{ElT}}}   # part => positions and weights
 end
 
-_OperatorLink() = _OperatorLink(Dict{_OpProduct, Int}(), Any[], Dict{_OpProduct, Int}(),
-                                Dict{Tuple{Int, Int}, Any}(), Index(1), 1, 2,
-                                Dict{Int, Pair{UnitRange{Int}, Vector}}())
+# An empty link; `ind` is a placeholder of the type of the link index, replaced when the link
+# is compressed
+_OperatorLink{ElT}(ind::I) where {ElT <: Number, I <: Index} =
+    _OperatorLink{ElT, I}(Dict{_OpProduct, Int}(), Union{Nothing, QN}[], Dict{_OpProduct, Int}(),
+                          Dict{Tuple{Int, Int}, ElT}(), ind, 1, 2,
+                          Dict{Int, Pair{UnitRange{Int}, Vector{ElT}}}())
 
 function _addpart!(link::_OperatorLink, part::_OpProduct, flux)::Int
     if !haskey(link.parts, part)
@@ -283,7 +287,10 @@ function _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}},
     #************************************************************
     # Parts of the terms on each link, coefficient matrices, and where each term completes
 
-    links = Dict{N, _OperatorLink}(node => _OperatorLink() for node in keys(parent))
+    # The placeholder index has the type of the link indices: with QNs or without
+    ind0 = hasqn ? Index(QN() => 1) : Index(1)
+    links = Dict{N, _OperatorLink{ElT, typeof(ind0)}}(node => _OperatorLink{ElT}(ind0)
+                                                      for node in keys(parent))
     completes = Dict{N, Vector{Pair{_OpProduct, ElT}}}(node => Pair{_OpProduct, ElT}[]
                                                       for node in graph.nodes)
     for term in os

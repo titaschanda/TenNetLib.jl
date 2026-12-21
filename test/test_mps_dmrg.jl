@@ -34,7 +34,7 @@ include("helpers.jl")
                        MPO[MPO(opsum(terms[1 : k]), s), MPO(opsum(terms[k + 1 : end]), s)])
                 en, _ = dmrg2(psi0, H2, dmrg_params(); outputlevel = 0)
                 @test abs(en - e[1]) < ETOL
-                en, _ = dmrg1(psi0, H2, [psi], dmrg_params(); weight = 10.0, outputlevel = 0)
+                en, _ = dmrg1(psi0, H2, [psi], dmrg_params(); weight = 10, outputlevel = 0)
                 @test abs(en - e[2]) < ETOL
             end
         end
@@ -141,12 +141,36 @@ include("helpers.jl")
         # Options that would have no effect
         @test_throws ErrorException dmrg!(sysenv, p, 2; extension_maxdim = 8, outputlevel = 0)
         @test_throws ErrorException dmrg!(sysenv, p, 2; extendat = 2, outputlevel = 0)
-        @test_throws ErrorException dmrg2(MPS(s, neel), H, p; weight = 10.0, outputlevel = 0)
-        @test_throws ErrorException fullsweep!(sysenv, exp_solver, 2, SweepData();
-                                               time_step = -0.1im, noise = 1e-3,
-                                               outputlevel = 0)
+        @test_throws "`fullsweep!()`: `extendat` is an option of the dynamic sweeps only" (
+            fullsweep!(sysenv, eig_solver, 2, SweepData(); extendat = 2, outputlevel = 0))
+        @test_throws "`fullsweep!()`: `extension_maxdim` is an option of `krylov_extend!`" (
+            fullsweep!(sysenv, eig_solver, 2, SweepData(); extension_maxdim = 2,
+                       outputlevel = 0))
+        @test_throws "`fullsweep!()`: `weight` needs penalty states" (
+            fullsweep!(sysenv, eig_solver, 2, SweepData(); weight = 2.0, outputlevel = 0))
+        # A user-defined solver may have an option of its own called `weight`
+        mysolver(env, phi, t; weight = 1.0, kwargs...) = eig_solver(env, phi, t; kwargs...)
+        sw = SweepData()
+        fullsweep!(sysenv, mysolver, 2, sw; weight = 0.3, maxdim = 8, outputlevel = 0)
+        @test sw.sweepcount == 1
+        @test_throws "`dmrg2()`: `weight` needs penalty states" dmrg2(MPS(s, neel), H, p;
+                                                                       weight = 10.0,
+                                                                       outputlevel = 0)
+        @test_throws "`dmrg1()`: `weight` needs penalty states" dmrg1(MPS(s, neel), H, p;
+                                                                       weight = 10,
+                                                                       outputlevel = 0)
+        # Penalty states without `weight`, or with a weight that is not positive
+        @test_throws "`dmrg2()`: Penalty states need `weight`" dmrg2(MPS(s, neel), H,
+                                                                      [MPS(s, neel)], p;
+                                                                      outputlevel = 0)
+        @test_throws "`dmrg1()`: `weight` must be > 0" dmrg1(MPS(s, neel), H, [MPS(s, neel)], p;
+                                                             weight = -1, outputlevel = 0)
+        msg = "`update_position!()`: `noise` must be zero with `reverse_step = true`"
+        @test_throws msg fullsweep!(sysenv, exp_solver, 2, SweepData(); time_step = -0.1im,
+                                    noise = 1e-3, outputlevel = 0)
         @test_throws ErrorException DMRGParams(; maxdim = [8, 16], nsweeps = [1])
-        @test_throws ErrorException StateEnvs(MPS(s, neel), H, [MPS(s, neel)]; weight = 0.0)
+        @test_throws "`StateEnvs()`: `weight` must be > 0" StateEnvs(MPS(s, neel), H,
+                                                                     [MPS(s, neel)]; weight = 0.0)
         @test_throws ErrorException StateEnvs(MPS(s, neel),
                                               coupling_model(heisenberg(N),
                                                              siteinds("S=1/2", N)))
@@ -158,10 +182,11 @@ include("helpers.jl")
                                                        outputlevel = 0)
         # A copy of the StateEnvs, and the state given by the user, do not change
         psi0 = random_mps(s, neel; linkdims = 4)
-        t0 = copy(psi0[1])
+        t0 = [copy(psi0[n]) for n = 1 : N]
         sysenv = StateEnvs(psi0, H)
         se2 = copy(sysenv)
         dmrg!(sysenv, p, 2; outputlevel = 0)
-        @test norm(psi0[1] - t0) == 0 && norm(se2.psi[1] - t0) == 0
+        @test all(norm(psi0[n] - t0[n]) == 0 for n = 1 : N)
+        @test all(norm(se2.psi[n] - t0[n]) == 0 for n = 1 : N)
     end
 end

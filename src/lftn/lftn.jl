@@ -19,11 +19,12 @@ Loop-free tensor network (LFTN) on any graph without loops. Each tensor is index
  - `graph::Graph{LFTNNode}`: Underlying structure of the network.
  - `tensors::Dict{LFTNNode, ITensor}`: Tensors in the network.
  - `orthocenter::LFTNNode`: Orthogonality center. `LFTNNode()` if there is none.
- - `nodesites::Dict{LFTNNode, Vector{Int}}`: The sites at each node. The constructor without
-   it finds them from the tensors, and checks the structure: a connected graph without loops,
-   whose leaves have sites; a tensor on each node and a node for each site (an `Index` tagged
-   `"Site"`); one shared index between neighboring tensors; and, with QNs, one dummy index
-   tagged `"QN"`.
+ - `nodesites::Dict{LFTNNode, Vector{Int}}`: The sites at each node.
+
+The constructor without `nodesites` finds the sites of each node from the tensors, and checks
+the structure: a connected graph without loops, whose leaves have sites; a tensor on each node
+and a node for each site (an `Index` tagged `"Site"`); one shared index between neighboring
+tensors; and, with QNs, one QN index (an index tagged `"QN"`).
 """
 mutable struct LFTN{T} <: AbstractLFTN{T}
     sites::Vector{Index{T}}
@@ -32,6 +33,10 @@ mutable struct LFTN{T} <: AbstractLFTN{T}
     orthocenter::LFTNNode
     nodesites::Dict{LFTNNode, Vector{Int}}
 end
+
+LFTN(sites::Vector{Index}, graph::Graph{LFTNNode}, tensors::Dict{LFTNNode, ITensor},
+     orthocenter::LFTNNode)::LFTN =
+    LFTN(_concrete_inds("LFTN", sites), graph, tensors, orthocenter)
 
 function LFTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
               tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
@@ -66,11 +71,12 @@ function _checked_nodesites(fname::String, sites::Vector{<:Index}, graph::Graph{
     if orthocenter != LFTNNode() && !(orthocenter in graph.nodes)
         error("`$fname()`: The orthogonality center $orthocenter is not a node of `graph` !!")
     end
-    # The dummy index that fixes the QN sector
-    numqn = count(t -> any(hastags("QN"), inds(t)), values(tensors))
+    # The QN index, which fixes the symmetry sector. The indices are counted, not the tensors
+    # that have one: two on one tensor are an error too
+    numqn = sum(t -> count(hastags("QN"), inds(t)), values(tensors); init = 0)
     if numqn != (hasqns(sites) ? 1 : 0)
-        error(string("`$fname()`: A network with QNs needs one dummy index tagged \"QN\", ",
-                     "and a dense network none !!"))
+        error(string("`$fname()`: A network with QNs needs one QN index (tagged \"QN\"), ",
+                     "and a network without QNs none !!"))
     end
     return nodesites
 end
@@ -214,16 +220,16 @@ isneighbor(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)::Bool =
 """
     function ITensorMPS.findsite(psi::AbstractLFTN, is)
 
-Returns the first site of the network that has at least one `Index` in
-common with the `Index` or `ITensor` or their collection `is`.
+Returns the first site whose index is among the indices of `is` (an `Index`, an `ITensor`,
+or a collection of them).
 """
 ITensorMPS.findsite(psi::AbstractLFTN, is) = findfirst(hascommoninds(is), psi.sites)
 
 """
     function ITensorMPS.findsites(psi::AbstractLFTN, is)
 
-Returns the sites of the network that have indices in
-common with the `Index` or `ITensor` or their collection `is`.
+Returns the sites whose indices are among the indices of `is` (an `Index`, an `ITensor`,
+or a collection of them).
 """
 ITensorMPS.findsites(psi::AbstractLFTN, is) = findall(hascommoninds(is), psi.sites)
 
@@ -232,16 +238,16 @@ ITensorMPS.findsites(psi::AbstractLFTN, is) = findall(hascommoninds(is), psi.sit
 """
     function findnode(psi::AbstractLFTN, is)
 
-Returns the first node of the network that has at least one `Index` in
-common with the `Index` or `ITensor` or their collection `is`.
+Returns the first node whose tensor shares an index with `is` (an `Index`, an `ITensor`,
+or a collection of them).
 """
 findnode(psi::AbstractLFTN, is) = findfirst(hascommoninds(is), psi.tensors)
 
 """
     function findnodes(psi::AbstractLFTN, is)
 
-Returns the nodes of the network that have indices in
-common with the `Index` or `ITensor` or their collection `is`.
+Returns the nodes whose tensors share an index with `is` (an `Index`, an `ITensor`, or a
+collection of them).
 """
 findnodes(psi::AbstractLFTN, is) = findall(hascommoninds(is), psi.tensors)
 
@@ -289,14 +295,13 @@ end
 """
     function ITensorMPS.maxlinkdim(psi::AbstractLFTN)
 
-Returns the maximum bond/link dimension of the network.
+Returns the largest bond dimension of the network.
 """
 function ITensorMPS.maxlinkdim(psi::AbstractLFTN)
+    # The links are found by their connections, not by their tags
     md = 1
-    for node in psi.graph.nodes
-        l = filter(hastags("Link"), inds(psi[node]))
-        linkdim = length(l) == 0 ? 1 : maximum(Int[dim(x) for x in l])
-        md = max(md, linkdim)
+    for node in psi.graph.nodes, x in psi.graph[node]
+        node < x && (md = max(md, dim(linkind(psi, node, x))))
     end
     return md
 end
@@ -323,8 +328,8 @@ end
 """
     function ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)
 
-Returns the overlap ``\\langle y|x\\rangle``. The networks must have the same structure and site indices.
-Networks in different QN sectors have zero overlap.
+Returns the overlap ``\\langle y|x\\rangle``. The networks must have the same structure and
+site indices. Networks in different symmetry sectors have zero overlap.
 """
 function ITensors.inner(y::AbstractLFTN, x::AbstractLFTN)::Number
     if siteinds(x) != siteinds(y) || x.graph != y.graph || x.nodesites != y.nodesites
@@ -377,7 +382,8 @@ ITensors.hasqns(psi::AbstractLFTN) = hasqns(psi.sites)
 """
     function qnnode(psi::AbstractLFTN)
 
-Returns the node that holds the dummy `Index` (tagged `"QN"`) which fixes the QN sector.
+Returns the node that holds the QN index, the `Index` tagged `"QN"` that fixes the symmetry
+sector.
 Returns `nothing` if the network does not have QNs.
 """
 qnnode(psi::AbstractLFTN{QNBlocks}) = findfirst(hastags("QN"), psi.tensors)
@@ -389,13 +395,14 @@ qnnode(psi::AbstractLFTN{Int}) = nothing
 """
     function move_qnnode!(psi::AbstractLFTN, node::LFTNNode)
 
-Moves the dummy `Index` tagged `"QN"`, which fixes the QN sector of the network, to `node`, so
-that `qnnode(psi) == node` afterwards. On each link of the path, the dummy index is merged
-into the link index on one side and split off on the other, so the state, the bond dimensions,
-the canonical form and the orthogonality center do not change; only the link indices of the
-path are replaced (with the same tags). Raises an error for a network without QNs.
+Moves the QN index (tagged `"QN"`), which fixes the symmetry sector of the network, to
+`node`, so that `qnnode(psi) == node` afterwards. On each link of the path, the QN index is
+merged into the link index on one side and split off on the other, so the state, the bond
+dimensions, the canonical form and the orthogonality center do not change; only the link
+indices of the path are replaced (with the same tags). Raises an error for a network without
+QNs.
 
-To move the dummy index of the network inside a `StateEnvs`, use
+To move the QN index of the network inside a `StateEnvs`, use
 [`move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)`](@ref), which also
 discards the environments that change.
 
@@ -561,9 +568,9 @@ end
 """
     function Base.show(io::IO, psi::AbstractLFTN)
 
-Prints a summary of the network: its type, numbers of sites and nodes, largest bond dimension,
-orthogonality center and QN sector, and, in the REPL, the sites of each node when there are at
-most 20 nodes.
+Prints a summary of the network: its type, numbers of sites and nodes, largest bond
+dimension, orthogonality center and symmetry sector, and, in the REPL, the sites of each
+node when there are at most 20 nodes.
 """
 function Base.show(io::IO, psi::AbstractLFTN)
     print(io, nameof(typeof(psi)), " with ", numsites(psi), " sites on ",
@@ -575,7 +582,7 @@ function Base.show(io::IO, ::MIME"text/plain", psi::AbstractLFTN)
     oc = orthocenter(psi)
     print(io, "\n  orthogonality center: ", hasnode(psi, oc) ? oc : "none")
     if hasqns(psi)
-        print(io, "\n  QN sector: ", _global_qn(psi), " (on node ", qnnode(psi), ")")
+        print(io, "\n  symmetry sector: ", _global_qn(psi), " (on node ", qnnode(psi), ")")
     end
     if length(psi.graph.nodes) <= 20
         print(io, "\n  sites of each node:")

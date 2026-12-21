@@ -3,9 +3,6 @@
 
 include("helpers.jl")
 
-linkdims_of(psi::AbstractLFTN) =
-    sort([dim(commonind(psi[a], psi[b])) for a in psi.graph.nodes for b in psi.graph[a] if a < b])
-
 @testset "Loop-free networks: TDVP" begin
     N = 8
     dt = 0.05
@@ -24,6 +21,8 @@ linkdims_of(psi::AbstractLFTN) =
         psi = random_lftn(s, fg, fs; linkdims = 16, qn = QN(("Nf", 4, -1)))
         v0 = statevector(psi)
         engine = TDVPEngine(psi, H)
+        # Every field of the environment has a concrete type, also for complex terms
+        @test concrete_fields(engine.sysenv.PH; inner = (:tensors,))
         for k = 1 : 4
             tdvpsweep!(engine, -im * dt; outputlevel = 0)
         end
@@ -139,6 +138,9 @@ linkdims_of(psi::AbstractLFTN) =
                                                sweeppath = [leaves; setdiff(path, leaves)],
                                                outputlevel = 0)
         @test_throws ErrorException getentropy(engine)
+        @test_throws "`fullsweep!()`: `noise` cannot be used with `time_step`" tdvpsweep!(
+            engine, -im * dt; noise = 1e-3, outputlevel = 0)
+        # A sweep that stops with an error is not counted
         @test sweepcount(engine) == 2
     end
 end

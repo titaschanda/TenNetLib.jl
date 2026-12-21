@@ -2,19 +2,19 @@
 
 A loop-free tensor network (LFTN) is a tensor network whose graph contains no loops. Each
 tensor sits on a node of the graph. Two neighboring nodes are joined by a link, and their
-tensors share an index, the link index; its dimension is the bond dimension of the link. Every
-physical site is a leg of one tensor. Any node, including an inner one, can carry sites, and a
-node can carry none:
+tensors share an index, the link index; its dimension is the bond dimension of the link. The
+physical index of each site is a leg of exactly one tensor. Any node, including an inner one,
+can carry sites, and a node can carry none:
 
 ![A loop-free tensor network](../assets/figures/lftn_example.svg)
-*A loop-free tensor network of 9 sites on 5 nodes. The node `(2, 1)` carries no site.*
+*A loop-free tensor network of 9 sites on 5 nodes, labeled `(ll, nn)` (see below). The node
+`(2, 1)` carries no site.*
 
 Chains, stars, fork tensor networks and trees of any shape are loop-free; the MPS is the
 simplest case. In a balanced tree of $N$ sites, any two sites are connected through at most
 about $2\log_2 N$ tensors, while in an MPS this number grows linearly with the distance
-between the sites. Since the
-graph has no loops, the network can be brought into a canonical form with a single
-orthogonality center, and DMRG works on it as it does on an MPS.
+between the sites. Since the graph has no loops, the network can be brought into a canonical
+form with a single orthogonality center, and DMRG works on it as it does on an MPS.
 
 TenNetLib.jl has two types of loop-free networks, both subtypes of [`AbstractLFTN`](@ref):
  - [`LFTN`](@ref), a network on any loop-free graph;
@@ -29,9 +29,9 @@ provides, and how a network and its Hamiltonian are made. The next tutorial,
 The structure of a network is given by two objects.
 
 The first is a [`Graph`](@ref) of nodes. A node is a pair of integers `(ll, nn)`, of type
-[`LFTNNode`](@ref). The labels can be chosen freely. `binary_tree_graph` uses (layer,
-position in the layer), while `fork_graph` and `star_graph` use (arm, position along the arm),
-with the center of a star at `(A + 1, 1)` for `A` arms.
+[`LFTNNode`](@ref). The labels can be chosen freely. `binary_tree_graph` uses (layer counted
+from the bottom, position in the layer), while `fork_graph` and `star_graph` use (arm, position
+along the arm), with the center of a star at `(A + 1, 1)` for `A` arms.
 
 The second, which we call `site_to_node`, is a `Dict{Int, LFTNNode}` that gives for each site
 the node it belongs to. `site_to_node[n] == (ll, nn)` means that the physical index
@@ -54,11 +54,12 @@ site_to_node = Dict(1 => (1, 1), 2 => (1, 1),
 ```
 
 Here the node `(2, 1)` carries no site. A valid structure is connected and has no loops, puts
-every site on exactly one node, and has at least one site on every leaf (a leaf without sites would only
-add a redundant tensor). The labels `(0, n)` are reserved for internal use.
+every site on exactly one node, and has at least one site on every leaf (a leaf without sites
+would only add a redundant tensor). The labels `(0, n)` are reserved for the sites.
 
 Once a network is built, [`sitenode(psi, n)`](@ref sitenode) returns the node of site `n`,
-[`nodesites(psi, node)`](@ref nodesites) the sites of a node, and [`getgraph(psi)`](@ref getgraph) the graph.
+[`nodesites(psi, node)`](@ref nodesites) the sites of a node, and
+[`getgraph(psi)`](@ref getgraph) the graph.
 
 ## Graphs provided by the library
 
@@ -66,9 +67,9 @@ The functions below return a graph together with its `site_to_node`.
 
 ### Binary trees
 
-[`binary_tree_graph(N)`](@ref binary_tree_graph) returns the binary tree of a `BTTN` of `N` sites. The sites
-are on the nodes of the lowest layer, two on each node. Every layer has half as many nodes as
-the layer below, up to the two top nodes, which are joined to each other:
+[`binary_tree_graph(N)`](@ref binary_tree_graph) returns the binary tree of a `BTTN` of `N`
+sites. The sites are on the nodes of the lowest layer, two on each node. Every layer has half
+as many nodes as the layer below, up to the two top nodes, which are joined to each other:
 
 ```julia
 graph, site_to_node = binary_tree_graph(16)
@@ -78,8 +79,8 @@ graph, site_to_node = binary_tree_graph(16)
 *`binary_tree_graph(16)`: the sites hang from the lowest layer, two on each node.*
 
 `N` does not have to be a power of 2. If it is not, some nodes of the lowest layer are left
-out, and their sites are attached to the node of the layer above. The dashed circles in the
-figure mark the nodes that are left out:
+out, and their sites are attached to their parent nodes in the layer above. The dashed circles
+in the figure mark the nodes that are left out:
 
 ```julia
 graph, site_to_node = binary_tree_graph(12)
@@ -101,11 +102,11 @@ graph, site_to_node = binary_tree_graph(8; topsites = 1)
 
 ### Fork tensor networks
 
-[`fork_graph`](@ref) returns a fork tensor network: a backbone of nodes `(1, 1)`, `(2, 1)`,
-..., one for each arm. The backbone node carries the first site of its arm, and the rest of
-the arm hangs from it, with one site on each node and two on the last node. Fork tensor
-networks are used, for example, for impurity models, with one arm for each impurity orbital
-and its bath. The sites are numbered arm by arm, starting at the backbone. In the figure, the
+[`fork_graph`](@ref) returns the graph of a fork tensor network: a backbone of nodes `(1, 1)`,
+`(2, 1)`, ..., one for each arm. The backbone node carries the first site of its arm, and the
+rest of the arm hangs from it, with one site on each node and two on the last node. Fork tensor
+networks are used, for example, for impurity models, with one arm for each impurity orbital and
+its bath. The sites are numbered arm by arm, starting at the backbone. In the figure, the
 backbone nodes are blue:
 
 ```julia
@@ -117,8 +118,8 @@ graph, site_to_node = fork_graph([4, 4, 4])
 
 ### Stars
 
-[`star_graph`](@ref) returns a center node (blue in the figure) carrying `centersites` sites,
-with arms around it:
+[`star_graph`](@ref) returns the graph of a star: a center node (blue in the figure) carrying
+`centersites` sites, with arms around it:
 
 ```julia
 graph, site_to_node = star_graph([3, 3, 3]; centersites = 1)
@@ -129,15 +130,15 @@ graph, site_to_node = star_graph([3, 3, 3]; centersites = 1)
 
 ### Chains
 
-[`chain_graph`](@ref) returns a chain with one site on each node and two on each end node.
-A network on this graph is an MPS:
+[`chain_graph`](@ref) returns the graph of a chain, with one site on each node and two on each
+end node. A network on this graph is equivalent to an MPS:
 
 ```julia
 graph, site_to_node = chain_graph(8)
 ```
 
 ![Chain](../assets/figures/chain.svg)
-*`chain_graph(8)`: a chain, i.e., an MPS.*
+*`chain_graph(8)`: the graph of a chain; a network on it is equivalent to an MPS.*
 
 ### Adding nodes
 
@@ -148,23 +149,33 @@ site on each node and the last two sites on the last node. After such changes, t
 binary tree is no longer a binary tree, and is used with `LFTN` and `LFTNO`:
 
 ```julia
+graph, site_to_node = binary_tree_graph(8)
+
+# new node (1, 5) with sites 9 and 10, joined to (2, 2)
+attach_node!(graph, site_to_node, (1, 5), (2, 2); sites = [9, 10])
+
+# a chain of new nodes in layer 4 for sites 11 to 14, attached to (2, 1)
+attach_chain!(graph, site_to_node, (2, 1), [11, 12, 13, 14]; layer = 4)
+```
+
+![A binary tree with a new node and a new chain](../assets/figures/draw_graph.svg)
+*The graph made by the code above, drawn by `draw_network(graph, site_to_node)` (see
+[Drawing a network](#Drawing-a-network)). It is no longer a binary tree, so it is drawn as a
+tree with its central node on top.*
+
+`insert_node!` puts a new node on a link. Here a node with site 17 goes on the link between the
+two top nodes of a binary tree of 16 sites, as `binary_tree_graph(16; topsites = 1)` does:
+
+```julia
 graph, site_to_node = binary_tree_graph(16)
-
-# new node (1, 9) with sites 17 and 18, joined to (2, 4)
-attach_node!(graph, site_to_node, (1, 9), (2, 4); sites = [17, 18])
-
-# new node (4, 1) with site 19, on the link between (3, 1) and (3, 2)
-insert_node!(graph, site_to_node, (4, 1), (3, 1), (3, 2); sites = [19])
-
-# a chain of new nodes in layer 5 for sites 20 to 23, attached to (2, 1)
-attach_chain!(graph, site_to_node, (2, 1), [20, 21, 22, 23]; layer = 5)
+insert_node!(graph, site_to_node, (4, 1), (3, 1), (3, 2); sites = [17])
 ```
 
 ## Networks and operators
 
 [`random_lftn`](@ref) returns a network with random tensors on a given structure, and
 [`random_bttn`](@ref) a `BTTN` on the graph of `binary_tree_graph(N)`. With QN-conserving
-sites, the keyword argument `qn` sets the symmetry sector:
+sites, the named argument `qn` sets the symmetry sector:
 
 ```julia
 N = 16
@@ -179,15 +190,16 @@ psi_tree = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
 ITensors stores $2S^z$ in the `QN`, so `QN("Sz", 0)` is the sector $S^z = 0$ and
 `QN("Sz", 2)` the sector $S^z = 1$. All tensors of a network have zero flux, i.e., none of
 them changes the quantum numbers. The sector is fixed by an extra index of dimension one,
-which carries `qn`, on one of the nodes.
+tagged `"QN"`, the QN index, which carries `qn` and sits on one of the nodes.
 
 The Hamiltonian is written as an `OpStrings`, as for an MPS, and converted to an operator with
 the same structure as the network: an [`LFTNO`](@ref) for an `LFTN` and a [`BTTNO`](@ref) for a
-`BTTN`. Here the Heisenberg chain,
+`BTTN`. For the Heisenberg chain,
 ```math
 H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
-  = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right] :
+  = \sum_{j=1}^{N-1} \left[ S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) \right] ,
 ```
+the two operators are:
 
 ```julia
 os = OpStrings()
@@ -202,15 +214,17 @@ H_tree = BTTNO(os, psi_tree)
 ```
 
 The operator can also be built from the structure alone, before the network exists, with
-`LFTNO(os, sites, graph, site_to_node)`. [Operators and their application](../advanced/operators.md)
-draws these operators and explains how they are built.
+`LFTNO(os, sites, graph, site_to_node)`.
+[Operators and their application](../advanced/operators.md) shows drawings of these operators
+and explains how they are built.
 
 ## Drawing a network
 
 [`draw_network`](@ref draw_network(::AbstractLFTN)) draws a network, an operator or a graph:
 the nodes with their labels, the links with their bond dimensions, and a leg with the site
-number for each site. The graphs of this page are drawn with the layouts of its figures, and
-any other graph as a tree. Jupyter, Pluto and VS Code show the drawing as an image:
+number for each site. Graphs made by the functions above are drawn in the layouts of the
+figures on this page; any other graph is drawn as a tree. Jupyter, Pluto and VS Code show the
+drawing as an image:
 
 ```julia
 draw_network(psi_fork)
@@ -220,3 +234,5 @@ draw_network(graph, site_to_node)     # a graph, before a network is built on it
 
 [Drawing a network](../howto/lftn.md#Drawing-a-network) shows the drawings, how to read the
 marks of the orthogonality center and of the QN index, and the options.
+
+**Next:** [DMRG on loop-free networks](lftn_dmrg.md).

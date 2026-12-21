@@ -9,7 +9,7 @@ instead of a contraction of the whole network.
 
 ## Matrix product states
 
-For an MPS and an MPO, we cut the network $\langle\psi|H|\psi\rangle$ at site $j$ into three
+For an MPS and an MPO, the network $\langle\psi|H|\psi\rangle$ is cut at site $j$ into three
 parts: the sites to the left of $j$, the site $j$, and the sites to the right of $j$. In the
 figures of this page, $|\psi\rangle$ is drawn on top with its sites pointing down, $H$ in the
 middle, and $\langle\psi|$ at the bottom.
@@ -50,7 +50,7 @@ the other direction. In this way, each environment is computed once per half swe
 
 ## Loop-free tensor networks
 
-The same construction works for any loop-free network. We take a binary tree tensor network of
+The same construction works for any loop-free network. Take a binary tree tensor network of
 8 sites and its operator, a `BTTNO`. Both have the same tree, with nodes `(1, 1)` to `(1, 4)`
 in the lowest layer and `(2, 1)`, `(2, 2)` on top. The network $\langle\psi|H|\psi\rangle$
 consists of three copies of the tree, one for $|\psi\rangle$, one for $H$ and one for
@@ -58,8 +58,8 @@ $\langle\psi|$ (drawn mirrored), joined by the legs of the sites. Each node of t
 carries two sites, hence the two vertical lines.
 
 Let the orthogonality center be at the node `(2, 1)` (red in the figure). This node has three
-links: to `(1, 1)`,
-to `(1, 2)`, and to `(2, 2)`. Cutting all three splits the network into four parts:
+links: to `(1, 1)`, to `(1, 2)`, and to `(2, 2)`. Cutting all three splits the network into
+four parts:
 
 ![The network cut at the node (2, 1)](../assets/figures/tree_env.svg)
 *The network $\langle\psi|H|\psi\rangle$ of a binary tree of 8 sites, cut at the links of the node `(2, 1)` (red), which carries no sites and therefore has no site legs. The braces mark the parts that form the environments $E_1$, $E_2$ and $E_3$ of its three links.*
@@ -95,6 +95,8 @@ $E_3$ was built. In general, the environment behind a link is built from the env
 further out, when it is first needed, and is kept until a tensor in its part of the network
 changes.
 
+As for an MPS, `StateEnvs` chooses the type of environment from the form of the Hamiltonian:
+
 | Hamiltonian | Environment |
 |:------------|:------------|
 | `LFTNO`, `BTTNO` | [`ProjLFTNO`](@ref) |
@@ -125,7 +127,7 @@ To move the orthogonality center, use
 [`move_center!(sysenv, pos)`](@ref move_center!(::StateEnvs{<:ProjEnv}, ::Int)), where `pos`
 is a site for an MPS and a node for a loop-free network. It moves the center and discards the
 environments that the move invalidates. `orthogonalize!(sysenv.psi, pos)` would move the
-center without telling the environments.
+center without discarding the outdated environments.
 
 ```julia
 move_center!(sysenv, 10)
@@ -154,10 +156,10 @@ For a loop-free network,
 [`invalidate_env!(sysenv.PH, link)`](@ref invalidate_env!(::ProjLFTNO, ::LFTNLink)) discards
 only the environments of one link.
 
-To change the Hamiltonian, use
-[`updateH!(sysenv, H)`](@ref updateH!(::StateEnvs{<:ProjEnv}, ::Any)), for a loop-free network
-[`updateH!(sysenv, H)`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)), which
-replaces the Hamiltonian and recomputes all environments.
+To change the Hamiltonian, use `updateH!(sysenv, H)` (methods for
+[MPS](@ref updateH!(::StateEnvs{<:ProjEnv}, ::Any)) and for
+[loop-free networks](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any))). It replaces
+the Hamiltonian and recomputes all environments.
 
 ## User-defined environments
 
@@ -165,9 +167,8 @@ The environment object of a `StateEnvs` stores the environments and applies the 
 Hamiltonian. The algorithms use it only through a few functions. Any new type that defines
 these functions can therefore take the place of the built-in environments, and works with
 `dmrg!`, `fullsweep!`, `update_position!` and `TDVPEngine`; `krylov_extend!` also needs the
-optional `applyH`. This
-allows, for example, a Hamiltonian that is neither an MPO nor a sum of terms, or a faster
-contraction for a Hamiltonian with a special structure.
+optional `applyH`. This allows, for example, a Hamiltonian that is neither an MPO nor a sum of
+terms, or a faster contraction for a Hamiltonian with a special structure.
 
 ### Matrix product states
 
@@ -179,7 +180,7 @@ following functions on it:
 | `position!(P, psi, pos)` | before each update at `pos` | compute the environments needed at `pos` |
 | `product(P, v)` | many times in each update | return $H_{\mathrm{eff}}\, v$ |
 | `invalidate_env!(P, first, last)` | after the tensors of sites `first:last` change | discard the environments that contain them |
-| `nsite(P)`, `set_nsite!(P, n)` | when switching between one- and two-site updates, and to zero sites in the backward steps of one-site and dynamic TDVP | give or set the number of sites of an update: `2`, `1` or `0` |
+| `nsite(P)`, `set_nsite!(P, n)` | when switching between single-site and two-site updates, and to zero sites in the backward steps of single-site and dynamic TDVP | give or set the number of sites of an update: `2`, `1` or `0` |
 | `length(P)`, `copy(P)` | when a `StateEnvs` is built or copied | give the number of sites, and copy |
 | `noiseterm(P, phi, ortho)` | in DMRG with noise | return the noise term (optional) |
 | [`applyH(P, phi)`](@ref applyH(::ProjMPO, ::MPS)) | in Global Subspace Expansion | return $H\vert\phi\rangle$ for a whole MPS (optional) |
@@ -259,7 +260,7 @@ An environment of a loop-free network is a subtype of [`AbstractLFTNProjEnv`](@r
 | `position!(P, psi, node)` | before each update at `node`; `psi` already has its orthogonality center there | compute the environments needed at `node` |
 | `product(P, psi, v)` | many times in each update | return $H_{\mathrm{eff}}\, v$ at the orthogonality center of `psi` |
 | `invalidate_env!(P, link)` | after the tensors on one side of `link` change | discard the environments of `link` |
-| `invalidate_env!(P)` | with `recalcEnv = true` in `move_center!`, and when the network has no orthogonality center | discard all the environments |
+| `invalidate_env!(P)` | when a `StateEnvs` is built, by `updateH!` and `krylov_extend!`, with `recalcEnv = true` in `move_center!`, and when the network has no orthogonality center | discard all the environments |
 | `copy(P)` | when a `StateEnvs` is built or copied | copy |
 | [`applyH(P, phi)`](@ref applyH(::ProjLFTNO, ::AbstractLFTN)) | in Global Subspace Expansion | return $H\vert\phi\rangle$ for a whole network (optional) |
 

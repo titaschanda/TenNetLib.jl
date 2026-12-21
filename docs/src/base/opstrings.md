@@ -5,10 +5,10 @@ product of operators on sites. `OpStrings` plays the role of `OpSum` of ITensorM
 converted to an `MPO`, a `CouplingModel`, an `LFTNO` or a `BTTNO`. Terms are added with
 `os += ...`; see [Writing Hamiltonians](../howto/operators.md).
 
-Some functions below, such as `coefficient`, extend functions of ITensors; their headers show
-the module in which the function is defined.
+Some functions below, such as `coefficient` and `add!`, extend functions of ITensors or
+ITensorMPS; their headers show the module in which the function is defined.
 
-**On this page:** [`OpStrings`](@ref OpStrings{T}), [`add!`](@ref ITensorMPS.add!(os::OpStrings{T}, coeff::Number, ops::Vector{Pair{String, Int}}) where T <: Number), [`removeIdsZeros`](@ref removeIdsZeros(os::OpStrings{T}) where {T <: Number}), [`bosonize`](@ref bosonize(os::OpStrings{T1}, sites::Vector{Index{T2}}) where {T1 <: Number, T2}), [`mergeterms`](@ref mergeterms(os::OpStrings{T}) where T <: Number), [`OpString`](@ref OpString), [`coefficient`](@ref TenNetLib.coefficient(opstr::OpString)), [`operators`](@ref operators(opstr::OpString)), [`minsite`](@ref minsite(opstr::OpString)), [`maxsite`](@ref maxsite(opstr::OpString)), [`removeIds`](@ref removeIds(opstr::OpString{T}) where {T <: Number}).
+**On this page:** [`OpStrings`](@ref OpStrings{T}), [`add!`](@ref ITensorMPS.add!(os::OpStrings{T}, coeff::Number, ops::Vector{Pair{String, Int}}) where T <: Number), [`removeIdsZeros`](@ref removeIdsZeros(os::OpStrings{T}) where {T <: Number}), [`mergeterms`](@ref mergeterms(os::OpStrings{T}) where T <: Number), [`OpString`](@ref OpString), [`coefficient`](@ref TenNetLib.coefficient(opstr::OpString)), [`operators`](@ref operators(opstr::OpString)), [`minsite`](@ref minsite(opstr::OpString)), [`maxsite`](@ref maxsite(opstr::OpString)), [`removeIds`](@ref removeIds(opstr::OpString{T}) where {T <: Number}), [`bosonize` of operator pairs](@ref bosonize(oppair::Vector{Pair{String, Int}},sites::Vector{Index{T}}) where T), [`bosonize` of an `OpStrings`](@ref bosonize(os::OpStrings{T1}, sites::Vector{Index{T2}}) where {T1 <: Number, T2}), [`bosonize` of an `OpString`](@ref bosonize(opstr::OpString{T1}, sites::Vector{Index{T2}}) where {T1 <: Number, T2}).
 
 ## `OpStrings`
 
@@ -16,7 +16,6 @@ the module in which the function is defined.
 OpStrings{T}
 ITensorMPS.add!(os::OpStrings{T}, coeff::Number, ops::Vector{Pair{String, Int}}) where T <: Number
 removeIdsZeros(os::OpStrings{T}) where {T <: Number}
-bosonize(os::OpStrings{T1}, sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 mergeterms(os::OpStrings{T}) where T <: Number
 ```
 
@@ -30,5 +29,16 @@ minsite(opstr::OpString)
 maxsite(opstr::OpString)
 removeIds(opstr::OpString{T}) where {T <: Number}
 Base.isless(opstr1::OpString{T1}, opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
+```
+
+## Fermions
+
+The conversion of an `OpStrings` (to an `MPO`, a `CouplingModel`, an `LFTNO` or a `BTTNO`) and
+`measure` with operator pairs add the Jordan-Wigner strings of fermionic operators
+automatically, with the functions below. See the [tutorial](../tutorials/fermions.md).
+
+```@docs
+bosonize(oppair::Vector{Pair{String, Int}},sites::Vector{Index{T}}) where T
+bosonize(os::OpStrings{T1}, sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 bosonize(opstr::OpString{T1}, sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 ```

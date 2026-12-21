@@ -34,6 +34,10 @@ mutable struct BTTN{T} <: AbstractLFTN{T}
     numlayers::Int
 end
 
+BTTN(sites::Vector{Index}, graph::Graph{LFTNNode}, tensors::Dict{LFTNNode, ITensor},
+     orthocenter::LFTNNode)::BTTN =
+    BTTN(_concrete_inds("BTTN", sites), graph, tensors, orthocenter)
+
 function BTTN(sites::Vector{Index{T}}, graph::Graph{LFTNNode},
               tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
     nodesites = _checked_nodesites("BTTN", sites, graph, tensors, orthocenter)
@@ -173,21 +177,22 @@ end
 #################################################################################
 
 """
-    function binary_tree_graph(N::Int; topsites::Int = 0)
+    function binary_tree_graph(numsites::Int; topsites::Int = 0)
 
-Given the total number of sites, `N::Int`, generates the layered binary tree graph of a `BTTN`
-and a `Dict{Int, LFTNNode}` object that maps each site to the corresponding node.
-Automatically handles situations where the number of sites is not a power of 2.
+Given the total number of sites, `numsites::Int`, generates the layered binary tree graph of a
+`BTTN` and a `Dict{Int, LFTNNode}` object that maps each site to the corresponding node. The
+number of sites need not be a power of 2.
 
-With `topsites > 0`, a new top node `(L + 1, 1)` is put on the link between the two top nodes
-`(L, 1)` and `(L, 2)`, and holds `topsites` more sites, `N + 1`, ..., `N + topsites`. The graph
-is then no longer that of a `BTTN`: use it with `random_lftn` and `LFTNO`.
+With `topsites > 0`, a new top node `(L + 1, 1)`, where `L` is the number of layers of the
+binary tree, is put on the link between the two top nodes `(L, 1)` and `(L, 2)`, and holds
+`topsites` more sites, `numsites + 1`, ..., `numsites + topsites`. The graph is then no longer
+that of a `BTTN`: use it with `random_lftn` and `LFTNO`.
 
 #### Named arguments and their default values:
  - `topsites::Int = 0`: Number of sites on a new top node.
 
 #### Return values:
- - `::Graph{LFTNNode}`: Layered binary tree graph to accommodate `N` sites.
+ - `::Graph{LFTNNode}`: Layered binary tree graph to accommodate `numsites` sites.
  - `::Dict{Int, LFTNNode}`: Maps each site to the corresponding node.
 
 #### Example:
@@ -258,17 +263,21 @@ end
                          numclean::Int = 100) where T
 
 Returns a `BTTN` with random elements on the graph given by `binary_tree_graph`, from the site
-indices `sites`, the initial bond dimension `linkdims` and (optional) global QN sector `qn`.
-Automatically handles situations where the number of sites is not a power of 2.
+indices `sites`, the initial bond dimension `linkdims` and (optional) symmetry sector `qn`.
+The number of sites need not be a power of 2.
 
 #### Named arguments and their default values:
  - `linkdims::Int` (required): Initial bond dimension.
- - `qn::QN = QN()`: Global QN sector.
- - `numclean::Int = 100`: Number of passes that bring the link dimensions of a QN-conserving
+ - `qn::QN = QN()`: Symmetry sector.
+ - `numclean::Int = 100`: Number of passes that bring the bond dimensions of a QN-conserving
    network close to `linkdims`. Not used without QNs.
 
-**Note**: For QN conserving networks, the bond dimension can be smaller than `linkdims`:
-the QN sectors of each link are limited to those that the sites can form.
+**Note**: For QN-conserving networks, the bond dimension can be smaller than `linkdims`:
+the symmetry sectors of each link are limited to those that the sites can form.
+
+#### Return values:
+ - `::BTTN`: The network, normalized, with its orthogonality center on the central node of
+   the graph.
 
 #### Example:
     sites = siteinds("S=1/2", 16; conserve_qns = true)

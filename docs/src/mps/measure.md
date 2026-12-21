@@ -1,8 +1,8 @@
 # Measurements of MPS
 
-Expectation values and entanglement of an MPS. These functions move the orthogonality center of
-the state they are given. `entropy` adds methods to the function of the same name of ITensors,
-whose header shows the module in which it is defined.
+Expectation values and entanglement of an MPS. These functions move the orthogonality center
+of the state they are given. `entropy` adds methods to the `entropy` of ITensors, which is
+defined in `NDTensors.RankFactorization`, as the headers show.
 
 **On this page:** [`entropy`](@ref TenNetLib.entropy(::MPS, ::Int)), [`bond_spectrum`](@ref bond_spectrum(::MPS, ::Int)), [`measure`](@ref measure(::Type{T}, psi::MPS, opstr::String; kwargs...) where T <: Union{ComplexF64, Float64}).
 
