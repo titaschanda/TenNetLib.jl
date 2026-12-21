@@ -207,24 +207,16 @@ draws these operators and explains how they are built.
 
 ## Drawing a network
 
-[`draw_network`](@ref draw_network(::AbstractLFTN)) draws a network, an operator or a graph in
-the style of the figures on this page: the nodes with their labels, the links, and a leg with
-the site number for each site. For a network, the bond dimension is written on each link, the
-orthogonality center is red, and a dashed red leg marks the extra QN index. With QNs, an
-arrowhead on each link and leg shows the direction of its index: it points away from the
-tensor in which the index is `Out`. Jupyter, Pluto and VS Code show the drawing as an image:
+[`draw_network`](@ref draw_network(::AbstractLFTN)) draws a network, an operator or a graph:
+the nodes with their labels, the links with their bond dimensions, and a leg with the site
+number for each site. The graphs of this page are drawn with the layouts of its figures, and
+any other graph as a tree. Jupyter, Pluto and VS Code show the drawing as an image:
 
 ```julia
 draw_network(psi_fork)
 draw_network(H_tree)
 draw_network(graph, site_to_node)     # a graph, before a network is built on it
-
-write("fork.svg", draw_network(psi_fork))
 ```
 
-The graphs of `binary_tree_graph`, `fork_graph`, `star_graph` and `chain_graph` are recognized,
-also when they are built by hand, and drawn as on this page. Any other graph, e.g., one
-changed by `attach_node!`, is drawn as a tree, with the central node of the graph on top
-([`find_eccentric_central_node`](@ref), not the orthogonality center), or the node given by
-`root`, and each node one row below its neighbor towards the top; `layout = :tree` draws
-the graphs above in this way too. No two links or legs cross.
+[Drawing a network](../howto/lftn.md#Drawing-a-network) shows the drawings, how to read the
+marks of the orthogonality center and of the QN index, and the options.

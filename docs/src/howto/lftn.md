@@ -26,6 +26,93 @@ orthocenter(psi)               # the orthogonality center
 qnnode(psi)                    # the node of the index that fixes the QN sector
 ```
 
+## Drawing a network
+
+[`draw_network`](@ref draw_network(::AbstractLFTN)) draws a network, an operator or a graph.
+It returns a `NetworkDrawing`, an SVG image, which Jupyter, Pluto and VS Code show when it is
+the value of a cell; inside a loop or a function, show it with `display`. The REPL prints only
+a one-line summary. The examples below draw a small fork network with QNs:
+
+```julia
+s = siteinds("S=1/2", 12; conserve_qns = true)
+phi = random_lftn(s, fork_graph([4, 4, 4])...; linkdims = 8, qn = QN("Sz", 0))
+
+draw_network(phi)
+```
+
+![Drawing of a network with QNs](../assets/figures/draw_fork.svg)
+*`draw_network(phi)` for a fork network with QNs: the orthogonality center is red, and the
+dashed red leg is the index that fixes the QN sector.*
+
+Each node shows its label `(ll, nn)`, each leg the number of its site, and each link its bond
+dimension. With QNs, an arrowhead on each link and leg gives the direction of its index: it
+points away from the tensor in which the index is `Out` (`ITensors.dir`). Here the site
+indices point out of their nodes, the links point away from the orthogonality center, and the
+QN index points into its node `qnnode(phi)`.
+
+The layout depends only on the graph. Moving the orthogonality center moves the red node and
+changes the directions of the links on the way, while the nodes stay in place:
+
+```julia
+orthogonalize!(phi, (3, 3); cutoff = 0.0)
+draw_network(phi)
+```
+
+![The same network after moving its orthogonality center](../assets/figures/draw_fork_moved.svg)
+*The same network after `orthogonalize!(phi, (3, 3))`. The links between `(2, 1)` and
+`(3, 3)` have turned, and the QN index is still on `(2, 1)`.*
+
+### Checking a graph before building a network
+
+A graph can be drawn before a network is built on it, to check a structure made with
+`attach_node!`, `insert_node!` or `attach_chain!`:
+
+```julia
+graph, site_to_node = binary_tree_graph(8)
+attach_node!(graph, site_to_node, (1, 5), (2, 2); sites = [9, 10])
+attach_chain!(graph, site_to_node, (2, 1), [11, 12, 13, 14]; layer = 4)
+
+draw_network(graph, site_to_node)
+```
+
+![Drawing of a graph made by hand](../assets/figures/draw_graph.svg)
+*A binary tree of 8 sites with a new node and a new chain: no graph function makes this
+graph, so it is drawn as a tree with its central node on top.*
+
+The graphs of `binary_tree_graph`, `chain_graph`, `fork_graph` and `star_graph` are recognized,
+also when they are built by hand, and drawn with the layouts of the figures in
+[Building loop-free networks](../tutorials/lftn_networks.md). Any other graph is drawn as a
+tree: its central node ([`find_eccentric_central_node`](@ref)) is on top, each node is one row
+below its neighbor towards the top, and the sites go from left to right in increasing order as
+far as the graph allows. No two links or legs cross. Another node can be put on top, and any
+graph can be drawn as a tree:
+
+```julia
+draw_network(graph, site_to_node; root = (2, 1))
+draw_network(fork_graph([4, 4, 4])...; layout = :tree)
+```
+
+### Operators
+
+An `LFTNO` or a `BTTNO` is drawn with squares and double legs, and the bond dimensions of the
+operator on its links:
+
+```julia
+draw_network(H)
+```
+
+### Large networks and files
+
+For a large network, the labels can be left out and the drawing made smaller. `write` saves
+the drawing as an SVG file:
+
+```julia
+draw_network(psi; nodelabels = false, sitelabels = false, linkdims = false, scale = 0.6)
+draw_network(psi; arrows = false)          # without the directions of the indices
+
+write("psi.svg", draw_network(psi))
+```
+
 ## Moving the orthogonality center
 
 All tensors except the one at the orthogonality center are isometries pointing towards it.

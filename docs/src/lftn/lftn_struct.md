@@ -89,7 +89,8 @@ ITensorMPS.add!(psi::AbstractLFTN, phi::AbstractLFTN, phis::AbstractLFTN...; kwa
 ## Drawing networks
 
 `draw_network` draws a network, an operator or a graph as an SVG image, which Jupyter, Pluto
-and VS Code show in place of the returned `NetworkDrawing`.
+and VS Code show in place of the returned `NetworkDrawing`. Examples and figures are in
+[Drawing a network](../howto/lftn.md#Drawing-a-network).
 
 ```@docs
 draw_network(psi::AbstractLFTN)

@@ -6,8 +6,9 @@
 # `fork_graph`, ...), so they always show what the code builds. The other figures are the
 # TikZ files in docs/figures/src/. Every figure is compiled with `latex` and converted by
 # `dvisvgm`; a TeX installation is needed only to remake the figures, not to build the docs.
+# The figures of `draw_network` are the SVG images that the function itself returns.
 
-using ITensors, ITensorMPS, TenNetLib
+using ITensors, ITensorMPS, TenNetLib, Random
 
 const FIGDIR = @__DIR__
 const STYLE = joinpath(FIGDIR, "tnstyle.tex")
@@ -295,7 +296,43 @@ end
 
 #################################################################################
 
+#################################################################################
+# Drawings made by `draw_network`, as a user sees them. With `scale = 1.1`, a centimeter of the
+# drawing is as large as in the TikZ figures (`dvisvgm --zoom=1.1`), and the nodes and the
+# site numbers have the same size.
+
+const DRAWSCALE = 1.1
+
+function make_drawing(name::String, drawing::NetworkDrawing)
+    write(joinpath(OUTDIR, "$name.svg"), drawing)
+    println("  ", name, ".svg")
+end
+
+# The network of the examples in howto/lftn.md: a fork with QNs, then its center moved
+function draw_fork_figures()
+    Random.seed!(1234)
+    s = siteinds("S=1/2", 12; conserve_qns = true)
+    phi = random_lftn(s, fork_graph([4, 4, 4])...; linkdims = 8, qn = QN("Sz", 0))
+    make_drawing("draw_fork", draw_network(phi; scale = DRAWSCALE))
+    orthogonalize!(phi, (3, 3); cutoff = 0.0)
+    make_drawing("draw_fork_moved", draw_network(phi; scale = DRAWSCALE))
+end
+
+# A graph that no graph function makes, drawn as a tree
+function draw_graph_figure()
+    graph, site_to_node = binary_tree_graph(8)
+    attach_node!(graph, site_to_node, (1, 5), (2, 2); sites = [9, 10])
+    attach_chain!(graph, site_to_node, (2, 1), [11, 12, 13, 14]; layer = 4)
+    make_drawing("draw_graph", draw_network(graph, site_to_node; scale = DRAWSCALE))
+end
+
+#################################################################################
+
 mkpath(OUTDIR)
+println("Drawings of draw_network:")
+draw_fork_figures()
+draw_graph_figure()
+
 println("Generated figures:")
 for N in (16, 12)
     make_svg("bttn_$N", bttn_figure(N))

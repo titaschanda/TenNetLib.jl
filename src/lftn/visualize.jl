@@ -36,12 +36,13 @@ it points away from the node in whose tensor the index is `Out` (`ITensors.dir`)
 built on it.
 
 The graphs made by `binary_tree_graph` (also with `topsites`), `chain_graph`, `fork_graph`
-and `star_graph` are recognized, also when built by hand, and drawn as in the documentation:
-the sites of a binary tree in one row below its layers, a chain in one row, the backbone of a
-fork as a column with an arm in each row, the arms of a star around its center. Any other
-graph is drawn as a tree with `root` on top, each node one row below its neighbor towards
-`root`, and the sites in increasing order from left to right as far as the graph allows. The
-links and legs never cross.
+and `star_graph` are recognized, also when built by hand, and drawn with the layouts of the
+figures in the documentation: the sites of a binary tree in one row below its layers, a chain
+in one row, the backbone of a fork as a column with an arm in each row, the arms of a star
+around its center. Any other graph is drawn as a tree with `root` on top, each node one row
+below its neighbor towards `root`, and the sites in increasing order from left to right as far
+as the graph allows. The links and legs never cross. Examples and figures are in the how-to
+guide "Tasks with loop-free networks".
 
 #### Named arguments and their default values:
  - `layout::Symbol = :auto`: `:auto` uses the layout of the graph functions above when the
