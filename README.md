@@ -6,8 +6,8 @@ A Tensor Network Library (TenNetLib.jl) built on top of [ITensors.jl](https://gi
 |:----------------:|:-----------------:|
 | [![Build Status](https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml?query=branch%3Amain) | [![](https://img.shields.io/badge/docs-dev-blue.svg)](https://titaschanda.github.io/TenNetLib.jl/dev/) |
 
-TenNetLib.jl implements DMRG and TDVP for matrix product states and for tensor networks on any
-graph without loops. It works with the tensors, site indices and matrix product states of
+TenNetLib.jl implements DMRG and TDVP for matrix product states, for tensor networks on any
+graph without loops, and for matrix product states augmented by Clifford circuits. It works with the tensors, site indices and matrix product states of
 ITensors.jl and ITensorMPS.jl. See the
 [documentation](https://titaschanda.github.io/TenNetLib.jl/dev/). TenNetLib.jl requires Julia
 1.10 or later.
@@ -31,6 +31,15 @@ trees (`BTTN`), fork tensor networks or stars, with physical sites on any node:
  - expectation values of products of operators, entanglement entropies, and entanglement
    spectra resolved by symmetry sector,
  - drawings of networks, operators and graphs, shown as images in Jupyter, Pluto and VS Code.
+
+Clifford-augmented MPS (CAMPS, experimental) write a state of spins $1/2$ or qubits as
+$|\Psi\rangle = C^\dagger |\phi\rangle$, where a circuit $C$ of two-site Clifford gates
+carries part of the entanglement, so that the MPS $|\phi\rangle$ needs a smaller bond
+dimension. Operators are moved through the circuit exactly. TenNetLib.jl offers:
+ - ground states by Clifford-augmented DMRG (CA-DMRG),
+ - real- and imaginary-time evolution by TDVP, with new gates added between time steps,
+ - turning any MPS into a CAMPS, and rotating operators into the frame of a circuit,
+ - expectation values, operators applied to the state, and overlaps of two states.
 
 Hamiltonians are written once, as `OpStrings`, and converted to an `MPO`, to a
 `CouplingModel` (a list of terms that can be applied in parallel), or to an `LFTNO`/`BTTNO`
@@ -114,25 +123,56 @@ let
 end
 ```
 
+The same chain as a Clifford-augmented MPS, by CA-DMRG. The sites have no QNs, so that every
+Clifford gate can be used, and expectation values are measured through the circuit:
+
+```julia
+using ITensors, ITensorMPS, TenNetLib
+
+let
+    N = 32
+    sites = siteinds("S=1/2", N)
+
+    os = OpStrings()
+    for j = 1 : N - 1
+        os += 1.0, "Sz" => j, "Sz" => j + 1
+        os += 0.5, "S+" => j, "S-" => j + 1
+        os += 0.5, "S-" => j, "S+" => j + 1
+    end
+
+    psi0 = random_mps(sites; linkdims = 4)
+    params = DMRGParams(; maxdim = [16, 32, 64, 128], nsweeps = [4, 4, 6, 6],
+                        cutoff = 1e-12, noise = 1e-4, noisedecay = 2,
+                        disable_noise_after = 3)
+    energy, phi, circuit = clifford_dmrg(psi0, os, params; clifford_startdim = 32)
+    sz = measure(Float64, circuit, phi, "Sz")
+end
+```
+
 ## Documentation
 
  - [Getting started](https://titaschanda.github.io/TenNetLib.jl/dev/getting_started/): a first
    calculation, step by step, and the conventions of the library.
- - **Tutorials**: [DMRG with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/dmrg/),
+ - **Tutorials**, each one complete calculation from start to end: [DMRG with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/dmrg/),
    [time evolution with TDVP](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/tdvp/),
    [building loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_networks/),
    [DMRG on loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_dmrg/),
    [time evolution on loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/lftn_tdvp/) and
    [fermions](https://titaschanda.github.io/TenNetLib.jl/dev/tutorials/fermions/).
- - **How-to guides**: [choosing the parameters](https://titaschanda.github.io/TenNetLib.jl/dev/howto/parameters/),
+ - **How-to guides**, one task per section: [choosing the parameters](https://titaschanda.github.io/TenNetLib.jl/dev/howto/parameters/),
    [writing Hamiltonians](https://titaschanda.github.io/TenNetLib.jl/dev/howto/operators/),
-   [tasks with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/howto/mps/),
-   [tasks with loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/howto/lftn/) and
-   [MPS and loop-free networks side by side](https://titaschanda.github.io/TenNetLib.jl/dev/howto/side_by_side/).
- - **Advanced topics**: [the layers of abstraction](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/layers/),
+   [tasks with MPS](https://titaschanda.github.io/TenNetLib.jl/dev/howto/mps/) and
+   [tasks with loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/howto/lftn/).
+ - **Advanced topics**, how the library works inside: [the layers of abstraction](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/layers/),
+   [MPS and loop-free networks side by side](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/side_by_side/),
    [environments and how to write new ones](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/environments/),
+   [sweeps of loop-free networks](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/lftn_sweeps/),
    [tensor network operators and their application](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/operators/),
    [solvers](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/solvers/) and [threads](https://titaschanda.github.io/TenNetLib.jl/dev/advanced/threads/).
+ - **Clifford-augmented MPS**, an experimental feature with its own section: [overview](https://titaschanda.github.io/TenNetLib.jl/dev/camps/overview/),
+   [ground states with CA-DMRG](https://titaschanda.github.io/TenNetLib.jl/dev/camps/tutorial_dmrg/),
+   [time evolution](https://titaschanda.github.io/TenNetLib.jl/dev/camps/tutorial_tdvp/) and
+   [how-to guides](https://titaschanda.github.io/TenNetLib.jl/dev/camps/howto/).
  - [Troubleshooting](https://titaschanda.github.io/TenNetLib.jl/dev/troubleshooting/), the
    [API reference](https://titaschanda.github.io/TenNetLib.jl/dev/base/opstrings/) and the
    [changelog](https://titaschanda.github.io/TenNetLib.jl/dev/changelog/).

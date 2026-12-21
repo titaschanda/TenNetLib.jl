@@ -70,17 +70,9 @@ czz = measure(Float64, psi, ["Sz" => 1, "Sz" => N])
 
 ## Forms of the Hamiltonian
 
-The same `OpStrings` gives all the forms of the Hamiltonian:
-
-| Form | Built by | Used with |
-|:-----|:---------|:----------|
-| `MPO` | `MPO(os, sites)` | an MPS |
-| `CouplingModel` | `CouplingModel(os, sites)` | an MPS or a loop-free network, term by term |
-| `BTTNO` | `BTTNO(os, tree)` | a binary tree tensor network `tree` |
-| `LFTNO` | `LFTNO(os, net)` | a loop-free tensor network `net` on any graph |
-
-The tutorial [Building loop-free networks](tutorials/lftn_networks.md) shows how `tree` and
-`net` are made.
+The same `OpStrings` also gives the Hamiltonian in the other forms the library uses: a
+`CouplingModel`, which keeps the terms apart, and the operators `BTTNO` and `LFTNO` of
+loop-free networks. [Writing Hamiltonians](howto/operators.md#Which-form-to-use) compares them.
 
 ## Conventions
 
@@ -127,13 +119,17 @@ middle, and $\langle\psi|$ at the bottom.
    [DMRG on loop-free networks](tutorials/lftn_dmrg.md),
    [time evolution on loop-free networks](tutorials/lftn_tdvp.md) and
    [fermions](tutorials/fermions.md).
- - The how-to guides answer single questions: [choosing the parameters](howto/parameters.md),
-   [writing Hamiltonians](howto/operators.md), [tasks with MPS](howto/mps.md),
-   [tasks with loop-free networks](howto/lftn.md) and
-   [MPS and loop-free networks side by side](howto/side_by_side.md).
- - The advanced topics describe the [layers of abstraction](advanced/layers.md),
+ - The how-to guides answer single questions, one per section, once you know the basics:
+   [choosing the parameters](howto/parameters.md), [writing Hamiltonians](howto/operators.md),
+   [tasks with MPS](howto/mps.md) and [tasks with loop-free networks](howto/lftn.md).
+ - The advanced topics explain how the library works inside: the
+   [layers of abstraction](advanced/layers.md),
+   [MPS and loop-free networks side by side](advanced/side_by_side.md),
    [environments](advanced/environments.md),
+   [sweeps of loop-free networks](advanced/lftn_sweeps.md),
    [operators and their application](advanced/operators.md), [solvers](advanced/solvers.md)
    and [threads](advanced/threads.md).
+ - [Clifford-augmented MPS](camps/overview.md), an experimental feature, have their own
+   section, with an overview, two tutorials and how-to guides.
 
 **Next:** [DMRG with MPS](tutorials/dmrg.md).

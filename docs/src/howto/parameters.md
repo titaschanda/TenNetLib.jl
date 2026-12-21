@@ -137,10 +137,10 @@ with $k$ links of bond dimension $m$ costs $m^{k+1}$ ($m^4$ in a binary tree, $m
 the sweeps without noise bring a link back only to `maxdim`; and the sweeps of TDVP never
 truncate. When to expand:
  - in DMRG: once, after the sweeps at a small bond dimension, to leave a local minimum (see
-   [DMRG with MPS](../tutorials/dmrg.md#Global-Subspace-Expansion) and
-   [DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion));
+   [Tasks with MPS](mps.md#Leaving-a-local-minimum-with-the-Global-Subspace-Expansion) and
+   [Tasks with loop-free networks](lftn.md#Leaving-a-local-minimum-with-the-Global-Subspace-Expansion));
  - in single-site TDVP of an MPS, every few time steps, followed by one sweep with
    `cutoff = 0.0` (see
-   [Time evolution with TDVP](../tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion));
+   [Evolving with single-site TDVP](mps.md#Evolving-with-single-site-TDVP));
  - in TDVP of a loop-free network, every few time steps, since only the expansion enlarges the
    bonds (see [Time evolution on loop-free networks](../tutorials/lftn_tdvp.md#Enlarging-the-links)).

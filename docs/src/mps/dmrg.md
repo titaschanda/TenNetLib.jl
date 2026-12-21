@@ -2,7 +2,7 @@
 
 Ground and excited states of an MPS by DMRG: `dmrg2` and `dmrg1` in one call, the parameters
 of the sweeps in [`DMRGParams`](@ref), and `dmrg!`, which runs DMRG on a `StateEnvs`. See the
-[DMRG tutorial](../tutorials/dmrg.md).
+[DMRG tutorial](../tutorials/dmrg.md) and [Tasks with MPS](../howto/mps.md).
 
 **On this page:** [`dmrg2`](@ref dmrg2(psi0::MPS, H::T, params::DMRGParams; kwargs...) where T <: Union{MPO, Vector{MPO}, CouplingModel}), [`dmrg1`](@ref dmrg1(psi0::MPS, H::T, params::DMRGParams; kwargs...) where T <: Union{MPO, Vector{MPO}, CouplingModel}), [`DMRGParams`](@ref DMRGParams), [`dmrg!`](@ref dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int; kwargs...)).
 

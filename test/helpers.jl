@@ -134,6 +134,35 @@ coupling_model(terms, sites; kwargs...)::CouplingModel =
     CouplingModel(opstrings(terms), sites; kwargs...)
 
 #################################################################################
+# CAMPS
+
+# A random circuit of `K` gates on `N` sites, with class names and products of standard gates
+function random_circuit(N::Int, K::Int)::CliffordCircuit
+    tokens = ["Id", "H1", "H2", "S1", "S2", "CX12", "CX21", "CZ", "SWAP", "iSWAP"]
+    c = CliffordCircuit()
+    for _ = 1 : K
+        name = rand() < 0.5 ? rand(TNL._clifford_class_names) :
+            join(rand(tokens, rand(1 : 4)), " * ")
+        push!(c, rand(1 : N - 1) => name)
+    end
+    return c
+end
+
+# The cluster model: its ground state is a stabilizer state
+function cluster(N::Int)::OpStrings
+    os = OpStrings()
+    os += (-1.0, "X" => 1, "Z" => 2)
+    os += (-1.0, "Z" => N - 1, "X" => N)
+    for jj = 2 : N - 1
+        os += (-1.0, "Z" => jj - 1, "X" => jj, "Z" => jj + 1)
+    end
+    return os
+end
+
+# The MPS part `C |ψ>` of `|ψ>`, without truncation
+frame(C::CliffordCircuit, psi::MPS) = apply(C, psi; cutoff = 1e-15)
+
+#################################################################################
 # Exact references
 
 # Dense matrix of the terms, from the MPO of ITensorMPS, on the dense sites `sd`

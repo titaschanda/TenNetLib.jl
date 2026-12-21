@@ -130,28 +130,11 @@ update as well. With the named arguments `energyErrGoal` and `entropyErrGoal`, a
 early once the energy, or the entanglement entropy of the middle bond, changes by less than the
 given value between two sweeps without noise. If both are given, both conditions must hold.
 
-## Excited states
+## Measuring the ground state
 
-To find excited states, DMRG minimizes the energy of
-```math
-H' = H + w \sum_k |\psi_k\rangle\langle\psi_k| ,
-```
-where $|\psi_k\rangle$ are the states found before. If the weight $w$ is larger than the
-energy difference between the state we look for and the ground state, the lowest state of
-$H'$ is the next excited state of $H$. The states
-$|\psi_k\rangle$ are given as a vector before the parameters:
-
-```julia
-energy0, psi_gs = dmrg2(psi0, H, params)
-energy1, psi1 = dmrg2(psi0, H, [psi_gs], params; weight = 10.0)
-energy2, psi2 = dmrg2(psi0, H, [psi_gs, psi1], params; weight = 10.0)
-```
-
-## Measurements
-
-[`measure`](../mps/measure.md) computes the expectation values of one operator on every site,
-or of a product of operators on any sites. [`entropy`](@ref TenNetLib.entropy(::MPS, ::Int))
-gives the entanglement entropy of a bond, and [`bond_spectrum`](@ref bond_spectrum(::MPS, ::Int))
+[`measure`](../mps/measure.md) computes the expectation value of one operator on every site, or
+of a product of operators on any sites. [`entropy`](@ref TenNetLib.entropy(::MPS, ::Int)) gives
+the entanglement entropy of a bond, and [`bond_spectrum`](@ref bond_spectrum(::MPS, ::Int))
 its entanglement spectrum.
 
 ```julia
@@ -163,193 +146,24 @@ S = entropy(psi, N ÷ 2)
 spectrum = bond_spectrum(psi, N ÷ 2; by_charge = true)
 ```
 
-DMRG keeps the MPS in canonical form: every tensor except one is an isometry (it is
-left-orthogonal if it lies to the left of the exceptional tensor, and right-orthogonal if it
-lies to the right). The exceptional tensor is the orthogonality center. The norm of the state
-and local expectation values can then be computed from the tensors around the center alone.
-The functions above move the orthogonality center of the MPS they are given to the sites they
-need.
+DMRG keeps the MPS in canonical form: every tensor except one is an isometry, left-orthogonal
+to the left of the exceptional tensor and right-orthogonal to its right. This exceptional
+tensor is the orthogonality center. Norms and local expectation values then need only the
+tensors around the center, and the functions above move the center of the MPS they are given
+to where they need it.
 
-## Other forms of the Hamiltonian
+## Where to go next
 
-The Hamiltonian can also be given as a vector of MPOs, whose sum is the Hamiltonian, or as a
-[`CouplingModel`](@ref), which keeps the terms apart and applies them one at a time. Here the
-Heisenberg chain is split into its $S^z S^z$ terms and its spin-flip terms:
+This tutorial covered one complete calculation. The how-to guide
+[Tasks with MPS](../howto/mps.md) builds on it, one task per section:
 
-```julia
-os_zz = OpStrings()
-os_flip = OpStrings()
-for j = 1 : N - 1
-    os_zz += 1.0, "Sz" => j, "Sz" => j + 1
-    os_flip += 0.5, "S+" => j, "S-" => j + 1
-    os_flip += 0.5, "S-" => j, "S+" => j + 1
-end
-H_zz = MPO(os_zz, sites)
-H_flip = MPO(os_flip, sites)
+ - [finding excited states](../howto/mps.md#Finding-excited-states),
+ - [continuing a calculation with other parameters](../howto/mps.md#Continuing-a-calculation-with-other-parameters),
+ - [leaving a local minimum with the Global Subspace Expansion](../howto/mps.md#Leaving-a-local-minimum-with-the-Global-Subspace-Expansion),
+ - [following the ground state while the Hamiltonian changes](../howto/mps.md#Following-the-ground-state-while-the-Hamiltonian-changes).
 
-energy, psi = dmrg2(psi0, [H_zz, H_flip], params)
-energy, psi = dmrg2(psi0, CouplingModel(os, sites), params)
-```
-
-The how-to guide [Writing Hamiltonians](../howto/operators.md#Which-form-to-use) discusses
-when each form is the best choice.
-
-## Continuing a calculation: `StateEnvs` and `dmrg!`
-
-`dmrg2` and `dmrg1` first build a [`StateEnvs`](@ref), which holds the state together with its
-environments (see [Environments](../advanced/environments.md)), and then call
-[`dmrg!`](@ref dmrg!(::StateEnvs{<:ProjEnv}, ::DMRGParams, ::Int)) on it. Used directly,
-`dmrg!` can be called several times on the same `StateEnvs`, each time with other parameters.
-Its last argument is the number of sites of each update, `2` or `1`.
-
-A common pattern is two-site DMRG followed by a few single-site sweeps without noise, which
-are cheap and often improve the convergence:
-
-```julia
-sysenv = StateEnvs(psi0, H)
-
-params2 = DMRGParams(; maxdim = [32, 64, 128],
-                     nsweeps = [4, 4, 4],
-                     cutoff = 1e-12,
-                     noise = [1e-4, 1e-6, 0.0],
-                     noisedecay = 2.0,
-                     disable_noise_after = [3, 3, -1])
-swdata = dmrg!(sysenv, params2, 2)
-
-params1 = DMRGParams(; maxdim = [128], nsweeps = [4], cutoff = 1e-12)
-swdata = dmrg!(sysenv, params1, 1)
-
-energy = swdata.energy[end]
-psi = getpsi(sysenv)
-```
-
-`dmrg!` returns a [`SweepData`](@ref), the history of the sweeps. Its fields `energy`,
-`maxchi`, `entropy` and `maxtruncerr` hold, for each sweep, the energy, the largest bond
-dimension, the entanglement entropy of the middle bond and the largest truncation error.
-
-[`getpsi`](@ref getpsi(::StateEnvs)) returns a copy of the state. Use it, and not `sysenv.psi`,
-for measurements: measuring `sysenv.psi` would move its orthogonality center and leave the
-environments of `sysenv` out of date. The copy is shallow: it shares the tensors with
-`sysenv.psi`, so do not modify them in place. `measure` and `orthogonalize!` replace tensors
-and are safe; `normalize!` of an `MPS` rescales the tensor at the orthogonality center in
-place, so call it on a `deepcopy`.
-
-For excited states, the states to project out are given to the `StateEnvs`:
-
-```julia
-sysenv1 = StateEnvs(psi0, H, [psi_gs]; weight = 10.0)
-dmrg!(sysenv1, params2, 2)
-```
-
-## Global Subspace Expansion
-
-DMRG can get stuck in a local minimum: a state that no local update improves, although it is
-not the ground state. The Global Subspace Expansion (GSE) of M. Yang and S. R. White,
-[Phys. Rev. B **102**, 094315 (2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315)
-can move it out of such a minimum. [`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})) adds new basis
-states to every bond of the MPS, taken from the Krylov vectors $H|\psi\rangle$,
-$H^2|\psi\rangle$ and so on, without changing the state. These vectors involve the whole
-Hamiltonian at once, so they contain directions that local updates cannot reach.
-
-Run DMRG up to a small bond dimension, expand once, and continue DMRG with the bond dimension
-you want:
-
-```julia
-sysenv = StateEnvs(psi0, H)
-
-# DMRG up to a small bond dimension
-dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12), 2)
-
-# Global Subspace Expansion: about 32 new states on each bond
-krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 32)
-
-# DMRG with the final bond dimension
-dmrg!(sysenv, DMRGParams(; maxdim = [64, 128], nsweeps = [4, 4], cutoff = 1e-12), 2)
-```
-
-`extension_applyH_maxdim` is the largest bond dimension of the Krylov vectors (their number,
-`extension_krylovdim`, is 3 by default), and `extension_maxdim` the largest number of states
-added to each bond: those that carry the largest weight of the Krylov vectors outside the
-present basis. `extension_cutoff` (default `1e-7`) is the largest weight that may be left out
-at a bond; see [`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:ProjEnv})).
-
-!!! warning "Set extension_maxdim"
-    Without it, a bond can grow by up to about `extension_krylovdim * extension_applyH_maxdim`
-    states, and the next sweeps can become far slower (see
-    [Choosing the parameters](../howto/parameters.md#Global-Subspace-Expansion)).
-
-## Changing the Hamiltonian
-
-[`updateH!`](@ref updateH!(::StateEnvs{<:ProjEnv}, ::Any)) replaces the Hamiltonian of a
-`StateEnvs` and recomputes its environments. The new Hamiltonian must have the same form as
-the old one, e.g., an `MPO` for an `MPO`. To follow the ground state while a parameter of
-the Hamiltonian changes, start each DMRG run from the ground state of the previous value;
-this usually needs only a few sweeps:
-
-```julia
-# Hs: a vector of MPOs, one for each value of the parameter
-params_follow = DMRGParams(; maxdim = [128], nsweeps = [4], cutoff = 1e-12)
-
-sysenv = StateEnvs(psi0, Hs[1])
-dmrg!(sysenv, params, 2)                # full DMRG for the first value
-for H in Hs[2 : end]
-    updateH!(sysenv, H)
-    dmrg!(sysenv, params_follow, 2)     # a few sweeps from the previous ground state
-    psi = getpsi(sysenv)
-    # measure psi here
-end
-```
-
-## Sweeps and local updates
-
-`dmrg2`, `dmrg1` and `dmrg!` make all the sweeps and local updates by themselves. The
-functions of this section are needed only to change what happens inside a sweep, for example
-to vary the parameters in a way that `DMRGParams` cannot express.
-
-`dmrg!` is a loop over
-[`fullsweep!`](@ref fullsweep!(::StateEnvs{<:ProjEnv}, ::Any, ::Int, ::SweepData)), which runs
-one sweep, from left to right and back. It takes the solver of the local problems, here
-[`eig_solver`](@ref), which finds the lowest eigenvector. With `fullsweep!`, the parameters can
-be changed from sweep to sweep in any way. Here the noise decreases as the inverse of the
-sweep number and is switched off after five sweeps:
-
-```julia
-sysenv = StateEnvs(psi0, H)
-swdata = SweepData()
-for sweep = 1 : 10
-    if sweep <= 5
-        noiselevel = 1e-4 / sweep
-    else
-        noiselevel = 0.0
-    end
-    fullsweep!(sysenv, eig_solver, 2, swdata; maxdim = 128, cutoff = 1e-12,
-               noise = noiselevel)
-end
-```
-
-A sweep is in turn a loop over
-[`update_position!`](@ref update_position!(::StateEnvs{<:ProjEnv}, ::Any, ::Int, ::Int, ::String)),
-which updates the bond between sites `j` and `j + 1` (`nsite = 2`) or the site `j`
-(`nsite = 1`). The last argument tells where the orthogonality center goes after the update.
-With `"left"`, the updated tensor on the left is made left-orthogonal and the center moves to
-the right, as in a sweep from left to right; with `"right"`, it moves to the left. Written
-by hand, the sweep that `fullsweep!` runs is:
-
-```julia
-# from left to right
-for j = 1 : N - 1
-    update_position!(sysenv, eig_solver, j, 2, "left"; maxdim = 128, cutoff = 1e-12)
-end
-
-# from right to left
-for j = N - 1 : -1 : 1
-    update_position!(sysenv, eig_solver, j, 2, "right"; maxdim = 128, cutoff = 1e-12)
-end
-```
-
-Most options of the eigensolver start with `solver_`, for example `solver_krylovdim`,
-`solver_maxiter` and `solver_tol` (see [Solvers](../advanced/solvers.md)). They can be given
-at every level, from `dmrg2` down to `update_position!`, and are passed to `eigsolve` of
-[KrylovKit.jl](https://jutho.github.io/KrylovKit.jl/stable/).
+[Writing Hamiltonians](../howto/operators.md) shows the other forms the Hamiltonian can take,
+and [Choosing the parameters](../howto/parameters.md) how to set `DMRGParams`. To control
+each sweep or each local update yourself, see [Layers of abstraction](../advanced/layers.md).
 
 **Next:** [Time evolution with TDVP](tdvp.md).

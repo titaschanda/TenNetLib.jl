@@ -6,13 +6,14 @@ section compares these forms; each of the others shows one task.
 
 !!! info "Assumes"
     The chain of the tutorial [DMRG with MPS](../tutorials/dmrg.md): `N`, the number of sites;
-    `sites`, the site indices; `psi0`, an initial MPS; `params`, a `DMRGParams`; `os_flip`,
-    `H_zz` and `H_flip`, the parts of the Heisenberg chain.
+    `sites`, the site indices; `os`, the Heisenberg chain as an `OpStrings`; `psi0`, an initial
+    MPS; `params`, a `DMRGParams`.
 
 ## Which form to use
 
 | | `MPO` | `CouplingModel` | `LFTNO`, `BTTNO` |
 |:--|:--|:--|:--|
+| Built by | `MPO(os, sites)` | `CouplingModel(os, sites)` | `LFTNO(os, net)`, `BTTNO(os, tree)` |
 | Used with | MPS | MPS and loop-free networks | loop-free networks |
 | Cost of a local update grows with | the bond dimension of the MPO | the number of terms that cross the bond | the bond dimension of the operator |
 | Usually the best choice for | most Hamiltonians of an MPS | few terms crossing each bond | most Hamiltonians of loop-free networks |
@@ -71,6 +72,26 @@ H = MPO(os, sites; cutoff = 1e-12)
 H = MPO(os, sites; maxdim = 20)
 ```
 
+## Giving the Hamiltonian as a sum of MPOs
+
+The Hamiltonian of an MPS can also be a vector of MPOs, whose sum is the Hamiltonian. This
+keeps the bond dimension of each MPO small when the Hamiltonian has parts of different
+structure. Here the Heisenberg chain is split into its $S^z S^z$ terms and its spin-flip terms:
+
+```julia
+os_zz = OpStrings()
+os_flip = OpStrings()
+for j = 1 : N - 1
+    os_zz += 1.0, "Sz" => j, "Sz" => j + 1
+    os_flip += 0.5, "S+" => j, "S-" => j + 1
+    os_flip += 0.5, "S-" => j, "S+" => j + 1
+end
+H_zz = MPO(os_zz, sites)
+H_flip = MPO(os_flip, sites)
+
+energy, psi = dmrg2(psi0, [H_zz, H_flip], params)
+```
+
 ## Keeping the terms apart: `CouplingModel`
 
 A [`CouplingModel`](@ref) keeps the terms of the Hamiltonian apart, and the algorithms apply
@@ -89,7 +110,7 @@ A `CouplingModel` is efficient when few terms cross each bond. Its terms can be 
 parallel over Julia threads; see
 [Threads](../advanced/threads.md). A `CouplingModel` can also be made from MPOs, each kept as
 one term, or from an `OpStrings` and one MPO. With the $S^z S^z$ and spin-flip parts of the
-Heisenberg chain from the [DMRG tutorial](../tutorials/dmrg.md#Other-forms-of-the-Hamiltonian):
+Heisenberg chain from the [previous section](#Giving-the-Hamiltonian-as-a-sum-of-MPOs):
 
 ```julia
 H = CouplingModel(H_zz, H_flip)        # two MPOs
@@ -113,3 +134,28 @@ H = LFTNO(os, sites, graph, site_to_node)
 
 The operator of a network with QNs must conserve them: every term must have zero flux, i.e.,
 must not change the quantum numbers.
+
+## Applying a fermionic operator as a gate
+
+A gate is an `ITensor`, and `apply` cannot tell which of its operators are fermionic. A
+fermionic gate must therefore contain its strings, as in ITensors. `bosonize` gives them. Here
+`sites` are the `"Electron"` sites of the tutorial
+[Fermions: the Hubbard chain](../tutorials/fermions.md), and `psi` its ground state. For the
+hopping of a spin-up electron between sites 2 and 5,
+$c^\dagger_{2\uparrow} c_{5\uparrow} + c^\dagger_{5\uparrow} c_{2\uparrow}$:
+
+```julia
+# the product of the operators in opstring, with its
+# Jordan-Wigner strings, as an ITensor
+function fermionic_op(opstring, sites)
+    phase, ops = bosonize(opstring, sites)
+    return phase * prod(op(name, sites, j) for (name, j) in ops)
+end
+
+hop = fermionic_op(["Cdagup" => 2, "Cup" => 5], sites) +
+      fermionic_op(["Cdagup" => 5, "Cup" => 2], sites)
+phi = apply(hop, psi)    # psi: a Hubbard ground state, as an MPS or as a BTTN
+```
+
+`apply` works in the same way for an MPS (the `apply` of ITensorMPS) and for a loop-free
+network. The hopping operator is not unitary, so the result is not normalized.

@@ -156,6 +156,11 @@
     font-size: 1.05em;
 }
 
+/* Landing page: the last card of "Capabilities" (Clifford-augmented MPS) takes a full row */
+.content h2#Capabilities + ul > li:last-child {
+    grid-column: 1 / -1;
+}
+
 /* Landing page: the "Next" link as a button */
 .content p > strong:only-child > a[href^="getting_started"] {
     display: inline-block;

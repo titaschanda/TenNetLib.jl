@@ -14,8 +14,8 @@ correlation function that breaks a symmetry of the Hamiltonian. Remedies, from t
    [Choosing the parameters](howto/parameters.md#Noise));
  - for an MPS, use two-site DMRG (`dmrg2`) instead of single-site DMRG;
  - run a Global Subspace Expansion after DMRG at a small bond dimension, and continue DMRG
-   afterwards (see [DMRG with MPS](tutorials/dmrg.md#Global-Subspace-Expansion) and
-   [DMRG on loop-free networks](tutorials/lftn_dmrg.md#Global-Subspace-Expansion)).
+   afterwards (see [Tasks with MPS](howto/mps.md#Leaving-a-local-minimum-with-the-Global-Subspace-Expansion) and
+   [Tasks with loop-free networks](howto/lftn.md#Leaving-a-local-minimum-with-the-Global-Subspace-Expansion)).
 
 ### The bond dimension does not grow
 
@@ -43,7 +43,7 @@ entanglement in a product state, whose bonds have dimension one. With QNs, such 
 not change at all apart from a phase; without QNs, it stays a product state. Use the default
 `nsite = "dynamic"`, two-site TDVP, or expand the state with `krylov_extend!` before single-site
 sweeps (see
-[Time evolution with TDVP](tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion)).
+[Evolving with single-site TDVP](howto/mps.md#Evolving-with-single-site-TDVP)).
 For a loop-free network, TDVP is always single-site: call `krylov_extend!(engine)` every few
 steps (see [Time evolution on loop-free networks](tutorials/lftn_tdvp.md#Enlarging-the-links)).
 
@@ -69,7 +69,7 @@ weight yet, before any sweep can use them.
 
 The conversion of an `OpStrings` (to an `MPO`, a `CouplingModel`, an `LFTNO` or a `BTTNO`) and
 `measure` add the Jordan-Wigner strings of fermionic operators, but `apply` applies a gate as
-it is given. A fermionic gate must contain its strings; see [Fermions](tutorials/fermions.md#Gates).
+it is given. A fermionic gate must contain its strings; see [Applying a fermionic operator as a gate](howto/operators.md#Applying-a-fermionic-operator-as-a-gate).
 
 ## Errors in options and parameters
 
@@ -179,7 +179,7 @@ The backward steps of the TDVP of an MPS cannot be combined with noise of either
 
 The automatic Global Subspace Expansion is part of the dynamic sweeps only. With `nsite = 1`
 or `nsite = 2`, call `krylov_extend!(engine)` yourself, as in
-[Time evolution with TDVP](tutorials/tdvp.md#Single-site-TDVP-with-Global-Subspace-Expansion).
+[Evolving with single-site TDVP](howto/mps.md#Evolving-with-single-site-TDVP).
 
 ### TDVP of loop-free networks
 
@@ -306,6 +306,61 @@ and, with QNs, the same symmetry sector. The QN index may be on different nodes.
 
 `entropy` and `bond_spectrum` of a loop-free network take a link between two neighboring
 nodes. Find the node of a site with `sitenode`, and its neighbors with `getgraph(psi)[node]`.
+
+## Clifford-augmented MPS
+
+### Expectation values that do not match the state
+
+`phi`, the MPS part of a Clifford-augmented MPS $|\Psi\rangle = C^\dagger |\phi\rangle$, is
+not the state. `measure(phi, ...)`, `entropy(phi, ...)` and `maxlinkdim(phi)` describe the MPS
+part; the expectation values of the state need the circuit, `measure(circuit, phi, ...)` (see
+the [overview of CAMPS](camps/overview.md#Things-to-know-before-you-start)).
+
+### CA-DMRG ends above plain DMRG
+
+At the same bond dimension, CA-DMRG can end above plain DMRG when the gates of its first sweeps
+were chosen for a poor approximation of the ground state, such as a random MPS. These gates
+stay in the circuit. Start the search for gates later, with `clifford_startdim` (see
+[Choosing the options](camps/howto.md#Choosing-the-options)).
+
+### The MPO is rebuilt after every sweep
+
+`clifford_dmrg` rebuilds the `MPO` of the rotated Hamiltonian when it has grown beyond the
+limit set by `mpo_growth_abs` and `mpo_growth_rel`. When the exact rotated `MPO` is itself
+larger than this limit, every sweep that adds gates rebuilds it. Raise `entanglement_rtol`, so
+that fewer gates are added, or raise the limits.
+
+### Sites that CAMPS do not support
+
+```text
+`...()`: CAMPS works only with "S=1/2" or "Qubit" sites !!
+`...()`: CAMPS conserves only Sz ("Sz" or "Number") or its parity ("SzParity" or "Parity") !!
+`...()`: Only some of the sites have QNs !!
+```
+
+CAMPS work with the `"S=1/2"` and `"Qubit"` sites of ITensors only, all without QNs, or all
+conserving $S^z$ or only its parity.
+
+### A circuit that does not fit the sites
+
+```text
+`...()`: The gate "..." does not conserve the QNs of the sites !!
+`...()`: A gate of the circuit does not fit in ... sites !!
+```
+
+The circuit was made for other sites: for sites without QNs (its gates change $S^z$ or its
+parity), or for a longer chain. Use the circuit with the kind of sites of the calculation that
+made it.
+
+### Overlaps of states from unrelated calculations
+
+```text
+`inner()`: One circuit must be the start of the other !!
+```
+
+`inner(phi_a, circuit_a, phi_b, circuit_b)` applies only the gates by which one circuit extends
+the other. Bring one state into the frame of the other first; for a plain MPS `psi`,
+`apply(circuit, psi)` gives its MPS part in the frame of `circuit`.
 
 ## Warnings
 

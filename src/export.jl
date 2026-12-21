@@ -134,6 +134,24 @@ export
     bond_spectrum,
     measure,
 
+    # camps/cliffords.jl
+    CliffordCircuit,
+
+    # camps/disentangle.jl
+    clifford_disentangle,
+
+    # camps/rotate.jl
+    clifford_rotate,
+    clifford_rotate_opstrings,
+
+    # camps/tdvp.jl
+    CliffordTDVPEngine,
+    clifford_disentangle!,
+    getcircuit,
+
+    # camps/dmrg.jl
+    clifford_dmrg,
+
 
     # lftn/typedef.jl
     LFTNNode,

@@ -234,8 +234,9 @@ applyH(P::ShiftedEnv, phi::MPS; kwargs...) = applyH(P.PH, phi; kwargs...)
 
 `applyH` returns $H|\phi\rangle$ without the shift. This is enough for the subspace expansion,
 since $H$ and $H + c$ span the same Krylov space. The new environment is used like the built-in
-ones. Here `H` is an MPO, `psi0` an initial MPS, `params` a `DMRGParams` and `psi_gs` a ground
-state, as in the [DMRG tutorial](../tutorials/dmrg.md):
+ones. Here `H` is an MPO, `psi0` an initial MPS and `params` a `DMRGParams`, as in the
+[DMRG tutorial](../tutorials/dmrg.md), and `psi_gs` a ground state, as in
+[Finding excited states](../howto/mps.md#Finding-excited-states):
 
 ```julia
 P = ShiftedEnv(ProjMPO(H), 2.0)

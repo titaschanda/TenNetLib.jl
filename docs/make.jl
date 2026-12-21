@@ -22,15 +22,22 @@ settings = Dict(
                 "Choosing the parameters" => "howto/parameters.md",
                 "Writing Hamiltonians" => "howto/operators.md",
                 "Tasks with MPS" => "howto/mps.md",
-                "Tasks with loop-free networks" => "howto/lftn.md",
-                "MPS and loop-free networks side by side" => "howto/side_by_side.md"
+                "Tasks with loop-free networks" => "howto/lftn.md"
             ]
             "Advanced topics" => [
                 "Layers of abstraction" => "advanced/layers.md",
+                "MPS and loop-free networks side by side" => "advanced/side_by_side.md",
                 "Environments" => "advanced/environments.md",
+                "Sweeps of loop-free networks" => "advanced/lftn_sweeps.md",
                 "Operators and their application" => "advanced/operators.md",
                 "Solvers" => "advanced/solvers.md",
                 "Threads and global settings" => "advanced/threads.md"
+            ]
+            "Clifford-augmented MPS" => [
+                "Overview" => "camps/overview.md",
+                "Tutorial: ground states with CA-DMRG" => "camps/tutorial_dmrg.md",
+                "Tutorial: time evolution" => "camps/tutorial_tdvp.md",
+                "How-to guides" => "camps/howto.md"
             ]
             "Troubleshooting" => "troubleshooting.md"
             "API reference" => [
@@ -59,6 +66,12 @@ settings = Dict(
                     "DMRG for loop-free networks" => "lftn/dmrg.md",
                     "TDVP for loop-free networks" => "lftn/tdvp.md",
                     "Measurements of loop-free networks" => "lftn/measure.md"
+                ],
+                "Clifford-augmented MPS" => [
+                    "Circuits and disentangling" => "camps/circuit.md",
+                    "CA-DMRG" => "camps/dmrg.md",
+                    "Time evolution of CAMPS" => "camps/tdvp.md",
+                    "Measurements, operators and overlaps" => "camps/measure.md"
                 ],
                 "Base" => [
                     "Built-in solvers" => "base/solver.md",

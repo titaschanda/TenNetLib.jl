@@ -1,17 +1,255 @@
 # Tasks with loop-free networks
 
-Short recipes for loop-free networks: inspecting, drawing and changing a network, measuring
-it, applying operators and gates, and sweeps written by hand. Each section shows one task. Time
-evolution with TDVP, the Global Subspace Expansion in DMRG and changing the Hamiltonian are in
-the tutorials [DMRG on loop-free networks](../tutorials/lftn_dmrg.md) and
-[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).
+Short recipes for loop-free networks, one task per section. They build on the tutorials
+[DMRG on loop-free networks](../tutorials/lftn_dmrg.md) and
+[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md), and do not repeat what those
+explain.
 
 !!! info "Assumes"
     The binary tree tensor network of the tutorial
     [DMRG on loop-free networks](../tutorials/lftn_dmrg.md): `N`, the number of sites;
     `sites`, the site indices; `os`, the `OpStrings` of the Hamiltonian; `H`, the
-    Hamiltonian as a `BTTNO`; `psi0`, an initial network; `psi`, a converged ground state;
-    `psi1`, the first excited state.
+    Hamiltonian as a `BTTNO`; `psi0`, an initial network; `params`, a `DMRGParams`; `psi`, a
+    converged ground state; and `dt`, a time step.
+
+## Running DMRG on another graph
+
+On any other loop-free graph, only the construction of the network and of the operator
+changes. [`random_lftn`](@ref) takes the structure explicitly, and [`LFTNO`](@ref) is the
+operator of an `LFTN`. For example, the same chain on a fork tensor network with two arms of 16
+sites (see [Fork tensor networks](../tutorials/lftn_networks.md#Fork-tensor-networks)):
+
+```julia
+graph, site_to_node = fork_graph([16, 16])
+phi0 = random_lftn(sites, graph, site_to_node; linkdims = 8, qn = QN("Sz", 0))
+Hf = LFTNO(os, phi0)
+energy, phi = dmrg1(phi0, Hf, params)
+```
+
+The operator can also be built from the structure alone, before the network exists:
+
+```julia
+Hf = LFTNO(os, sites, graph, site_to_node)
+```
+
+A [`CouplingModel`](@ref) can be used in place of an `LFTNO` or a `BTTNO`. It applies the terms
+one at a time, which can be faster when few terms cross each link; see
+[Writing Hamiltonians](operators.md).
+
+## Finding excited states
+
+As for an MPS, the next excited state is the ground state of
+$H + w \sum_k |\psi_k\rangle\langle\psi_k|$, where $|\psi_k\rangle$ are the states found
+before. The `weight` $w$ must be larger than the energy difference between the state we look
+for and the ground state:
+
+```julia
+energy1, psi1 = dmrg1(psi0, H, [psi], params; weight = 10.0)
+overlap = inner(psi, psi1)        # close to zero
+```
+
+With QNs, the penalty states must be in the symmetry sector of `psi0`.
+
+## Continuing a calculation with other parameters
+
+As for an MPS, `dmrg1` starts from scratch at every call. Build the [`StateEnvs`](@ref) yourself
+and call [`dmrg!`](@ref dmrg!(::StateEnvs{<:AbstractLFTNProjEnv}, ::DMRGParams)) on it as often
+as you like; [`getpsi`](@ref getpsi(::StateEnvs)) returns a copy of the network:
+
+```julia
+sysenv = StateEnvs(psi0, H)
+dmrg!(sysenv, params)
+dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12))
+psi = getpsi(sysenv)
+```
+
+## Leaving a local minimum with the Global Subspace Expansion
+
+With few states per link, the sweeps can get stuck in a local minimum, as for an MPS. The noise
+of the sweeps enlarges one link at a time, with directions found at that link only.
+[`krylov_extend!`](@ref krylov_extend!(::StateEnvs{<:AbstractLFTNProjEnv})), the Global
+Subspace Expansion (GSE) of M. Yang and S. R. White, [Phys. Rev. B **102**, 094315
+(2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315), enlarges every link
+at once, with the directions of the Krylov vectors $H|\psi\rangle$, $H^2|\psi\rangle$, and so
+on, computed for the whole network. It does not change the state: the new basis states have
+zero weight until the sweeps that follow use them. `dmrg1` never calls it by itself.
+
+Run DMRG at a small bond dimension, expand, and run DMRG again at the final bond dimension:
+
+```julia
+sysenv = StateEnvs(psi0, H)
+dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [5, 5], cutoff = 1e-12,
+                         noise = [1e-3, 1e-5], noisedecay = 2.0,
+                         disable_noise_after = [4, 4]))
+
+# about 16 new states on each link
+krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 16)
+
+dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [5], cutoff = 1e-12,
+                         noise = [1e-5], disable_noise_after = [3]))
+psi = getpsi(sysenv)
+```
+
+`extension_applyH_maxdim` is the largest bond dimension of the Krylov vectors, and
+`extension_maxdim` the largest number of states added to each link. The last stage still has
+noise: the expansion added about 16 states, and the links grow further to `maxdim` only by the
+subspace expansion of the sweeps.
+
+A network that is not inside a `StateEnvs` is expanded with
+[`krylov_extend!(psi, H)`](@ref krylov_extend!(::AbstractLFTN, ::Any)). This prepares, for
+instance, a network of small bond dimension for single-site TDVP:
+
+```julia
+phi = copy(psi)
+krylov_extend!(phi, H; extension_applyH_maxdim = 64, extension_maxdim = 16)
+```
+
+!!! warning "Set extension_maxdim"
+    Without it, a link can grow by up to about `extension_krylovdim * extension_applyH_maxdim`
+    states, and the next sweeps can become far slower or run out of memory (see
+    [Choosing the parameters](parameters.md#Global-Subspace-Expansion)).
+
+For a `CouplingModel`, the expansion first builds an `LFTNO` from the terms, with the structure
+of the state, and the environment keeps it for the next expansions; with
+`extension_applyH_cache_operator = false`, it is not kept.
+
+## Following the ground state while the Hamiltonian changes
+
+[`updateH!`](@ref updateH!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any)) replaces the
+Hamiltonian of a `StateEnvs` by one of the same form, e.g., a `BTTNO` by a `BTTNO`, and
+recomputes the environments. Start each run from the ground state of the previous value; this
+usually needs only a few sweeps:
+
+```julia
+# Hs: a vector of BTTNOs, one for each value of the parameter
+params_follow = DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12)
+
+sysenv = StateEnvs(psi0, Hs[1])
+dmrg!(sysenv, params)                   # full DMRG for the first value
+for Hp in Hs[2 : end]
+    updateH!(sysenv, Hp)
+    dmrg!(sysenv, params_follow)        # a few sweeps from the previous ground state
+    psi = getpsi(sysenv)
+    # measure psi here
+end
+```
+
+## Evolving in imaginary time
+
+A negative real time step, `time_step` $= -\beta$, makes a sweep apply $e^{-\beta H}$ and
+normalize the state. Repeated sweeps converge to the lowest state, within the bond dimensions
+of the network and the sector of the initial state:
+
+```julia
+engine = TDVPEngine(psi0, H)
+for step = 1 : 50
+    tdvpsweep!(engine, -0.1; outputlevel = 0)
+end
+E = getenergy(engine)
+```
+
+Like single-site DMRG without noise, it cannot enlarge the links: start from a network with the
+bond dimensions you want, or call `krylov_extend!` between the steps. For ground states, DMRG
+is usually faster.
+
+## Evolving with a time-dependent Hamiltonian
+
+[`updateH!(engine, H)`](@ref updateH!(::TDVPEngine{<:AbstractLFTNProjEnv}, ::Any)) replaces
+the Hamiltonian of the engine by one of the same form and recomputes the environments. For a
+Hamiltonian $H(t)$, call it before each step with $H$ at the middle of the step:
+
+```julia
+# hamiltonian(t): a function that returns the BTTNO of H(t)
+engine = TDVPEngine(psi, hamiltonian(0.0))
+for step = 1 : 100
+    updateH!(engine, hamiltonian((step - 0.5) * dt))
+    tdvpsweep!(engine, -im * dt; outputlevel = 0)
+end
+```
+
+## Applying a Trotter step
+
+[`apply`](@ref ITensors.product(::ITensor, ::AbstractLFTN)) applies a gate (an `ITensor` on any
+number of sites) or a list of gates to a network, and returns a new network with the same
+structure. A gate acts on the nodes on the paths between its sites, so a gate on sites that are
+far apart in the tree costs more than one on sites of the same node. TDVP needs no gates (see
+[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md)), but a Trotter evolution can be
+simpler to set up. One second-order Trotter step
+$e^{-i H \delta t}$ of the Heisenberg chain is made of the two-site gates
+$e^{-i h_j \delta t / 2}$, with
+```math
+h_j = \vec{S}_j \cdot \vec{S}_{j+1}
+    = S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) .
+```
+The gates are built with `op` and `exp` of ITensors:
+
+```julia
+dt = 0.05
+gates = ITensor[]
+for j = 1 : N - 1
+    hj = op("Sz", sites, j) * op("Sz", sites, j + 1) +
+         0.5 * op("S+", sites, j) * op("S-", sites, j + 1) +
+         0.5 * op("S-", sites, j) * op("S+", sites, j + 1)
+    push!(gates, exp(-0.5im * dt * hj))
+end
+append!(gates, reverse(gates))    # forward and backward: second order
+
+psi_t = apply(gates, psi; maxdim = 64, cutoff = 1e-12)
+```
+
+## Applying a gate that changes the symmetry sector
+
+A gate with a QN flux, such as $S^+$, moves the network to another symmetry sector. The result
+is not normalized unless `normalize = true` is given:
+
+```julia
+psi_up = apply(op("S+", sites, 5), psi; normalize = true)
+```
+
+## Computing the entanglement across a link
+
+A link is given by its two nodes. To cut the network between two nodes that are not
+neighbors, for instance the node of site 5 and the node of site 12, take the first link on the
+path between them, found with `nextnode_in_path`:
+
+```julia
+node = sitenode(psi, 5)
+toward = nextnode_in_path(getgraph(psi), node, sitenode(psi, 12))
+S = entropy(psi, LFTNLink(node, toward))
+spec = bond_spectrum(psi, LFTNLink(node, toward); by_charge = true)
+```
+
+With `by_charge = true`, each eigenvalue is labeled by the QN of the sites on the side of the
+first node of the link. `entropy(psi)` and `bond_spectrum(psi)` return a `Dict` with every
+link; a link can be looked up with its nodes in either order.
+
+## Computing the energy variance
+
+A `BTTNO` or an `LFTNO` is applied to a network with `apply`. For a normalized state `psi`, the
+energy variance $\langle H^2\rangle - \langle H\rangle^2$, which vanishes for an eigenstate,
+follows from $\| H|\psi\rangle \|^2 = \langle\psi|H^2|\psi\rangle$ for a Hermitian $H$:
+
+```julia
+E = real(inner(psi, H, psi))
+Hpsi = apply(H, psi; maxdim = 256, cutoff = 1e-12)
+variance = norm(Hpsi)^2 - E^2
+```
+
+By default (`alg = "zipup"`), `apply` truncates each node as soon as it has been multiplied.
+With `alg = "naive"`, it forms the exact product first and truncates afterwards, which is more
+accurate but needs much more memory:
+
+```julia
+Hpsi = apply(H, psi; alg = "naive", maxdim = 256, cutoff = 1e-12)
+```
+
+[Operators and their application](../advanced/operators.md) explains how the product is
+computed. For a `CouplingModel`, [`applyH`](@ref applyH(::CouplingModel, ::AbstractLFTN))
+returns $H|\psi\rangle$ directly from the terms:
+
+```julia
+Hpsi = applyH(CouplingModel(os, sites), psi; maxdim = 256, cutoff = 1e-12)
+```
 
 ## Inspecting a network
 
@@ -54,6 +292,24 @@ change.
 ```julia
 move_qnnode!(psi, (1, 1))
 ```
+
+## Adding networks
+
+Networks with the same graph, the same sites on each node and the same symmetry sector can be
+added, subtracted and multiplied by numbers. The tensors are joined into block-diagonal tensors,
+which is exact, and every link is then truncated with `maxdim` and `cutoff`. The sum is not
+normalized:
+
+```julia
+phi = psi + psi1                                       # cutoff = Float64_threshold()
+phi = +(psi, 0.5 * psi1; maxdim = 64, cutoff = 1e-12)  # truncated
+phi = -(psi, psi1; maxdim = 64, cutoff = 1e-12)
+add!(phi, psi1; maxdim = 64, cutoff = 1e-12)           # in place: phi = phi + psi1
+normalize!(phi)
+```
+
+Without truncation, the bond dimensions of the sum are the sums of those of the terms.
+Networks in different sectors raise an error.
 
 ## Drawing a network
 
@@ -147,189 +403,45 @@ draw_network(psi; arrows = false)          # without the directions of the indic
 write("psi.svg", draw_network(psi))
 ```
 
-## Computing the entanglement across a link
+## Fermions on a loop-free network
 
-A link is given by its two nodes. To cut the network between two nodes that are not
-neighbors, for instance the node of site 5 and the node of site 12, take the first link on the
-path between them, found with `nextnode_in_path`:
-
-```julia
-node = sitenode(psi, 5)
-toward = nextnode_in_path(getgraph(psi), node, sitenode(psi, 12))
-S = entropy(psi, LFTNLink(node, toward))
-spec = bond_spectrum(psi, LFTNLink(node, toward); by_charge = true)
-```
-
-With `by_charge = true`, each eigenvalue is labeled by the QN of the sites on the side of the
-first node of the link. `entropy(psi)` and `bond_spectrum(psi)` return a `Dict` with every
-link; a link can be looked up with its nodes in either order.
-
-## Computing the energy variance
-
-A `BTTNO` or an `LFTNO` is applied to a network with `apply`. For a normalized state `psi`, the
-energy variance $\langle H^2\rangle - \langle H\rangle^2$, which vanishes for an eigenstate,
-follows from $\| H|\psi\rangle \|^2 = \langle\psi|H^2|\psi\rangle$ for a Hermitian $H$:
+Fermions on a loop-free network are handled as for an MPS (see
+[Fermions: the Hubbard chain](../tutorials/fermions.md)). The Hubbard chain on a binary tree
+tensor network, with its own sites and Hamiltonian:
 
 ```julia
-E = real(inner(psi, H, psi))
-Hpsi = apply(H, psi; maxdim = 256, cutoff = 1e-12)
-variance = norm(Hpsi)^2 - E^2
-```
+N = 32
+t = 1.0
+U = 4.0
+sites = siteinds("Electron", N; conserve_qns = true)
 
-By default (`alg = "zipup"`), `apply` truncates each node as soon as it has been multiplied.
-With `alg = "naive"`, it forms the exact product first and truncates afterwards, which is more
-accurate but needs much more memory:
-
-```julia
-Hpsi = apply(H, psi; alg = "naive", maxdim = 256, cutoff = 1e-12)
-```
-
-[Operators and their application](../advanced/operators.md) explains how the product is
-computed. For a `CouplingModel`, [`applyH`](@ref applyH(::CouplingModel, ::AbstractLFTN))
-returns $H|\psi\rangle$ directly from the terms:
-
-```julia
-Hpsi = applyH(CouplingModel(os, sites), psi; maxdim = 256, cutoff = 1e-12)
-```
-
-## Adding networks
-
-Networks with the same graph, the same sites on each node and the same symmetry sector can be
-added, subtracted and multiplied by numbers. The tensors are joined into block-diagonal tensors,
-which is exact, and every link is then truncated with `maxdim` and `cutoff`. The sum is not
-normalized:
-
-```julia
-phi = psi + psi1                                       # cutoff = Float64_threshold()
-phi = +(psi, 0.5 * psi1; maxdim = 64, cutoff = 1e-12)  # truncated
-phi = -(psi, psi1; maxdim = 64, cutoff = 1e-12)
-add!(phi, psi1; maxdim = 64, cutoff = 1e-12)           # in place: phi = phi + psi1
-normalize!(phi)
-```
-
-Without truncation, the bond dimensions of the sum are the sums of those of the terms.
-Networks in different sectors raise an error.
-
-## Applying a Trotter step
-
-[`apply`](@ref ITensors.product(::ITensor, ::AbstractLFTN)) applies a gate (an `ITensor` on any
-number of sites) or a list of gates to a network, and returns a new network with the same
-structure. A gate acts on the nodes on the paths between its sites, so a gate on sites that are
-far apart in the tree costs more than one on sites of the same node. (TDVP needs no gates; see
-[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).) One second-order Trotter step
-$e^{-i H \delta t}$ of the Heisenberg chain is made of the two-site gates
-$e^{-i h_j \delta t / 2}$, with
-```math
-h_j = \vec{S}_j \cdot \vec{S}_{j+1}
-    = S^z_j S^z_{j+1} + \tfrac{1}{2} \left( S^+_j S^-_{j+1} + S^-_j S^+_{j+1} \right) .
-```
-The gates are built with `op` and `exp` of ITensors:
-
-```julia
-dt = 0.05
-gates = ITensor[]
+os = OpStrings()
 for j = 1 : N - 1
-    hj = op("Sz", sites, j) * op("Sz", sites, j + 1) +
-         0.5 * op("S+", sites, j) * op("S-", sites, j + 1) +
-         0.5 * op("S-", sites, j) * op("S+", sites, j + 1)
-    push!(gates, exp(-0.5im * dt * hj))
+    os += -t, "Cdagup" => j, "Cup" => j + 1
+    os += -t, "Cdagup" => j + 1, "Cup" => j
+    os += -t, "Cdagdn" => j, "Cdn" => j + 1
+    os += -t, "Cdagdn" => j + 1, "Cdn" => j
 end
-append!(gates, reverse(gates))    # forward and backward: second order
-
-psi_t = apply(gates, psi; maxdim = 64, cutoff = 1e-12)
-```
-
-## Applying a gate that changes the symmetry sector
-
-A gate with a QN flux, such as $S^+$, moves the network to another symmetry sector. The result
-is not normalized unless `normalize = true` is given:
-
-```julia
-psi_up = apply(op("S+", sites, 5), psi; normalize = true)
-```
-
-## Writing a sweep by hand
-
-`dmrg1`, `dmrg!` and `fullsweep!` run the sweeps by themselves. A sweep written by hand, along
-the default path and back and without noise, updates one node at a time.
-[`update_position!`](@ref update_position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::LFTNNode))
-first moves the orthogonality center to the node:
-
-```julia
-sysenv = StateEnvs(psi0, H)
-path = default_sweeppath(psi0)
-
-for node in path                 # first half sweep
-    energy, truncerr = update_position!(sysenv, eig_solver, node;
-                                        maxdim = 64, cutoff = 1e-12)
+for j = 1 : N
+    os += U, "Nupdn" => j
 end
-for node in reverse(path)        # second half sweep
-    energy, truncerr = update_position!(sysenv, eig_solver, node;
-                                        maxdim = 64, cutoff = 1e-12)
-end
+
+# half filling: N electrons, S^z = 0
+psi0 = random_bttn(sites; linkdims = 8, qn = QN(("Nf", N, -1), ("Sz", 0)))
+H = BTTNO(os, psi0)
+
+params = DMRGParams(; maxdim = [32, 64, 128],
+                    nsweeps = [5, 5, 5],
+                    cutoff = 1e-12,
+                    noise = [1e-3, 1e-5, 1e-7],
+                    noisedecay = 2.0,
+                    disable_noise_after = [4, 4, 3])
+energy, psi = dmrg1(psi0, H, params)
 ```
 
-`update_position!` returns the energy and the largest truncation error of the moves of the
-center. It truncates these moves with `maxdim` and `cutoff`; `fullsweep!` without noise
-truncates them with `maxdim` only.
+In `QN(("Nf", N, -1), ("Sz", 0))`, the `-1` marks `"Nf"` as a fermionic quantum number, as in
+the QNs of the `"Electron"` sites of ITensors; `("Sz", 0)` is the sector $S^z = 0$.
 
-## Enlarging one link
-
-Updates of single nodes do not change the bond dimension of the links.
-[`subspace_expand!`](@ref) enlarges the link between the orthogonality center `node` and a
-neighbor `nextnode`: it adds to the link new basis states, padding the tensors of both nodes
-with random tensors whose norm, relative to the tensor, is `noise`. Afterwards,
- - the environments of the link are out of date and must be discarded;
- - the network has no orthogonality center, since neither tensor is an isometry anymore.
-   `nextnode` is declared the center, so that the next update, at `node`, moves the center back
-   by orthogonalizing only the tensor of `nextnode`, which restores the canonical form;
- - the two nodes are updated alternately. As in
-   `fullsweep!`, the link keeps the added states during the first updates and is truncated
-   back to `maxdim` by the last one.
-
-This is what [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData))
-does at every node while the noise is on, so that `dmrg1` and `dmrg!` need no such code.
-Written by hand, with the `StateEnvs` `sysenv` of the previous section;
-[`invalidate_env!`](@ref invalidate_env!(env::LFTNProjCouplingModel, link::LFTNLink)) discards
-the environments of a link whose tensors have changed:
-
-```julia
-node = (2, 1)
-nextnode = (3, 1)                 # a neighbor of node
-maxadd = 16                       # at most this many states are added to the link
-noiselevel = 1e-4
-chi = 64                          # final bond dimension of the link
-
-move_center!(sysenv, node)
-subspace_expand!(sysenv.psi, node, nextnode, maxadd, noiselevel)
-
-# the tensors on both sides of the link have changed
-invalidate_env!(sysenv.PH, LFTNLink(node, nextnode))
-sysenv.psi.orthocenter = nextnode
-
-# alternate updates of the two nodes, starting with node, as in fullsweep!
-update_position!(sysenv, eig_solver, node; maxdim = chi + maxadd, cutoff = 1e-12)
-update_position!(sysenv, eig_solver, nextnode; maxdim = chi + maxadd ÷ 2, cutoff = 1e-12)
-update_position!(sysenv, eig_solver, node; maxdim = chi + maxadd ÷ 2, cutoff = 1e-12)
-update_position!(sysenv, eig_solver, nextnode; maxdim = chi, cutoff = 1e-12)
-```
-
-## Enlarging every link at once
-
-[`krylov_extend!(psi, H)`](@ref krylov_extend!(::AbstractLFTN, ::Any)), the Global Subspace
-Expansion, enlarges every link of a network without environments, with the directions of the
-Krylov vectors $H|\psi\rangle$, $H^2|\psi\rangle$ and so on. The state does not change, and
-its orthogonality center ends at the first node of the default sweep path. `H` can be a
-`BTTNO`, an `LFTNO` or a `CouplingModel`. This prepares, for instance, a network of small bond
-dimension for single-site TDVP, which cannot enlarge the links by itself:
-
-```julia
-phi = copy(psi)
-krylov_extend!(phi, H; extension_applyH_maxdim = 64, extension_maxdim = 16)
-```
-
-`krylov_extend!(sysenv)` and `krylov_extend!(engine)` do the same inside a `StateEnvs` and a
-`TDVPEngine`, and recompute the environments; see
-[DMRG on loop-free networks](../tutorials/lftn_dmrg.md#Global-Subspace-Expansion) and
-[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md). Always give
-`extension_maxdim` (see [Choosing the parameters](parameters.md#Global-Subspace-Expansion)).
+The strings follow the numbering of the sites, not the structure of the network. Sites 16
+and 17, for example, are neighbors in the numbering and need no string between them, even
+though in the tree they are connected only through the two top nodes.

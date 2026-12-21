@@ -73,6 +73,22 @@ needs changes where it uses trees or the names listed under "Breaking changes".
    `extendat`-th sweep (never with `extendat = -1`), and a choice between single-site and
    two-site updates at each bond from the new option `dynamic_threshold`.
 
+#### Clifford-augmented MPS (experimental)
+
+ - States $|\Psi\rangle = C^\dagger |\phi\rangle$ of an MPS and a circuit of two-site
+   Clifford gates ([`CliffordCircuit`](@ref)), for `"S=1/2"` and `"Qubit"` sites, without QNs
+   or conserving $S^z$ or its parity. See [Clifford-augmented MPS](camps/overview.md).
+ - Clifford-augmented DMRG of the ground state,
+   [`clifford_dmrg`](@ref clifford_dmrg(psi0::MPS, os::OpStrings, params::DMRGParams)).
+ - Time evolution with [`CliffordTDVPEngine`](@ref) and
+   [`clifford_disentangle!`](@ref clifford_disentangle!(engine::CliffordTDVPEngine)).
+ - Disentangling of any MPS,
+   [`clifford_disentangle`](@ref clifford_disentangle(psi::MPS; kwargs...)), and operators
+   rotated into the frame of a circuit,
+   [`clifford_rotate`](@ref clifford_rotate(circuit::CliffordCircuit, os::OpStrings, sites::Vector{Index{T}}) where T)
+   and [`clifford_rotate_opstrings`](@ref clifford_rotate_opstrings(circuit::CliffordCircuit, os::OpStrings, sites::Vector{<:Index})).
+ - `measure`, `apply` and `inner` of states given by an MPS and a circuit.
+
 ### Changes
 
  - [`find_eccentric_central_node`](@ref) returns the smaller of two central nodes, whatever

@@ -1,7 +1,8 @@
 # TenNetLib.jl
 
 Tensor network algorithms for quantum many-body problems in Julia: DMRG and TDVP for matrix
-product states and for tensor networks on any graph without loops. Built on
+product states, for tensor networks on any graph without loops, and for matrix product states
+augmented by Clifford circuits. Built on
 [ITensors.jl](https://itensor.github.io/ITensors.jl/stable/) and
 [ITensorMPS.jl](https://itensor.github.io/ITensorMPS.jl/stable/).
 
@@ -56,6 +57,10 @@ TenNetLib.jl requires Julia 1.10 or later. Its source code is on
    From one call of `dmrg2` down to a single local update. User-defined environments work
    with `StateEnvs` and everything built on it (`dmrg!`, `TDVPEngine`, the sweeps and the
    local updates); user-defined solvers work with the sweeps and the local updates.
+ - **[Clifford-augmented MPS](camps/overview.md)**
+   An MPS together with a circuit of Clifford gates that carries part of the entanglement,
+   so that the MPS needs a smaller bond dimension: ground states, time evolution and
+   measurements. Experimental.
 
 ## Example
 
@@ -108,7 +113,28 @@ The same ground state on a binary tree tensor network is computed in the tutoria
 Both work with quantum numbers, add the Jordan-Wigner strings of fermionic operators
 automatically, accept user-defined environments and solvers, and can apply the terms of a
 `CouplingModel` in parallel over threads. The functions of both are compared in
-[MPS and loop-free networks side by side](howto/side_by_side.md).
+[MPS and loop-free networks side by side](advanced/side_by_side.md).
+
+## Clifford-augmented MPS
+
+Some of the entanglement of a quantum state is of a simple kind: the kind a circuit of
+Clifford gates creates. A Clifford-augmented MPS (CAMPS) keeps that part in a circuit $C$ of
+two-site Clifford gates, and the rest in an MPS $|\phi\rangle$:
+$|\Psi\rangle = C^\dagger |\phi\rangle$. Since Clifford gates turn Pauli strings into
+Pauli strings, every operator can be moved through the circuit exactly, and all calculations
+are done with the MPS part, which needs a smaller bond dimension than an MPS of the state
+itself.
+
+TenNetLib.jl finds ground states with Clifford-augmented DMRG, evolves states in time, turns
+any MPS into a CAMPS, and measures, applies operators and computes overlaps through the
+circuit. The feature is still experimental. Start with the
+[overview of Clifford-augmented MPS](camps/overview.md), which leads on to two tutorials and
+the how-to guides.
+
+```julia
+energy, phi, circuit = clifford_dmrg(psi0, os, params; clifford_startdim = 32)
+sz = measure(Float64, circuit, phi, "Sz")     # measured through the circuit
+```
 
 ## Citing
 
