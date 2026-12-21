@@ -7,7 +7,8 @@ and do not repeat what those explain.
 !!! info "Assumes"
     The chain of the tutorial [DMRG with MPS](../tutorials/dmrg.md): `N`, the number of sites;
     `sites`, the site indices; `H`, the Hamiltonian as an `MPO`; `psi0`, an initial MPS;
-    `params`, a `DMRGParams`; `psi`, a converged ground state; and `dt`, a time step.
+    `params`, a `DMRGParams`; `psi`, a converged ground state. For time evolution, also `dt`,
+    the time step of the tutorial [Time evolution with TDVP](../tutorials/tdvp.md).
 
 ## Finding excited states
 

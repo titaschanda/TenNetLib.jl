@@ -167,7 +167,9 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
                 flush(stdout)
             end
             if nsite == 1 && bond == 1
-                energy, _, _ = update_position!(sysenv, solver, bond, nsite, "right"; kwargs...)
+                # The last update of the sweep: its energy is recorded in `swdata`
+                energy, _, _ = _update_position!(sysenv, solver, bond, nsite, "right";
+                                                 calc_energy = true, kwargs...)
             end
         end
     end

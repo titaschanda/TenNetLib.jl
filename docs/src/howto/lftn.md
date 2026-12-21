@@ -10,7 +10,8 @@ explain.
     [DMRG on loop-free networks](../tutorials/lftn_dmrg.md): `N`, the number of sites;
     `sites`, the site indices; `os`, the `OpStrings` of the Hamiltonian; `H`, the
     Hamiltonian as a `BTTNO`; `psi0`, an initial network; `params`, a `DMRGParams`; `psi`, a
-    converged ground state; and `dt`, a time step.
+    converged ground state. For time evolution, also `dt`, the time step of the tutorial
+    [Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).
 
 ## Running DMRG on another graph
 
