@@ -1,0 +1,44 @@
+name: Docs for a tag
+
+# Builds and deploys the documentation of an existing version tag by hand, as the push of that
+# tag would: Actions -> "Docs for a tag" -> Run workflow, from `main`, with the tag (e.g.
+# v1.0.1). Useful when the push of the tag started no workflow (e.g. its commit carries
+# "[skip ci]", or the tag was created with GITHUB_TOKEN). The workflow runs from `main`, so it
+# works for tags created before it existed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version tag whose documentation is built and deployed, e.g. v1.0.1'
+        required: true
+        type: string
+
+jobs:
+  build:
+    permissions:
+      contents: write
+      statuses: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: julia-actions/setup-julia@v1
+        with:
+          version: '1'
+      - name: Install dependencies
+        run: julia --project=docs/ -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
+      - name: Build and deploy as the push of the tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DOCS_TAG: ${{ inputs.tag }}
+        # Documenter decides what to deploy from GITHUB_EVENT_NAME and GITHUB_REF, which are
+        # set here inside the Julia process only
+        run: |
+          julia --project=docs/ -e '
+            tag = ENV["DOCS_TAG"]
+            occursin(r"^v[0-9]+\.[0-9]+\.[0-9]+$", tag) || error("Not a version tag: $tag")
+            ENV["GITHUB_EVENT_NAME"] = "push"
+            ENV["GITHUB_REF"] = "refs/tags/" * tag
+            include("docs/make.jl")'
