@@ -1,0 +1,32 @@
+% One stage k of `vumps!`: growth, up to n_B iterations (growing after each while possible),
+% one truncation, and a round of up to n_R iterations if the truncation removed states. The run
+% ends after the last stage, or earlier when the round converged and every bond is cut.
+\begin{tikzpicture}[node distance = 0.55cm and 0.7cm,
+  box/.style = {draw, line width = 0.8pt, rounded corners = 2pt, align = center, font = \small,
+                inner sep = 3pt, fill = tngreen!15},
+  dec/.style = {draw, line width = 0.8pt, diamond, aspect = 2.4, align = center,
+                font = \small, inner sep = 1.5pt, fill = tnorange!20},
+  term/.style = {draw, line width = 0.8pt, rounded corners = 6pt, align = center,
+                 font = \small, inner sep = 3pt, fill = tnblue!20},
+  arr/.style = {-{Stealth[length = 2mm]}, line width = 0.8pt}]
+  \node[box] (g) {growth toward \texttt{maxdim[k]}};
+  \node[box, below = of g] (it) {at most $n_B$ iterations\\(grow after each while possible)};
+  \node[dec, below = of it] (cv) {converged?};
+  \node[box, below = of cv] (tr) {truncate every bond\\(\texttt{cutoff[k]}, \texttt{maxdim[k]})};
+  \node[dec, below = of tr] (rm) {removed?};
+  \node[box, below = of rm] (rd) {round: at most $n_R$ iterations};
+  \node[dec, below = of rd] (st) {converged and\\every bond cut?};
+  \node[term, right = 2.2cm of rm] (nx) {next stage};
+  \node[term, below = of st] (sp) {stop the run};
+  \draw[arr] (g) -- (it);
+  \draw[arr] (it) -- (cv);
+  \draw[arr] (cv) -- (tr);
+  \draw[arr] (tr) -- (rm);
+  \draw[arr] (rm) -- node[right, font = \scriptsize] {yes} (rd);
+  \draw[arr] (rd) -- (st);
+  \draw[arr] (rm) -- node[above, font = \scriptsize] {no} (nx);
+  \draw[arr] (st) -- node[right, font = \scriptsize] {yes} (sp);
+  \draw[arr] (st.east) -| node[pos = 0.25, above, font = \scriptsize] {no} (nx.south);
+  \node[font = \scriptsize, align = left, anchor = west] at ($(cv.east) + (0.2, 0)$)
+    {both answers lead to the truncation;\\the answer selects the warnings};
+\end{tikzpicture}

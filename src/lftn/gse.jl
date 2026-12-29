@@ -26,8 +26,10 @@ can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment that defines
    [`applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)`](@ref)).
  - `extension_applyH_cache_operator::Bool = true`: Only for the environment of a
    `CouplingModel`: whether the environment keeps that operator for the next expansions.
- - `extension_applyH_oversample::Int = 10`: Not used; accepted for compatibility with MPS.
- - `extension_cutoff::Float64 = 1E-7`: The largest total weight of the Krylov vectors that may
+ - `extension_applyH_oversample::Int = 10`,
+   `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: Not used; accepted for
+   compatibility with MPS.
+ - `extension_cutoff::Float64 = 1e-7`: The largest total weight of the Krylov vectors that may
    be left out at each link. It is at least the rounding level, `Float64_threshold()` times
    the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: The largest number of states added to each link.
@@ -53,7 +55,7 @@ function krylov_extend!(psi::AbstractLFTN, H; kwargs...)
                                                     Float64_threshold())
     extension_applyH_cache_operator::Bool = get(kwargs, :extension_applyH_cache_operator, true)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
-                                    1E-7)
+                                    1e-7)
     extension_maxdim::Int = get(kwargs, :extension_maxdim, typemax(Int))
 
     if extension_maxdim < 0
@@ -113,7 +115,7 @@ function krylov_extend!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}; kwargs...)::No
     extension_applyH_maxdim::Int = get(kwargs, :extension_applyH_maxdim,
                                        maxlinkdim(sysenv.psi) + 2)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
-                                    1E-7)
+                                    1e-7)
     extension_maxdim::Int = get(kwargs, :extension_maxdim, typemax(Int))
 
     kr_time = @elapsed begin
@@ -125,16 +127,16 @@ function krylov_extend!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}; kwargs...)::No
     end
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
-    if (outputlevel > 0)
-        println("-----------------------------------------------------------------------------------")
+    if outputlevel > 0
+        println(_rule)
         println("Global Subspace Expansion: KrylovDim=$extension_krylovdim, ",
-                "applyH Cutoff=$(round(extension_applyH_cutoff, sigdigits=2)), ",
+                "applyH Cutoff=$(_sci(extension_applyH_cutoff)), ",
                 "applyH MaxDim=$extension_applyH_maxdim")
 
-        println("Global Subspace Expansion: Cutoff=$(round(extension_cutoff, sigdigits=2)), ",
+        println("Global Subspace Expansion: Cutoff=$(_sci(extension_cutoff)), ",
                 "MaxAdded=$(extension_maxdim == typemax(Int) ? "none" : extension_maxdim), ",
-                "MaxLinkDim=$(maxlinkdim(sysenv.psi)), Time=$(round(kr_time, digits=3))")
-        println("-----------------------------------------------------------------------------------")
+                "MaxLinkDim=$(maxlinkdim(sysenv.psi)), Time=$(round(kr_time, digits = 3))")
+        println(_rule)
         flush(stdout)
     end
 
@@ -152,7 +154,7 @@ _gse_operator(psi::AbstractLFTN, H::CouplingModel, operator_cutoff::Float64, cac
 
 _gse_operator(psi::AbstractLFTN, P::LFTNProjCouplingModel, operator_cutoff::Float64,
               cache::Bool) =
-                  _operator_of("krylov_extend!", psi, P, operator_cutoff; cache_operator = cache)
+    _operator_of("krylov_extend!", psi, P, operator_cutoff; cache_operator = cache)
 
 _gse_operator(psi::AbstractLFTN, H::AbstractLFTNO, operator_cutoff::Float64, cache::Bool) = H
 
@@ -243,7 +245,8 @@ function _krylov_addbasis!(psi::AbstractLFTN, phis::Vector{<:AbstractLFTN},
     for phi in phis
         if siteinds(phi) != siteinds(psi) || phi.graph != psi.graph ||
             phi.nodesites != psi.nodesites
-            error("`krylov_extend!()`: The Krylov vectors must have the structure of the network !!")
+            error("`krylov_extend!()`: The Krylov vectors must have the structure of the " *
+                  "network !!")
         end
         _check_same_qns("krylov_extend!", psi, phi)
         _match_qnind!(phi, psi, "krylov_extend!")

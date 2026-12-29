@@ -560,7 +560,7 @@ function _orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)::Float64
 
     truncerr = 0.0
     if full || !hasnode(psi, orthocenter(psi))
-        bfs_path = nodes_from_bfs(psi.graph, node; reverse=true)
+        bfs_path = nodes_from_bfs(psi.graph, node; reverse = true)
         for ii = 1 : length(bfs_path)-1
             nextnode = nextnode_in_path(psi.graph, bfs_path[ii], node)
             err = _move_center_to_next!(psi, bfs_path[ii], nextnode;

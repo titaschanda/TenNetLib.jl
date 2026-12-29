@@ -346,3 +346,237 @@ end
 linkdims_of(x::Union{AbstractLFTN, AbstractLFTNO})::Vector{Int} =
     sort([dim(commonind(x.tensors[a], x.tensors[b])) for a in x.graph.nodes for b in x.graph[a]
           if a < b])
+
+#################################################################################
+# Unit-cell (infinite) MPS: exact energies per site, models (each term once, with its first
+# site in the cell), cells of tensors, and values computed by brute force
+
+# Transverse-field Ising chain H = -sum Z Z - h sum X (Pauli matrices)
+function ising_energy(h; n = 200_000)
+    ks = range(-pi, pi; length = n + 1)[1 : n]
+    return -sum(k -> sqrt(1 + h^2 + 2 * h * cos(k)), ks) / n
+end
+
+# Bessel functions from their integral representation (trapezoid rule on a periodic integrand)
+function besselj_int(n, x; M = 400)
+    tau = range(0, pi; length = M + 1)
+    f = [cos(n * t - x * sin(t)) for t in tau]
+    return (sum(f) - (f[1] + f[end]) / 2) / M
+end
+
+# Lieb-Wu: Hubbard chain at half filling (t = 1), U > 0
+function lieb_wu(U; wmax = 60.0, M = 60_000)
+    h = wmax / M
+    s = 0.0
+    for j = 1 : M
+        w = (j - 0.5) * h
+        s += besselj_int(0, w) * besselj_int(1, w) / (w * (1 + exp(w * U / 2)))
+    end
+    return -4 * s * h
+end
+
+function ising_os(L, h)
+    os = OpStrings()
+    for j = 1 : L
+        os += -1.0, "Z" => j, "Z" => j + 1
+        os += -h, "X" => j
+    end
+    return os
+end
+
+# Ising with the Sz parity conserved: -sum 4 Sx Sx - 2h sum Sz (the spectrum of ising_os)
+function ising_parity_os(L, h)
+    os = OpStrings()
+    for j = 1 : L
+        os += -4.0, "Sx" => j, "Sx" => j + 1
+        os += -2.0 * h, "Sz" => j
+    end
+    return os
+end
+
+function heisenberg_os(L; J = [1.0], field = 0.0)
+    os = OpStrings()
+    for j = 1 : L, (r, Jr) in enumerate(J)
+        os += Jr, "Sz" => j, "Sz" => j + r
+        os += 0.5 * Jr, "S+" => j, "S-" => j + r
+        os += 0.5 * Jr, "S-" => j, "S+" => j + r
+    end
+    field != 0 && for j = 1 : L
+        os += (field, "Sz" => j)
+    end
+    return os
+end
+
+# XX chain: sum (Sx Sx + Sy Sy); e = -1/pi
+function xx_os(L)
+    os = OpStrings()
+    for j = 1 : L
+        os += 0.5, "S+" => j, "S-" => j + 1
+        os += 0.5, "S-" => j, "S+" => j + 1
+    end
+    return os
+end
+
+# AKLT: sum S.S + (S.S)^2 / 3 (S = 1); e = -2/3, an exact MPS of bond dimension 2
+function aklt_os(L)
+    pair = [(1.0, "Sz", "Sz"), (0.5, "S+", "S-"), (0.5, "S-", "S+")]
+    os = OpStrings()
+    for j = 1 : L
+        for (c, a, b) in pair
+            os += c, a => j, b => j + 1
+        end
+        for (c1, a1, b1) in pair, (c2, a2, b2) in pair
+            os += c1 * c2 / 3, a1 => j, a2 => j, b1 => j + 1, b2 => j + 1
+        end
+    end
+    return os
+end
+
+function hubbard_os(L, t, U)
+    os = OpStrings()
+    for j = 1 : L, (r, tr) in enumerate(t), s in ("up", "dn")
+        tr == 0 && continue
+        os += -tr, "Cdag$s" => j, "C$s" => j + r
+        os += -tr, "Cdag$s" => j + r, "C$s" => j
+    end
+    U != 0 && for j = 1 : L
+        os += (U, "Nupdn" => j)
+    end
+    return os
+end
+
+# A random cell of tensors with the given link spaces (`nothing`: dense, dimension `chi`)
+function random_cell(sites, linkspaces, chi, elt)
+    L = length(sites)
+    links = [isnothing(linkspaces) ? Index(chi; tags = "Link,c=1,l=$ii") :
+             Index(linkspaces[ii]; tags = "Link,c=1,l=$ii") for ii = 1 : L]
+    A = ITensor[]
+    for ii = 1 : L
+        lprev = ii == 1 ? TNL._translate_cell(links[L], -1) : links[ii - 1]
+        push!(A, random_itensor(elt, lprev, sites[ii], dag(links[ii])))
+    end
+    return CellVector(A)
+end
+
+# Link spaces of an irreducible random Sz cell: sectors spaced by the step of the site charges
+function sz_linkspaces(sites, states; width = 2, mult = 2)
+    L = length(sites)
+    acc = cumsum([ITensors.val(flux(state(sites[ii], states[ii])), "Sz") for ii = 1 : L])
+    q1 = [first(p) for p in space(sites[1])]
+    step = abs(ITensors.val(q1[1] - q1[2], "Sz"))
+    return [[QN("Sz", acc[ii] + d * step) => mult for d in -width : width] for ii = 1 : L]
+end
+
+# The AKLT state (S = 1), cell of L sites; with Sz conserved the links carry Sz = +-1/2
+# (the transposed matrices, i.e. the reflected state, which is again the AKLT state)
+function aklt_cell(sites)
+    L = length(sites)
+    qn = hasqns(sites[1])
+    links = [qn ? Index([QN("Sz", 1) => 1, QN("Sz", -1) => 1]; tags = "Link,c=1,l=$ii") :
+             Index(2; tags = "Link,c=1,l=$ii") for ii = 1 : L]
+    sp = [0 1; 0 0]; sm = [0 0; 1 0]; sz = [1 0; 0 -1]
+    mats = qn ? Dict(1 => sqrt(2 / 3) * sm, 2 => -sqrt(1 / 3) * sz, 3 => -sqrt(2 / 3) * sp) :
+                Dict(1 => sqrt(2 / 3) * sp, 2 => -sqrt(1 / 3) * sz, 3 => -sqrt(2 / 3) * sm)
+    A = ITensor[]
+    for ii = 1 : L
+        lprev = ii == 1 ? TNL._translate_cell(links[L], -1) : links[ii - 1]
+        T = ITensor(Float64, lprev, sites[ii], dag(links[ii]))
+        for k = 1 : 3, a = 1 : 2, b = 1 : 2
+            v = mats[k][a, b]
+            v != 0 && (T[lprev => a, sites[ii] => k, dag(links[ii]) => b] = v)
+        end
+        push!(A, T)
+    end
+    return CellVector(A)
+end
+
+# <psi| ops |psi> for operators on sites of the infinite chain, from C[j1-1] AR[j1] ... AR[jk]
+function expect_ops(psi, ops)
+    L = length(psi)
+    j1 = minimum(x -> x.second, ops)
+    jk = maximum(x -> x.second, ops)
+    opat = Dict{Int, String}()
+    for (name, n) in ops
+        opat[n] = haskey(opat, n) ? opat[n] * " * " * name : name
+    end
+    C = psi.C[j1 - 1]
+    r = only(commoninds(C, psi.AR[j1]))
+    E = C * prime(dag(C), r)
+    for n = j1 : jk
+        A = psi.AR[n]
+        s = TNL._translate_cell(psi.sites[mod1(n, L)], fld1(n, L) - 1)
+        lft = only(commoninds(A, psi.AR[n - 1]))
+        rgt = only(commoninds(A, psi.AR[n + 1]))
+        links = n == jk ? (lft,) : (lft, rgt)
+        if haskey(opat, n)
+            E = E * A * op(opat[n], s) * prime(dag(A), (links..., s))
+        else
+            E = E * A * prime(dag(A), links)
+        end
+    end
+    return scalar(E)
+end
+
+# Energy per cell of a bosonic `os` (no Jordan-Wigner strings) by brute force
+energy_per_cell(psi, os) = sum(t -> t.coeff * expect_ops(psi, t.ops), os)
+
+# The same for fermionic terms: each term with its Jordan-Wigner strings (`bosonize`, on the
+# sites of the chain taken modulo L)
+function energy_per_cell_fermions(psi, os)
+    L = length(psi)
+    e = zero(ComplexF64)
+    for term in os
+        ext = [psi.sites[mod1(n, L)] for n = 1 : maximum(x -> x.second, term.ops)]
+        b = bosonize(term, ext)
+        e += b.coeff * expect_ops(psi, b.ops)
+    end
+    return e
+end
+
+# The window of sites 1..n of an infinite MPO, from the identity channel on the left to the
+# complete channel on the right: the sum of the terms inside the window
+function window_operator(H::UnitCellMPO, n::Int)
+    L = length(H)
+    w0 = dag(TNL._held(H.W[1], only(commoninds(H.W[1], H.W[0]))))
+    T = onehot(w0 => H.idpos[L])
+    for k = 1 : n
+        T *= H.W[k]
+    end
+    wn = only(commoninds(H.W[n], H.W[n + 1]))
+    return T * onehot(dag(wn) => H.cpos[mod1(n, L)])
+end
+
+# The same from a finite MPO of the translated terms inside the window
+function window_reference(os, sites, n::Int)
+    L = length(sites)
+    wsites = [TNL._translate_cell(sites[mod1(m, L)], fld1(m, L) - 1) for m = 1 : n]
+    osw = OpStrings()
+    for term in os, k = 0 : n
+        ops = [name => j + k * L for (name, j) in term.ops]
+        all(x -> 1 <= x.second <= n, ops) && push!(osw, OpString(ComplexF64(term.coeff), ops))
+    end
+    return prod(MPO(osw, wsites))
+end
+
+# ‖A' A - 1‖ on the link `l` of a canonical tensor
+function isometry_error(A::ITensor, l::Index)
+    T = A * prime(dag(A), l)
+    li = only(commoninds(T, A))
+    return norm(T - denseblocks(delta(li, dag(li)')))
+end
+
+# Largest isometry errors of the AL (right link) and AR (left link) of a state
+function canonical_errors(psi)
+    errL = maximum(ii -> isometry_error(psi.AL[ii], TNL._shared_ind("t", psi.AL[ii], psi.C[ii])),
+                   1 : length(psi))
+    errR = maximum(ii -> isometry_error(psi.AR[ii], TNL._shared_ind("t", psi.AR[ii],
+                                                                     psi.AR[ii - 1])),
+                   1 : length(psi))
+    return max(errL, errR)
+end
+
+# `f()` with the warnings and other messages on stderr discarded
+noerr(f) = redirect_stderr(f, devnull)
+
+# The energy per site and the Galerkin error of the state of `sysenv`
+final(sysenv) = (sysenv.energy / length(sysenv.psi), galerkin_error(sysenv))

@@ -1,0 +1,16 @@
+% A finite MPS of N sites: one tensor A_j for each site j, joined by links whose dimension is
+% the bond dimension. The physical legs s_j point down.
+\begin{tikzpicture}[x = 1cm, y = 1cm]
+  \foreach \k/\x/\lab in {1/0/{A_1}, 2/1.35/{A_2}, 3/2.7/{A_3}, 4/4.75/{A_{N-1}}, 5/6.1/{A_N}} {
+    \node[tensor, minimum size = 9mm] (a\k) at (\x, 0) {$\lab$};
+  }
+  \foreach \k/\lab in {1/{s_1}, 2/{s_2}, 3/{s_3}, 4/{s_{N-1}}, 5/{s_N}} {
+    \draw[leg] (a\k) -- ++(0, -0.85) node[below, sitelabel] {$\lab$};
+  }
+  \draw[bond] (a1) -- (a2);
+  \draw[bond] (a2) -- (a3);
+  \draw[bond] (a3) -- (3.4, 0);
+  \draw[bond] (4.05, 0) -- (a4);
+  \node at (3.725, 0) {$\cdots$};
+  \draw[bond] (a4) -- (a5);
+\end{tikzpicture}

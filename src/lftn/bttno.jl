@@ -25,7 +25,7 @@ is the top node `(numlayers, 1)`. Apart from that, it is built as an `LFTNO`.
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient
    matrix of each link: the discarded singular values ``\\sigma_k`` satisfy
-   ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff} \\sum_{\\mathrm{all}} \\sigma_k^2``.
+   ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff} \\sum_k \\sigma_k^2``.
  - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each link.
 
 #### Example:

@@ -15,7 +15,9 @@ const _Float64_threshold = Ref{Float64}(1e-15)
 
 Returns the threshold below which a floating-point number is treated as zero, e.g., the
 default `cutoff` (default `1e-15`). `Float64_threshold(threshold)` sets a new value. The
-default `solver_tol` of `eig_solver` is `1000 * Float64_threshold()`, so it changes too.
+tolerances at the level of rounding errors are multiples of it and change with it (e.g.,
+`100 * Float64_threshold()`, below which a noise counts as zero); larger tolerances, such as
+`solver_tol`, are fixed numbers.
 """
 Float64_threshold() = _Float64_threshold[]
 

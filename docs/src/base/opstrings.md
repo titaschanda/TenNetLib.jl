@@ -3,7 +3,7 @@
 An `OpStrings` is a sum of terms. Each term is an [`OpString`](@ref), a coefficient times a
 product of operators on sites. `OpStrings` plays the role of `OpSum` of ITensorMPS, and is
 converted to an `MPO`, a `CouplingModel`, an `LFTNO` or a `BTTNO`. Terms are added with
-`os += ...`; see [Writing Hamiltonians](../howto/operators.md).
+`os += ...`; see [Writing Hamiltonians](../start/hamiltonians.md).
 
 Some functions below, such as `coefficient` and `add!`, extend functions of ITensors or
 ITensorMPS; their headers show the module in which the function is defined.
@@ -35,7 +35,7 @@ Base.isless(opstr1::OpString{T1}, opstr2::OpString{T2}) where {T1 <: Number, T2 
 
 The conversion of an `OpStrings` (to an `MPO`, a `CouplingModel`, an `LFTNO` or a `BTTNO`) and
 `measure` with operator pairs add the Jordan-Wigner strings of fermionic operators
-automatically, with the functions below. See the [tutorial](../tutorials/fermions.md).
+automatically, with the functions below. See the [tutorial](../mps/tutorial_fermions.md).
 
 ```@docs
 bosonize(oppair::Vector{Pair{String, Int}},sites::Vector{Index{T}}) where T

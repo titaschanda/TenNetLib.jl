@@ -82,8 +82,7 @@ Performs a full sweep (left-to-right and right-to-left) with `solver`.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
-   `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -132,8 +131,8 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
     N = length(sysenv)
     lasteigs = Vector{Vector{Float64}}(undef, N-1)
 
-    if (outputlevel > 1)
-        @printf("###################################################################################\n")
+    if outputlevel > 1
+        println(_heavy_rule)
         flush(stdout)
     end
 
@@ -143,9 +142,9 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
             energy, err, _ = _update_position!(sysenv, solver, bond, nsite, "left";
                                                calc_energy = outputlevel > 1, kwargs...)
             maxtruncerr = max(err, maxtruncerr)
-            if (outputlevel > 1)
-                println("At left sweep $sweep bond $bond => Energy $energy, ",
-                        "Err $(round(err, sigdigits=2))")
+            if outputlevel > 1
+                println("At left sweep $sweep bond $bond => E=$energy, ",
+                        "Err=$(_sci(err))")
                 flush(stdout)
             end
             if nsite == 1 && bond == N-1
@@ -163,9 +162,9 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
             lasteigs[bond] = eigs
             #
             maxtruncerr = max(err, maxtruncerr)
-            if (outputlevel > 1)
-                println("At right sweep $sweep bond $bond => Energy $energy, ",
-                        "Err $(round(err, sigdigits=2))")
+            if outputlevel > 1
+                println("At right sweep $sweep bond $bond => E=$energy, ",
+                        "Err=$(_sci(err))")
                 flush(stdout)
             end
             if nsite == 1 && bond == 1
@@ -184,7 +183,7 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
     push!(swdata.maxtruncerr, maxtruncerr)
     swdata.lasteigs = lasteigs
 
-    if (swdata.sweepcount > 1)
+    if swdata.sweepcount > 1
         enerr = swdata.energy[end] - swdata.energy[end-1]
         enterr = swdata.entropy[end] - swdata.entropy[end-1]
     else
@@ -192,27 +191,27 @@ function fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, nsite::Int, swdata::Sw
         enterr = NaN
     end
 
-    if (outputlevel > 0)
-        println("-----------------------------------------------------------------------------------")
+    if outputlevel > 0
+        println(_rule)
         println("At sweep $(swdata.sweepcount) => ",
                 "E=$(swdata.energy[end]), ",
                 "S=$(swdata.entropy[end]), ",
                 "MaxLinkDim=$(swdata.maxchi[end]), ",
-                "Noise=$(round(noise, sigdigits=2))")
+                "Noise=$(_sci(noise))")
 
         println("At sweep $(swdata.sweepcount) => ",
                 "ΔE=$(enerr), ",
                 "ΔS=$(enterr), ",
-                "MaxErr=$(round(maxtruncerr, sigdigits=2)), ",
-                "Time=$(round(sw_time, digits=3))")
+                "MaxErr=$(_sci(maxtruncerr)), ",
+                "Time=$(round(sw_time, digits = 3))")
 
-        println("-----------------------------------------------------------------------------------")
+        println(_rule)
         flush(stdout)
     end
 
 
-    if (outputlevel > 1)
-        println("###################################################################################")
+    if outputlevel > 1
+        println(_heavy_rule)
         flush(stdout)
     end
 
@@ -270,7 +269,7 @@ two-site sweep is performed.
    every update.
  - `dynamic_threshold::Float64 = cutoff`: Threshold for the choice between single-site and
    two-site updates when `time_step` is given.
- - `eigthreshold::Float64 = 1E-12`: Threshold for the choice between single-site and
+ - `eigthreshold::Float64 = 1e-12`: Threshold for the choice between single-site and
    two-site updates when `time_step = nothing`.
  - `extendat::Union{Nothing, Int} = nothing`: With `nothing`, Global Subspace Expansion is
    performed only at the first sweep; with a positive integer, also at every `extendat`-th
@@ -281,8 +280,7 @@ two-site sweep is performed.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
-   `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -302,7 +300,10 @@ See the documentation of KrylovKit.jl.
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
+ - `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: `sketch_cutoff` of
+   `applyH` for `CouplingModel` and `Vector{MPO}`, the cutoff of the SVDs that build its
+   basis. Not used for a single `MPO` or a user-defined environment.
+ - `extension_cutoff::Float64 = 1e-7`: Cutoff for the basis extension step in GSE: the
    largest total weight of the Krylov vectors that may be left out at each bond. It is
    at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
@@ -326,7 +327,7 @@ See the documentation of KrylovKit.jl.
     end
 """
 function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData;
-                            eigthreshold::Float64 = 1E-12,
+                            eigthreshold::Float64 = 1e-12,
                             extendat::Union{Nothing, Int} = nothing,
                             kwargs...)::NamedTuple{(:energy_change, :entropy_change)}
 
@@ -345,22 +346,22 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
     reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
 
     # Any nonzero noise: a negative one would also skip the backward step
-    if abs(noise) >= 100 * Float64_threshold() && reverse_step
+    if !_noiseless(noise) && reverse_step
         error("`dynamic_fullsweep!()`: `noise` must be zero with `reverse_step = true` !!")
     end
 
     # Global Subspace Expansion followed by a single-site sweep without cutoff
     if extendat != -1 && (swdata.sweepcount == 0 ||
                           (!isnothing(extendat) && (swdata.sweepcount+1) % extendat == 0))
+        # The options of the sweep: without those of the dynamic sweeps and of the expansion
+        sweepkwargs = _without_options(kwargs, (_dynamic_options..., _gse_options...))
         if _has_applyH(sysenv.PH)
             # Options of a user-defined solver are not options of `krylov_extend!`
             krylov_extend!(sysenv; filter(x -> first(x) in _mps_options, collect(kwargs))...)
-            return fullsweep!(sysenv, solver, 1, swdata;
-                              _without_options(kwargs, (_dynamic_options..., _gse_options...))...,
-                              cutoff = 0.0, noise = 0.0)
+            return fullsweep!(sysenv, solver, 1, swdata; sweepkwargs..., cutoff = 0.0,
+                              noise = 0.0)
         else
-            return fullsweep!(sysenv, solver, 2, swdata;
-                              _without_options(kwargs, (_dynamic_options..., _gse_options...))...)
+            return fullsweep!(sysenv, solver, 2, swdata; sweepkwargs...)
         end
     end
 
@@ -384,8 +385,8 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
     # halfsweep has (has not) grown the bond, `0` otherwise
     grown = zeros(Int, N-1)
 
-    if (outputlevel > 1)
-        @printf("###################################################################################\n")
+    if outputlevel > 1
+        println(_heavy_rule)
         flush(stdout)
     end
 
@@ -406,7 +407,7 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
     push!(swdata.entropy, _entropy(mideigs / sum(mideigs)))
     push!(swdata.maxtruncerr, maxtruncerr)
 
-    if (swdata.sweepcount > 1)
+    if swdata.sweepcount > 1
         enerr = swdata.energy[end] - swdata.energy[end-1]
         enterr = swdata.entropy[end] - swdata.entropy[end-1]
     else
@@ -414,26 +415,26 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
         enterr = NaN
     end
 
-    if (outputlevel > 0)
-        println("-----------------------------------------------------------------------------------")
+    if outputlevel > 0
+        println(_rule)
         println("At sweep $(swdata.sweepcount) => ",
                 "E=$(swdata.energy[end]), ",
                 "S=$(swdata.entropy[end]), ",
                 "MaxLinkDim=$(swdata.maxchi[end]), ",
-                "Noise=$(round(noise, sigdigits=2))")
+                "Noise=$(_sci(noise))")
         println("At sweep $(swdata.sweepcount) => ",
                 "ΔE=$(enerr), ",
                 "ΔS=$(enterr), ",
-                "MaxErr=$(round(maxtruncerr, sigdigits=2)), ",
-                "Time=$(round(sw_time, digits=3))")
+                "MaxErr=$(_sci(maxtruncerr)), ",
+                "Time=$(round(sw_time, digits = 3))")
 
-        println("-----------------------------------------------------------------------------------")
+        println(_rule)
         flush(stdout)
     end
 
 
-    if (outputlevel > 1)
-        println("###################################################################################")
+    if outputlevel > 1
+        println(_heavy_rule)
         flush(stdout)
     end
 
@@ -444,7 +445,8 @@ end
 
 # One halfsweep of `dynamic_fullsweep!`, left-to-right for `ortho = "left"`. Sets
 # `swdata.lasteigs` and returns the last energy and the largest truncation error.
-function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData, ortho::String,
+function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepData,
+                             ortho::String,
                              grown::Vector{Int},
                              eigthreshold::Float64,
                              dynamic_threshold::Float64;
@@ -496,7 +498,8 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
                 energy, err, eigs = _update_position!(sysenv, solver, bond, nsite, ortho;
                                                       calc_energy, kwargs...)
             end
-            ortho == "left" && (grown[bond] = _has_grown(eigs, olddim, dynamic_threshold) ? 1 : -1)
+            ortho == "left" &&
+                (grown[bond] = _has_grown(eigs, olddim, dynamic_threshold) ? 1 : -1)
         else
             site = ortho == "left" ? bond : bond + 1
             energy, err, eigs = _update_position!(sysenv, solver, site, nsite, ortho;
@@ -505,10 +508,10 @@ function _dynamic_halfsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::Sweep
 
         lasteigs[bond] = eigs
         maxtruncerr = max(err, maxtruncerr)
-        if (outputlevel > 1)
+        if outputlevel > 1
             # The sweep is counted in `swdata` only when it completes
-            println("At $ortho sweep $(swdata.sweepcount + 1) bond $bond => Energy $energy, ",
-                    "Err $(round(err, sigdigits=2)), nsite $nsite")
+            println("At $ortho sweep $(swdata.sweepcount + 1) bond $bond => E=$energy, ",
+                    "Err=$(_sci(err)), nsite=$nsite")
             flush(stdout)
         end
 
@@ -528,7 +531,8 @@ end
 
 # Chooses between single-site (`1`) and two-site (`2`) update at `bond` in
 # `dynamic_fullsweep!`.
-function _dynamic_nsite(sysenv::StateEnvs{<:ProjEnv}, swdata::SweepData, bond::Int, ortho::String,
+function _dynamic_nsite(sysenv::StateEnvs{<:ProjEnv}, swdata::SweepData, bond::Int,
+                        ortho::String,
                         grown::Vector{Int},
                         eigthreshold::Float64,
                         dynamic_threshold::Float64;
@@ -575,7 +579,10 @@ any environment that defines `applyH`.
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
+ - `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: `sketch_cutoff` of
+   `applyH` for `CouplingModel` and `Vector{MPO}`, the cutoff of the SVDs that build its
+   basis. Not used for a single `MPO` or a user-defined environment.
+ - `extension_cutoff::Float64 = 1e-7`: Cutoff for the basis extension step in GSE: the
    largest total weight of the Krylov vectors that may be left out at each bond. It is
    at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond. The
@@ -599,8 +606,10 @@ function krylov_extend!(psi::MPS, H; kwargs...)
     extension_applyH_maxdim::Int = get(kwargs, :extension_applyH_maxdim,
                                        maxlinkdim(psi) + 2)
     extension_applyH_oversample::Int = get(kwargs, :extension_applyH_oversample, 10)
+    extension_applyH_sketch_cutoff::Float64 = get(kwargs, :extension_applyH_sketch_cutoff,
+                                                  Float64_threshold())
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
-                                    1E-7)
+                                    1e-7)
     extension_maxdim::Int = get(kwargs, :extension_maxdim, typemax(Int))
 
     if extension_maxdim < 0
@@ -617,7 +626,8 @@ function krylov_extend!(psi::MPS, H; kwargs...)
         phi = _applyH(P, prev;
                       maxdim = extension_applyH_maxdim,
                       cutoff = extension_applyH_cutoff,
-                      oversample = extension_applyH_oversample)
+                      oversample = extension_applyH_oversample,
+                      sketch_cutoff = extension_applyH_sketch_cutoff)
         # An environment of the user is not checked, but the vectors it returns are
         _check_qns("krylov_extend!", hasqns(psi), hasqns(phi),
                    "the MPS and the result of `applyH`")
@@ -647,7 +657,10 @@ updates (`nsite = 2`).
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
+ - `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: `sketch_cutoff` of
+   `applyH` for `CouplingModel` and `Vector{MPO}`, the cutoff of the SVDs that build its
+   basis. Not used for a single `MPO` or a user-defined environment.
+ - `extension_cutoff::Float64 = 1e-7`: Cutoff for the basis extension step in GSE: the
    largest total weight of the Krylov vectors that may be left out at each bond. It is
    at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
@@ -676,7 +689,7 @@ function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)::Nothing
     extension_applyH_maxdim::Int = get(kwargs, :extension_applyH_maxdim,
                                        maxlinkdim(sysenv.psi) + 2)
     extension_cutoff::Float64 = get(kwargs, :extension_cutoff,
-                                    1E-7)
+                                    1e-7)
     extension_maxdim::Int = get(kwargs, :extension_maxdim, typemax(Int))
 
     kr_time = @elapsed begin
@@ -687,16 +700,16 @@ function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)::Nothing
     end
 
     outputlevel::Int = get(kwargs, :outputlevel, 1)
-    if (outputlevel > 0)
-        println("-----------------------------------------------------------------------------------")
+    if outputlevel > 0
+        println(_rule)
         println("Global Subspace Expansion: KrylovDim=$extension_krylovdim, ",
-                "applyH Cutoff=$(round(extension_applyH_cutoff, sigdigits=2)), ",
+                "applyH Cutoff=$(_sci(extension_applyH_cutoff)), ",
                 "applyH MaxDim=$extension_applyH_maxdim")
 
-        println("Global Subspace Expansion: Cutoff=$(round(extension_cutoff, sigdigits=2)), ",
+        println("Global Subspace Expansion: Cutoff=$(_sci(extension_cutoff)), ",
                 "MaxAdded=$(extension_maxdim == typemax(Int) ? "none" : extension_maxdim), ",
-                "MaxLinkDim=$(maxlinkdim(sysenv.psi)), Time=$(round(kr_time, digits=3))")
-        println("-----------------------------------------------------------------------------------")
+                "MaxLinkDim=$(maxlinkdim(sysenv.psi)), Time=$(round(kr_time, digits = 3))")
+        println(_rule)
         flush(stdout)
     end
 
@@ -704,14 +717,13 @@ function krylov_extend!(sysenv::StateEnvs{<:ProjEnv}; kwargs...)::Nothing
 end
 
 #################################################################################
-"""
-Copied from https://github.com/ITensor/ITensorTDVP.jl/pull/24/files#diff-d7e5dafa1fb67b61b1e780001c8066ef3f01409e70877cd8647d62ab692c1169.
 
-At each bond, at most `extension_maxdim` states are added: the eigenvectors of the projected
-density matrix of the Krylov vectors with the largest eigenvalues, taken over all the QN
-sectors together. The density matrix has trace one, so its eigenvalues are absolute weights,
-and `extension_cutoff` bounds the total weight that is left out.
-"""
+# Adds the basis of the Krylov vectors `phis` to `psi` (adapted from
+# https://github.com/ITensor/ITensorTDVP.jl/pull/24). At each bond, at most `extension_maxdim`
+# states are added: the eigenvectors of the projected density matrix of the Krylov vectors with
+# the largest eigenvalues, taken over all the QN sectors together. The density matrix has trace
+# one, so its eigenvalues are absolute weights, and `extension_cutoff` bounds the total weight
+# that is left out.
 function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float64,
                            extension_maxdim::Int = typemax(Int))::MPS
     N = length(psi)
@@ -723,10 +735,10 @@ function _krylov_addbasis!(psi::MPS, phis::Vector{MPS}, extension_cutoff::Float6
 
     s = siteinds(psi)
 
-    for j in reverse(2:N)
+    for j = N : -1 : 2
         # SVD psi[j] to compute B
         linds = (linkind(psi, j - 1),)
-        _, S, B = svd(psi[j], linds...; righttags="Link,l=$(j-1)")
+        _, S, B = svd(psi[j], linds...; righttags = "Link,l=$(j-1)")
         rinds = uniqueinds(B, S)
         # Weights below the rounding errors of the projection are left out
         cutoff = _gse_cutoff(extension_cutoff, prod(dim, rinds))

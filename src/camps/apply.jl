@@ -34,14 +34,16 @@ end
 # The gate `gate` (an ITensor with the pairs of indices `(s', s)` of some sites of `sites`)
 # as `OpStrings` of Pauli strings: the coefficient of `P` is `Tr(P gate) / 2^n`. Computed
 # without QNs (a Pauli need not have a definite flux).
-function _clifford_gate_opstrings(gate::ITensor, sites::Vector{<:Index}, fname::String)::OpStrings
+function _clifford_gate_opstrings(gate::ITensor, sites::Vector{<:Index},
+                                  fname::String)::OpStrings
     gate = removeqns(gate)
     sites = removeqns.(sites)
     ns = Int[]
     for s in inds(gate; plev = 0)
         n = findfirst(==(s), sites)
         (isnothing(n) || !hasind(gate, prime(s))) &&
-            error("`$fname()`: The gate must have the indices `(s', s)` of sites of the MPS !!")
+            error("`$fname()`: The gate must have the indices `(s', s)` of sites of the " *
+                  "MPS !!")
         push!(ns, n)
     end
     (isempty(ns) || length(inds(gate)) != 2 * length(ns)) &&
@@ -121,7 +123,8 @@ end
 
 function ITensors.apply(gate::ITensor, circuit::CliffordCircuit, phi::MPS; kwargs...)::MPS
     _check_qns("apply", hasqns(gate), hasqns(phi), "the gate and the MPS")
-    return apply(_clifford_gate_opstrings(gate, siteinds(phi), "apply"), circuit, phi; kwargs...)
+    return apply(_clifford_gate_opstrings(gate, siteinds(phi), "apply"), circuit, phi;
+                 kwargs...)
 end
 
 function ITensors.apply(gates::Vector{ITensor}, circuit::CliffordCircuit, phi::MPS;

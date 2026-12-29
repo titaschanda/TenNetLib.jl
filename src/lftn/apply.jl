@@ -6,7 +6,8 @@ function _subtree_dfs!(path::Vector{LFTNNode}, graph::LFTNGraph{LFTNNode},
                        sub::Set{LFTNNode}, node::LFTNNode, parent::LFTNNode)::Nothing
     push!(path, node)
     for nextnode in sort(collect(graph[node]))
-        nextnode != parent && nextnode in sub && _subtree_dfs!(path, graph, sub, nextnode, node)
+        nextnode != parent && nextnode in sub &&
+            _subtree_dfs!(path, graph, sub, nextnode, node)
     end
     return nothing
 end
@@ -129,7 +130,8 @@ function _apply_gate!(psi::AbstractLFTN, o::ITensor;
     end
     for i in inds(o)
         if !(plev(i) in (0, 1)) || !(noprime(i) in psi.sites[ns])
-            error("`apply()`: The gate has the index $i, which is not a site of the network !!")
+            error("`apply()`: The gate has the index $i, which is not a site of the " *
+                  "network !!")
         end
     end
     if length(inds(o)) != 2 * length(ns)
@@ -152,7 +154,8 @@ function _apply_gate!(psi::AbstractLFTN, o::ITensor;
             qold = only(filter(hastags("QN"), inds(psi.tensors[qnode])))
             # The new tensor has zero flux: the charge of an `In` index grows with the flux
             # of the gate, that of an `Out` index falls
-            qn = dir(qold) == ITensors.In ? space(qold)[1].first + fl : space(qold)[1].first - fl
+            qn = dir(qold) == ITensors.In ? space(qold)[1].first + fl :
+                                            space(qold)[1].first - fl
             qnew = Index(qn => 1; tags = "QN", dir = dir(qold))
             G = o * onehot(dag(qold) => 1, qnew => 1)
             append!(get!(gateinds, qnode, Index[]), [dag(qold), qnew])
@@ -308,7 +311,8 @@ function ITensors.product(H::AbstractLFTNO, psi::AbstractLFTN; kwargs...)::Abstr
 
     H = _operator_for("apply", psi, H)
     if siteinds(psi) != siteinds(H) || psi.graph != H.graph || psi.nodesites != H.nodesites
-        error("`apply()`: The network and the operator must have the same structure and sites !!")
+        error("`apply()`: The network and the operator must have the same structure and " *
+              "sites !!")
     end
     if !(alg in ("zipup", "naive"))
         error("`apply()`: Unknown `alg = \"$alg\"`. Use \"zipup\" or \"naive\" !!")

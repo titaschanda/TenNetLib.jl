@@ -21,7 +21,8 @@ StateEnvs(psi::AbstractLFTN, H::CouplingModel) = StateEnvs(psi, LFTNProjCoupling
 
 StateEnvs(psi::AbstractLFTN, H::AbstractLFTNO) = StateEnvs(psi, ProjLFTNO(psi, H))
 
-function StateEnvs(psi::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO, AbstractLFTNProjEnv},
+function StateEnvs(psi::AbstractLFTN,
+                   H::Union{CouplingModel, AbstractLFTNO, AbstractLFTNProjEnv},
                    Ms::Vector{<:AbstractLFTN}; weight::Real)
     _check_weight("StateEnvs", weight)
     return StateEnvs(psi, LFTNProjPenalty(psi, _lftn_projenv(psi, H), Ms; weight = weight))
@@ -79,11 +80,11 @@ function _move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
     !hasnode(sysenv.psi, orthocenter(sysenv.psi)) && invalidate_env!(sysenv.PH)
 
     truncerr = _orthogonalize!(sysenv.psi, node;
-                               normalize=normalize,
-                               maxdim=maxdim,
-                               mindim=mindim,
-                               cutoff=cutoff,
-                               svd_alg=svd_alg)
+                               normalize = normalize,
+                               maxdim = maxdim,
+                               mindim = mindim,
+                               cutoff = cutoff,
+                               svd_alg = svd_alg)
 
     position!(sysenv.PH, sysenv.psi, node)
     return truncerr
@@ -203,7 +204,8 @@ end
 function _replace_env!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, PH::AbstractLFTNProjEnv)
     _check_env_structure("updateH!", PH, sysenv.psi)
     if typeof(PH) != typeof(sysenv.PH)
-        error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
+        error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not " *
+              "with `$(typeof(PH))` !!")
     end
     # An environment given by the user may already hold environments of another state, or
     # have its center elsewhere
@@ -220,6 +222,7 @@ end
 
 Returns the effective Hamiltonian at the orthogonality center applied to `v`.
 """
-product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor) = product(sysenv.PH, sysenv.psi, v)
+product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor) =
+    product(sysenv.PH, sysenv.psi, v)
 
 #################################################################################

@@ -1,5 +1,5 @@
 
-################################################################################
+#################################################################################
 
 """
     function gen_rand_id()
@@ -19,6 +19,24 @@ function _check_qns(fname::String, qns1::Bool, qns2::Bool, what::String)::Nothin
     end
     return nothing
 end
+
+#################################################################################
+
+# A noise below `100 * Float64_threshold()` counts as no noise (in every update, sweep and
+# driver)
+_noiseless(noise::Real)::Bool = abs(noise) < 100 * Float64_threshold()
+
+#################################################################################
+
+# The lines that frame the printed output: `_rule` around each block of it (a sweep, a stage,
+# an expansion), `_heavy_rule` around the output of the local updates of a sweep
+# (`outputlevel = 2`)
+const _rule = "-" ^ 83
+const _heavy_rule = "#" ^ 83
+
+# A small number of the printed output (a noise, a cutoff, an error), with two decimals and an
+# exponent, e.g. `1.00E-04`
+_sci(x::Real)::String = @sprintf("%.2E", x)
 
 #################################################################################
 
@@ -53,16 +71,16 @@ function _add_oplinks!(tensors::Vector{ITensor})::Nothing
     N = length(tensors)
     if hasqns(tensors[1])
         lflux = QN()
-        for j in 1:(N - 1)
+        for j = 1 : N - 1
             lflux += flux(tensors[j])
         end
         links = Vector{Index{QNBlocks}}(undef, N - 1)
-        for j in (N - 1):-1:1
-            links[j] = dag(Index(lflux => 1; tags="OpLink"))
+        for j = N - 1 : -1 : 1
+            links[j] = dag(Index(lflux => 1; tags = "OpLink"))
             lflux -= flux(tensors[j])
         end
     else
-        links = Index{Int}[Index(1; tags="OpLink") for n in 1:N]
+        links = Index{Int}[Index(1; tags = "OpLink") for n = 1 : N]
     end
 
     for b = 1 : N - 1
@@ -91,16 +109,16 @@ function _directsum(ψ⃗::Vector2{ITensor})::Vector{ITensor}
     # Direct sum first tensor
     j = 1
     l⃗j = map(ψᵢ -> commonind(ψᵢ[j], ψᵢ[j+1]), ψ⃗)
-    ϕj, (lj,) = directsum((ψ⃗[i][j] => (l⃗j[i],) for i in 1:length(ψ⃗))...;
-                          tags=[tags(first(l⃗j))])
+    ϕj, (lj,) = directsum((ψ⃗[i][j] => (l⃗j[i],) for i = 1 : length(ψ⃗))...;
+                          tags = [tags(first(l⃗j))])
     ljm_prev = lj
     ϕ[j] = ϕj
 
-    for j in 2:(n - 1)
+    for j = 2 : n - 1
         l⃗jm = map(ψᵢ -> commonind(ψᵢ[j], ψᵢ[j-1]), ψ⃗)
         l⃗j = map(ψᵢ -> commonind(ψᵢ[j], ψᵢ[j+1]), ψ⃗)
-        ϕj, (ljm, lj) = directsum((ψ⃗[i][j] => (l⃗jm[i], l⃗j[i]) for i in 1:length(ψ⃗))...;
-                                  tags=[tags(first(l⃗jm)), tags(first(l⃗j))])
+        ϕj, (ljm, lj) = directsum((ψ⃗[i][j] => (l⃗jm[i], l⃗j[i]) for i = 1 : length(ψ⃗))...;
+                                  tags = [tags(first(l⃗jm)), tags(first(l⃗j))])
         ϕj = replaceind(ϕj, ljm => dag(ljm_prev))
         ljm_prev = lj
         ϕ[j] = ϕj
@@ -108,8 +126,8 @@ function _directsum(ψ⃗::Vector2{ITensor})::Vector{ITensor}
 
     j = n
     l⃗jm = map(ψᵢ -> commonind(ψᵢ[j], ψᵢ[j-1]), ψ⃗)
-    ϕj, (ljm,) = directsum((ψ⃗[i][j] => (l⃗jm[i],) for i in 1:length(ψ⃗))...;
-                           tags=[tags(first(l⃗jm))])
+    ϕj, (ljm,) = directsum((ψ⃗[i][j] => (l⃗jm[i],) for i = 1 : length(ψ⃗))...;
+                           tags = [tags(first(l⃗jm))])
     ϕj = replaceind(ϕj, ljm => dag(ljm_prev))
     ϕ[j] = ϕj
     return ϕ
@@ -180,7 +198,7 @@ function combineinds(inds::Vector{Index{QNBlocks}};
         end
 
         !isnothing(maxdim) && (combblocks = _cap_blockdims(combblocks, maxdim))
-        return Index(combblocks; dir=dir(combind), kwargs...)
+        return Index(combblocks; dir = dir(combind), kwargs...)
     end
 end
 
@@ -271,8 +289,8 @@ end
 
 #################################################################################
 
-# A vector of indices of abstract element type (e.g. `Vector{Index}`) as `Vector{Index{Int}}` or
-# `Vector{Index{QNBlocks}}`; the indices must all have QNs or all not
+# A vector of indices of abstract element type (e.g. `Vector{Index}`) as `Vector{Index{Int}}`
+# or `Vector{Index{QNBlocks}}`; the indices must all have QNs or all not
 function _concrete_inds(fname::String, inds::Vector{Index})::Vector{<:Index}
     qns = Bool[hasqns(x) for x in inds]
     if all(qns)

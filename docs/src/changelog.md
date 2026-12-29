@@ -10,13 +10,21 @@
    sweep without noise with one with noise. Every stage now runs at least two sweeps without
    noise before it can end early, so a schedule may run more sweeps than before.
  - The default tolerance `solver_tol` of [`eig_solver`](@ref), the local eigensolver of every
-   DMRG, is `1000 * Float64_threshold()` (`1e-12` with the default threshold), in place of
-   `1e-14`. It applies to `dmrg!`, `dmrg1`, `dmrg2`, `fullsweep!` and `update_position!` of
-   MPS and loop-free networks, excited states included, and to `clifford_dmrg`. The Lanczos
-   iteration can now stop after its first Krylov space when the residual is below the
-   tolerance; `solver_tol = 1e-14` gives the former behaviour.
+   DMRG, is `1e-12`, in place of `1e-14`. It applies to `dmrg!`, `dmrg1`, `dmrg2`,
+   `fullsweep!` and `update_position!` of MPS and loop-free networks, excited states
+   included, and to `clifford_dmrg`. The Lanczos iteration can now stop after its first
+   Krylov space when the residual is below the tolerance; `solver_tol = 1e-14` gives the
+   former behaviour.
  - A noise below `100 * Float64_threshold()` counts as no noise everywhere. Before, the local
    updates of an MPS already applied a noise of `Float64_threshold()` or more.
+ - The tolerances at the level of rounding errors are multiples of
+   [`Float64_threshold`](@ref) and change with it; larger tolerances are fixed numbers. So the
+   default `entanglement_tol` of `clifford_dmrg`, `clifford_disentangle` and
+   `clifford_disentangle!` is `1e-10` and no longer changes with the threshold, while the zero
+   tests of the construction of operators from `OpStrings` and of Clifford gates now do.
+ - The warning of `dmrg!` about a stage of single-site updates that raises `maxdim` without
+   noise reads "Stage ... raises `maxdim` to ... without noise; the bonds cannot grow.", as
+   that of `idmrg!`.
  - [`DMRGParams`](@ref) checks the schedule: at least one stage, one entry per stage in every
    vector, positive `maxdim` and `nsweeps`, finite nonnegative `cutoff` and `noise`, and finite
    positive `noisedecay`. The drivers check it again when they start, since its vectors can be
@@ -28,9 +36,33 @@
 
 ### New
 
+ - Infinite MPS with a unit cell of any size ([overview](ucmps/overview.md)):
+   [`UnitCellMPS`](@ref UnitCellMPS) in the mixed canonical form, with the site indices of
+   one cell and a charge per cell from [`unitcell_siteinds`](@ref unitcell_siteinds(sites::Vector{I}, charge::QN = QN()) where I <: Index),
+   the infinite MPO [`UnitCellMPO`](@ref UnitCellMPO) built from `OpStrings` (terms of any
+   range, Jordan-Wigner strings across cells), and their environments,
+   [`UnitCellEnvs`](@ref UnitCellEnvs).
+ - VUMPS: [`vumps`](@ref vumps(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::VUMPSParams) where I <: Index),
+   [`vumps!`](@ref vumps!(sysenv::UnitCellEnvs, params::VUMPSParams)) with the schedule
+   [`VUMPSParams`](@ref VUMPSParams), and the layers below them, with the growth of the bonds
+   by subspace expansion.
+ - Infinite DMRG with the layers and options of the finite DMRG:
+   [`idmrg1`](@ref idmrg1(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::DMRGParams) where I <: Index),
+   [`idmrg2`](@ref idmrg2(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::DMRGParams) where I <: Index),
+   [`idmrg!`](@ref idmrg!(sysenv::UnitCellEnvs, params::DMRGParams, nsite::Int)), and
+   `update_position!` and `fullsweep!` for a `UnitCellEnvs`.
+ - Measurements of infinite MPS: finite windows measured with the functions of a finite MPS
+   ([`make_finite_mps`](@ref make_finite_mps(psi::UnitCellMPS, N::Int))), one-site values,
+   entanglement and spectra, the transfer matrix and the correlation lengths, overlaps per cell
+   and values of an infinite MPO, and larger cells ([`enlarge_cell`](@ref enlarge_cell(psi::UnitCellMPS, k::Int))).
  - `apply` of gates to a loop-free network takes `gate_cutoff`, the cutoff of the SVDs that
    split a gate across nodes. Its default, `min(cutoff, Float64_threshold())`, is the former
    value for every `cutoff` of at least `Float64_threshold()`.
+ - [`applyH`](@ref applyH(::CouplingModel, ::MPS)) of a `CouplingModel` to an MPS takes
+   `sketch_cutoff`, the cutoff of the SVDs that build its basis from the random MPS, and
+   Global Subspace Expansion passes it as `extension_applyH_sketch_cutoff`. Its default,
+   `Float64_threshold()`, replaces the fixed `1e-26`: these SVDs now drop a weight of up to
+   the threshold, as the final truncation does.
 
 ### Fixes
 
@@ -40,6 +72,15 @@
    `NaN`, or kept the rounding errors as a term.
  - Noisy sweeps of a loop-free network with the default `maxdim` no longer overflow the bond
    dimension allowed during the subspace expansion.
+
+### Documentation
+
+ - The documentation is organized by kind of state. Getting started holds what all of them
+   share: a first calculation, writing Hamiltonians, choosing the parameters, and the solvers
+   and global settings. Finite MPS, loop-free networks, Clifford-augmented MPS and infinite MPS
+   each have a section with an overview, tutorials, how-to guides and a page on how it works.
+   Environments and solvers of your own are explained in the developer notes. The pages have
+   new addresses.
 
 ## v1.0.1
 
@@ -116,7 +157,7 @@ MPS, are excluded: their functions and options may still change in a minor versi
  - `apply` of gates and of operators to a network,
    [`inner`](@ref ITensors.inner(::AbstractLFTN, ::AbstractLFTN)) and `norm`.
  - Single-site TDVP, with `TDVPEngine` and `tdvpsweep!` (see
-   [Time evolution on loop-free networks](tutorials/lftn_tdvp.md)); `fullsweep!` and
+   [Time evolution on loop-free networks](lftn/tutorial_tdvp.md)); `fullsweep!` and
    `update_position!` take `time_step`.
  - The Global Subspace Expansion,
    [`krylov_extend!`](@ref krylov_extend!(::AbstractLFTN, ::Any)), and

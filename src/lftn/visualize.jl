@@ -124,7 +124,8 @@ end
 #################################################################################
 
 # The label of each link, from a function of its two nodes
-function _link_labels(graph::LFTNGraph{LFTNNode}, f::Function)::Dict{NTuple{2, LFTNNode}, String}
+function _link_labels(graph::LFTNGraph{LFTNNode},
+                      f::Function)::Dict{NTuple{2, LFTNNode}, String}
     labels = Dict{NTuple{2, LFTNNode}, String}()
     for node in graph.nodes, x in graph[node]
         node < x && (labels[(node, x)] = string(f(node, x)))

@@ -71,8 +71,8 @@ end
 # Checks that the environment is at the orthogonality center of `psi`
 function _check_center(env::_AbstractLinkEnv, psi::AbstractLFTN)::Nothing
     if env.center != orthocenter(psi)
-        error(string("`product()`: The environment is at $(env.center), but the orthogonality ",
-                     "center is at $(orthocenter(psi)) !!"))
+        error("`product()`: The environment is at $(env.center), but the orthogonality " *
+              "center is at $(orthocenter(psi)) !!")
     end
     return nothing
 end

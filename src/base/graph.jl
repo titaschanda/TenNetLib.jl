@@ -166,7 +166,8 @@ the `LFTNGraph`, raises an error. If the edge does not exist, nothing is changed
 """
 function removeedge!(graph::LFTNGraph{T}, node1::T, node2::T)::Nothing where T
     if !hasnode(graph, node1) || !hasnode(graph, node2)
-        error("`removeedge!()`: `node1=$node1` and/or `node2=$node2` do not exist in the graph !!")
+        error("`removeedge!()`: `node1=$node1` and/or `node2=$node2` do not exist in the " *
+              "graph !!")
     end
 
     delete!(graph[node1], node2)
@@ -323,12 +324,12 @@ end
 #################################################################################
 
 """
-    function nextnode_in_path(graph::LFTNGraph{T}, source::T, destination::T, n=1) where T
+    function nextnode_in_path(graph::LFTNGraph{T}, source::T, destination::T, n = 1) where T
 
 Returns the next node after `source` on the shortest path to `destination`; with `n`, the
 `n`th node after `source` on the path.
 """
-nextnode_in_path(graph::LFTNGraph{T}, source::T, destination::T, n=1) where T =
+nextnode_in_path(graph::LFTNGraph{T}, source::T, destination::T, n = 1) where T =
     shortest_path(graph, source, destination)[n+1]
 
 #################################################################################
@@ -343,7 +344,7 @@ function _has_cycle_dfs(graph::LFTNGraph{T}, node::T, parents::Union{Nothing, T}
                         visited::Dict{T, Bool})::Bool where T
     visited[node] = true
     for neighbor in graph[node]
-        if (!haskey(visited, neighbor) || !visited[neighbor]) && (parents !== neighbor)
+        if (!haskey(visited, neighbor) || !visited[neighbor]) && parents !== neighbor
             if _has_cycle_dfs(graph, neighbor, node, visited)
                 return true
             end
@@ -387,10 +388,10 @@ _is_connected(graph::LFTNGraph{T}) where T =
     function find_sum_central_node(graph::LFTNGraph{T}, nodes::Vector{T}) where T
 
 Finds the node with the smallest sum of distances to all nodes of an `LFTNGraph`, or to the
-given `nodes`. Of several such nodes, the smallest one is returned (if the nodes can be compared with
-`isless`, as `LFTNNode` can), so that the result does not depend on the order in which the
-nodes are stored. Raises an error if the graph is empty, not connected or has loops, or if
-none of the given `nodes` is in the graph.
+given `nodes`. Of several such nodes, the smallest one is returned (if the nodes can be
+compared with `isless`, as `LFTNNode` can), so that the result does not depend on the order
+in which the nodes are stored. Raises an error if the graph is empty, not connected or has
+loops, or if none of the given `nodes` is in the graph.
 """
 function find_sum_central_node(graph::LFTNGraph{T},
                                nodes::Union{Nothing, Set{T}} = nothing) where T
@@ -406,7 +407,8 @@ function find_sum_central_node(graph::LFTNGraph{T},
     min_sum_distances::Int = typemax(Int)
 
     # In increasing order, so that of several central nodes the smallest one is found first
-    ordered = hasmethod(isless, Tuple{T, T}) ? sort(collect(graph.nodes)) : collect(graph.nodes)
+    ordered = hasmethod(isless, Tuple{T, T}) ? sort(collect(graph.nodes)) :
+                                               collect(graph.nodes)
     for node in ordered
         distances, _ = bfs(graph, node)
         !isnothing(nodes) && (distances = filter(x -> x.first in nodes, distances))
@@ -450,7 +452,8 @@ function find_eccentric_central_node(graph::LFTNGraph{T},
     max_distances::Int = typemax(Int)
 
     # In increasing order, so that of two central nodes the smaller one is found first
-    ordered = hasmethod(isless, Tuple{T, T}) ? sort(collect(graph.nodes)) : collect(graph.nodes)
+    ordered = hasmethod(isless, Tuple{T, T}) ? sort(collect(graph.nodes)) :
+                                               collect(graph.nodes)
     for node in ordered
         distances, _ = bfs(graph, node)
         !isnothing(nodes) && (distances = filter(x -> x.first in nodes, distances))

@@ -20,7 +20,8 @@ function _reference_charges(fname::String, graph::LFTNGraph{LFTNNode},
     for node in nodes_from_bfs(graph, center_node; reverse = false)
         T = target[node]
         parent = node == center_node ? nothing : nextnode_in_path(graph, node, center_node)
-        legs = isnothing(parent) ? copy(inds[node]) : filter(x -> !(x in inds[parent]), inds[node])
+        legs = isnothing(parent) ? copy(inds[node]) :
+                                   filter(x -> !(x in inds[parent]), inds[node])
         for jj = 1 : length(legs)
             leg = legs[jj]
             if jj == length(legs)
@@ -56,8 +57,8 @@ end
 # links of a node but one (all of them if the node has sites, one of which can be left out
 # instead) and its sites. The cap of a link is that of the node, of the two, where these
 # products are largest, so that they stay within an `Int` at every node. At most 2^30.
-_qn_link_cap(sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode},
-             node1::LFTNNode, node2::LFTNNode)::Int =
+_qn_link_cap(sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode},
+             site_to_node::Dict{Int, LFTNNode}, node1::LFTNNode, node2::LFTNNode)::Int =
     min(_qn_node_cap(sites, graph, site_to_node, node1),
         _qn_node_cap(sites, graph, site_to_node, node2))
 
@@ -73,8 +74,9 @@ end
 
 #################################################################################
 
-function _lftn_ind_reducedim!(graph::LFTNGraph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
-                              maxdim::Int, refs::Dict{LFTNLink, Tuple{LFTNNode, QN}})::Nothing
+function _lftn_ind_reducedim!(graph::LFTNGraph{LFTNNode},
+                              inds::Dict{LFTNNode, Vector{Index{QNBlocks}}}, maxdim::Int,
+                              refs::Dict{LFTNLink, Tuple{LFTNNode, QN}})::Nothing
     for node in graph.nodes
         indlocs = findall(x -> dim(x) > maxdim && hastags(x, "Link"), inds[node])
         for indloc in indlocs
@@ -98,8 +100,9 @@ end
 
 #################################################################################
 
-function _lftn_ind_cleanup_one!(graph::LFTNGraph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
-                               node::LFTNNode, fixedind::Index{QNBlocks})::Nothing
+function _lftn_ind_cleanup_one!(graph::LFTNGraph{LFTNNode},
+                                inds::Dict{LFTNNode, Vector{Index{QNBlocks}}}, node::LFTNNode,
+                                fixedind::Index{QNBlocks})::Nothing
 
     indlocs = findall(x -> x != fixedind && hastags(x, "Link"), inds[node])
     for loc in indlocs
@@ -123,12 +126,13 @@ _lftn_ind_spaces(inds::Dict{LFTNNode, Vector{Index{QNBlocks}}}) =
 
 #################################################################################
 
-function _lftn_ind_cleanup!(graph::LFTNGraph{LFTNNode}, inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
-                           center_node::LFTNNode, firstind::Index{QNBlocks})::Nothing
+function _lftn_ind_cleanup!(graph::LFTNGraph{LFTNNode},
+                            inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
+                            center_node::LFTNNode, firstind::Index{QNBlocks})::Nothing
 
     # Internal invariant: the clean-up starts from an index of the central node
     @assert firstind in inds[center_node]
-    bfs_path = nodes_from_bfs(graph, center_node; reverse=false)
+    bfs_path = nodes_from_bfs(graph, center_node; reverse = false)
 
     _lftn_ind_cleanup_one!(graph, inds, center_node, firstind)
     for node in bfs_path[2:end]
@@ -143,7 +147,8 @@ end
 #################################################################################
 
 # Checks the sites, the loop-free `graph` and the node `site_to_node[n]` of each site `n`
-function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode},
+function _check_lftn_structure(fname::String, sites::Vector{<:Index},
+                               graph::LFTNGraph{LFTNNode},
                                site_to_node::Dict{Int, LFTNNode})::Nothing
 
     numsites = length(sites)
@@ -193,7 +198,8 @@ end
 
 #################################################################################
 
-function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
+function _random_lftn_tensors(fname::String, sites::Vector{Index{T}},
+                              graph::LFTNGraph{LFTNNode},
                               site_to_node::Dict{Int, LFTNNode}, linkdims::Int, qn::QN,
                               numclean::Int)::Tuple{Dict{LFTNNode, ITensor}, LFTNNode} where T
 
@@ -206,7 +212,8 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::LFT
         for node in graph.nodes
             numlegs = length(graph[node]) + count(x -> x == node, values(site_to_node))
             if numlegs <= 2
-                @warn "`$fname()`: Node $node has only $numlegs legs. It is redundant and can stop the bonds from growing !!"
+                @warn "`$fname()`: Node $node has only $numlegs legs. It is redundant " *
+                      "and can stop the bonds from growing."
             end
         end
     end
@@ -232,7 +239,7 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::LFT
     end
 
     center_node = find_eccentric_central_node(graph, collect(values(site_to_node)))
-    bfs_path = nodes_from_bfs(graph, center_node; reverse=true)
+    bfs_path = nodes_from_bfs(graph, center_node; reverse = true)
 
     for node in bfs_path[begin:end-1]
         nextnode = nextnode_in_path(graph, node, center_node)
@@ -254,10 +261,10 @@ function _random_lftn_tensors(fname::String, sites::Vector{Index{T}}, graph::LFT
         # Once a pass changes no `Index`, the clean-up changes nothing either, so it is
         # skipped until `_lftn_ind_reducedim!` changes some `Index` again
         stable = false
-        for dummy in 1:numclean
+        for dummy = 1 : numclean
             oldspaces = _lftn_ind_spaces(inds)
             !stable && _lftn_ind_cleanup!(graph, inds, center_node, qnindex)
-            _lftn_ind_reducedim!(graph, inds, (numclean*linkdims)÷dummy, refs)
+            _lftn_ind_reducedim!(graph, inds, (numclean * linkdims) ÷ dummy, refs)
             stable = _lftn_ind_spaces(inds) == oldspaces
         end
     end

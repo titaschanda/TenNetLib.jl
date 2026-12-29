@@ -36,7 +36,8 @@ function measure(::Type{T}, psi::AbstractLFTN,
         return val
     else
         if abs(imag(val)) > 100 * Float64_threshold()
-            @warn "`measure(::Float64)`: Got complex number with |imaginary part| > $(100 * Float64_threshold()) !!"
+            @warn "`measure(::Float64)`: Got complex number with |imaginary part| > " *
+                  "$(100 * Float64_threshold())."
         end
         return real(val)
     end
@@ -127,7 +128,8 @@ function measure(::Type{T}, psi::AbstractLFTN,
         return val
     else
         if abs(imag(val)) > 100 * Float64_threshold()
-            @warn "`measure(::Float64)`: Got complex number with |imaginary part| > $(100 * Float64_threshold()) !!"
+            @warn "`measure(::Float64)`: Got complex number with |imaginary part| > " *
+                  "$(100 * Float64_threshold())."
         end
         return real(val)
     end
@@ -366,7 +368,8 @@ obtained by cutting the network `psi` at all the links, or at the links given by
 Moves the orthogonality center of `psi`.
 
 Returns a `Dict` with the spectrum of each link. The type of the spectra depends on
-`by_charge`, as in [`bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)`](@ref).
+`by_charge`, as in
+[`bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)`](@ref).
 Without `links`, each link is `LFTNLink(node1, node2)` with `node1 < node2`, so the QN labels
 are those of the sites on the side of the smaller node. Give `links` to choose the sides.
 

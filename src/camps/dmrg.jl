@@ -63,7 +63,8 @@ function (cs::_CliffordDMRGSolver)(sysenv::StateEnvs{ProjMPO}, phi::ITensor,
     rinds = [ii for ii in uniqueinds(psi[pos+1], psi[pos]) if ii != s2]
     best, ent_id, ent_best = _best_clifford(phi, s1, s2, linds, rinds, cs.wleft, cs.wright,
                                             cs.criterion, cs.nscreen)
-    (best == 1 || ent_id - ent_best <= max(cs.entanglement_tol, cs.entanglement_rtol * ent_id)) &&
+    (best == 1 ||
+     ent_id - ent_best <= max(cs.entanglement_tol, cs.entanglement_rtol * ent_id)) &&
         return energy, phi
 
     G = _clifford_itensor(cs.gates[best], s1, s2)
@@ -107,7 +108,7 @@ end
                            kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS, CliffordCircuit}
 
 Clifford-augmented DMRG (CA-DMRG, X. Qian et al.,
-[Phys. Rev. Lett. 133, 190402 (2024)](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.133.190402)) of
+[Phys. Rev. Lett. 133, 190402 (2024)](https://doi.org/10.1103/PhysRevLett.133.190402)) of
 the ground state of the Hamiltonian `os` (experimental). The ground state is written as
 `|Ψ> = C^† |φ>`, with `φ` an MPS (the MPS part) and `C` a `CliffordCircuit`, and found by
 two-site DMRG of `φ` with the Hamiltonian `H_C = C H C^†`. At each two-site update, after
@@ -154,7 +155,7 @@ others. Compare with a run without QNs, and with plain DMRG with QNs, before rel
 #### Named arguments and their default values:
  - `criterion::String = "screened_entropy"`, `nscreen::Int = 4`: The entanglement that the
    gates lower, as in `clifford_disentangle`.
- - `entanglement_tol::Float64 = 1e5 * Float64_threshold()`,
+ - `entanglement_tol::Float64 = 1e-10`,
    `entanglement_rtol::Float64 = 0.005`: A gate is applied only if it lowers the
    entropy `S` of `criterion` at its bond by more than `max(entanglement_tol,
    entanglement_rtol * S)`. Gates with a marginal gain lengthen the Pauli strings of `H_C`,
@@ -163,11 +164,11 @@ others. Compare with a run without QNs, and with plain DMRG with QNs, before rel
  - `clifford_startdim::Int = 0`: The gates are searched from the first sweep that starts
    with a largest bond dimension of `φ` of at least `clifford_startdim`. With the default
    `0`, from the first sweep. After a full sweep that applies no gate, the search pauses
-   until the next level of `params` (whose `maxdim` usually allows new gates). Gates found in the first sweeps disentangle a
-   poor approximation of the ground state (e.g. a random MPS, or a strongly truncated one):
-   they fit that state, lengthen the Pauli strings of `H_C` and enlarge its MPO, and the
-   later sweeps only add gates to them. Starting at a moderate bond dimension costs a few
-   cheap sweeps without gates and gives better gates.
+   until the next level of `params` (whose `maxdim` usually allows new gates). Gates found
+   in the first sweeps disentangle a poor approximation of the ground state (e.g. a random
+   MPS, or a strongly truncated one): they fit that state, lengthen the Pauli strings of
+   `H_C` and enlarge its MPO, and the later sweeps only add gates to them. Starting at a
+   moderate bond dimension costs a few cheap sweeps without gates and gives better gates.
  - `mpo_cutoff::Float64 = Float64_threshold()`, `mpo_maxdim::Int = typemax(Int)`: Cutoff
    and maximum bond dimension of the SVDs of the MPO (in the rotation of its tensors and
    when it is built). A finite `mpo_maxdim` makes `H_C`, and the energy, approximate.
@@ -215,7 +216,7 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
     _check_dmrg_params(params, fname)
     criterion::String = get(kwargs, :criterion, "screened_entropy")
     nscreen::Int = get(kwargs, :nscreen, 4)
-    entanglement_tol::Float64 = get(kwargs, :entanglement_tol, 1e5 * Float64_threshold())
+    entanglement_tol::Float64 = get(kwargs, :entanglement_tol, 1e-10)
     entanglement_rtol::Float64 = get(kwargs, :entanglement_rtol, 0.005)
     clifford_startdim::Int = get(kwargs, :clifford_startdim, 0)
     mpo_cutoff::Float64 = get(kwargs, :mpo_cutoff, Float64_threshold())
@@ -231,18 +232,17 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
     _reject_options(fname, swkwargs, (:weight,),
                     "needs penalty states (CA-DMRG is for the ground state only)")
     _check_options(fname, eig_solver, swkwargs)
-    for key in (:maxdim, :cutoff, :noise)
-        haskey(swkwargs, key) &&
-            error("`$fname()`: `$key` must be given in `DMRGParams`, not as an option !!")
-    end
+    _check_schedule_options(fname, swkwargs)
     _reject_options(fname, swkwargs, (:entropy_err_goal,),
                     "is not accepted: the gates lower the entropy from sweep to sweep")
-    _reject_options(fname, swkwargs, _dynamic_options, "is an option of the dynamic sweeps only")
+    _reject_options(fname, swkwargs, _dynamic_options,
+                    "is an option of the dynamic sweeps only")
     _reject_options(fname, swkwargs, _gse_options,
                     "is an option of `krylov_extend!`, which `clifford_dmrg` does not call")
 
     !(criterion in ("renyi2", "entropy", "screened_entropy")) &&
-        error("`$fname()`: `criterion` must be \"renyi2\", \"entropy\" or \"screened_entropy\" !!")
+        error("`$fname()`: `criterion` must be \"renyi2\", \"entropy\" or " *
+              "\"screened_entropy\" !!")
     nscreen < 1 && error("`$fname()`: `nscreen` must be at least 1 !!")
     (entanglement_tol < 0.0 || entanglement_rtol < 0.0) &&
         error("`$fname()`: `entanglement_tol` and `entanglement_rtol` must not be negative !!")
@@ -266,8 +266,8 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
     nbuilt = length(circuit)
 
     gates = _clifford_classes(mode)
-    cs = _CliffordDMRGSolver(copy(circuit), sites, collect(String, _clifford_class_table(mode)),
-                             gates,
+    cs = _CliffordDMRGSolver(copy(circuit), sites,
+                             collect(String, _clifford_class_table(mode)), gates,
                              _CliffordMatrix[_clifford_reduction(G, 1) for G in gates],
                              _CliffordMatrix[_clifford_reduction(G, 2) for G in gates],
                              criterion, nscreen, entanglement_tol, entanglement_rtol,
@@ -279,24 +279,13 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
         maxdim = params.maxdim[ii]
         cutoff = params.cutoff[ii]
         noise = params.noise[ii]
-        noisedecay = params.noisedecay[ii]
-        disable_noise_after = params.disable_noise_after[ii]
         # The search resumes at each level
         paused = false
-
-        if outputlevel > 0
-            @printf("-----------------------------------------------------------------------------------\n")
-            @printf("CA-DMRG level=%d => maxdim=%d, nsweeps=%d, cutoff=%0.2E\n",
-                     ii, maxdim, params.nsweeps[ii], cutoff)
-            @printf("CA-DMRG level=%d => noise=%0.2E, noisedecay=%0.3f, disable_noise_after=%d\n",
-                    ii, noise, noisedecay, disable_noise_after)
-            @printf("-----------------------------------------------------------------------------------\n")
-            flush(stdout)
-        end
+        outputlevel > 0 && _print_stage("CA-DMRG", params, ii)
 
         quiet_sweeps = 0
         for jj = 1 : params.nsweeps[ii]
-            quiet_sweeps = noise < 100 * Float64_threshold() ? quiet_sweeps + 1 : 0
+            quiet_sweeps = _noiseless(noise) ? quiet_sweeps + 1 : 0
             started = started || maxlinkdim(sysenv.psi) >= clifford_startdim
             cs.active = started && !paused
             cs.ngates = 0
@@ -324,38 +313,15 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
                         "TotalGates=$(length(cs.circuit)), ",
                         "MPOMaxLinkDim=$mpo_dim (limit $mpo_limit)",
                         rebuilt ? ", MPO rebuilt: MPOMaxLinkDim=$(maxlinkdim(H))" : "")
-                println("-----------------------------------------------------------------------------------")
+                println(_rule)
                 flush(stdout)
             end
 
-            if quiet_sweeps >= 2 && !isnothing(enerrgoal) && abs(enerr) < abs(enerrgoal)
-                if outputlevel > 0
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    @printf("Error goal for maxdim=%d met at sweep %d \n",
-                            params.maxdim[ii], swdata.sweepcount)
-                    if ii != length(params.nsweeps)
-                        @printf("Continuing with maxdim=%d \n", params.maxdim[ii+1])
-                    else
-                        @printf("CA-DMRG Finished !! \n")
-                    end
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    flush(stdout)
-                end
+            if quiet_sweeps >= 2 && _goals_met(enerr, nothing, enerrgoal, nothing)
+                outputlevel > 0 && _print_goal_met("CA-DMRG", params, ii, swdata.sweepcount)
                 break
             end
-
-            if jj == disable_noise_after
-                if outputlevel > 0
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    @printf("Disabling noise after %d sweeps. Last noise level = %0.2E\n",
-                            swdata.sweepcount, noise)
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    flush(stdout)
-                end
-                noise = 0.0
-            end
-            noise /= noisedecay
-            noise < 100 * Float64_threshold() && (noise = 0.0)
+            noise = _next_noise(noise, params, ii, jj, swdata.sweepcount, outputlevel)
         end
     end
     return swdata.energy[end], sysenv.psi, cs.circuit

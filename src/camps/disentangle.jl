@@ -51,8 +51,8 @@ end
 # with a `16 × dk^2` one). `"renyi2"` needs only `Tr ρ^2 = Σ |ρ_ij|^2`; `"entropy"`
 # diagonalizes `ρ` for every gate; `"screened_entropy"` diagonalizes it for the `nscreen`
 # gates of lowest Rényi-2 entropy and for the identity. The identity (the first gate) is
-# kept unless another gate is lower by more than a relative `100 * Float64_threshold()`. Also returns the
-# entropy of `theta` itself (with the identity) and that with the chosen gate.
+# kept unless another gate is lower by more than a relative `100 * Float64_threshold()`. Also
+# returns the entropy of `theta` itself (with the identity) and that with the chosen gate.
 function _best_clifford(theta::ITensor, s1::Index, s2::Index, linds, rinds,
                         wleft::Vector{_CliffordMatrix}, wright::Vector{_CliffordMatrix},
                         criterion::String, nscreen::Int)::Tuple{Int, Float64, Float64}
@@ -100,7 +100,8 @@ end
 
 # The entropy of the normalized weights `p` for the criterion of `clifford_disentangle`
 _clifford_entropy(p::Vector{Float64}, criterion::String) =
-    max(0.0, criterion == "renyi2" ? -log(sum(abs2, p)) : -sum(x -> x > 0.0 ? x * log(x) : 0.0, p))
+    max(0.0, criterion == "renyi2" ? -log(sum(abs2, p)) :
+                                     -sum(x -> x > 0.0 ? x * log(x) : 0.0, p))
 
 #################################################################################
 
@@ -109,13 +110,13 @@ _clifford_entropy(p::Vector{Float64}, criterion::String) =
 
 Lowers the entanglement of the MPS `psi` with two-site Clifford gates (stabilizer
 disentangling, as in X. Qian et al.,
-[Phys. Rev. Lett. 133, 190402 (2024)](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.133.190402),
+[Phys. Rev. Lett. 133, 190402 (2024)](https://doi.org/10.1103/PhysRevLett.133.190402),
 and M. Frau et al.,
-[SciPost Phys. 18, 165 (2025)](https://scipost.org/10.21468/SciPostPhys.18.5.165)). At each bond of a
-sweep, the two-site tensor is formed at the orthogonality center, every class of two-site
-Clifford gates is tried on it, the gate with the lowest entanglement across the bond is
-applied, and the tensor is split again by SVD. Only one gate per class of gates that differ
-by single-site Cliffords is tried, since these give the same Schmidt values: 20 gates
+[SciPost Phys. 18, 165 (2025)](https://scipost.org/10.21468/SciPostPhys.18.5.165)). At each
+bond of a sweep, the two-site tensor is formed at the orthogonality center, every class of
+two-site Clifford gates is tried on it, the gate with the lowest entanglement across the
+bond is applied, and the tensor is split again by SVD. Only one gate per class of gates that
+differ by single-site Cliffords is tried, since these give the same Schmidt values: 20 gates
 (fewer with QNs, see below). A gate is applied only if it lowers the entanglement at its
 bond by more than `entanglement_tol` and `entanglement_rtol` allow; at a bond of dimension
 one, no gate is tried. A full sweep goes left-to-right and then right-to-left. The sweeps
@@ -160,7 +161,7 @@ others. Compare with a run without QNs before relying on it.
    larger.
  - `nscreen::Int = 4`: Number of gates diagonalized for `criterion = "screened_entropy"`.
  - `nsweeps::Int = -1`: Maximum number of full sweeps; `-1` sets no limit.
- - `entanglement_tol::Float64 = 1e5 * Float64_threshold()`,
+ - `entanglement_tol::Float64 = 1e-10`,
    `entanglement_rtol::Float64 = 0.005`: A gate is applied only if it lowers the entropy `S`
    of `criterion` at its bond by more than `max(entanglement_tol, entanglement_rtol * S)`
    (as in `clifford_dmrg`). Gates with a marginal gain (or one of round-off, when several
@@ -209,8 +210,10 @@ changed. The named arguments are those of `clifford_disentangle(psi)`.
 function clifford_disentangle(phi::MPS, circuit::CliffordCircuit;
                               kwargs...)::Tuple{MPS, CliffordCircuit}
     any(bond -> bond >= length(phi), circuit.bonds) &&
-        error("`clifford_disentangle()`: A gate of the circuit does not fit in $(length(phi)) sites !!")
-    _clifford_check_circuit(circuit, _clifford_check_sites(siteinds(phi), "clifford_disentangle"),
+        error("`clifford_disentangle()`: A gate of the circuit does not fit in " *
+              "$(length(phi)) sites !!")
+    _clifford_check_circuit(circuit,
+                            _clifford_check_sites(siteinds(phi), "clifford_disentangle"),
                             "clifford_disentangle")
     phi, newgates = clifford_disentangle(phi; kwargs...)
     return phi, append!(copy(circuit), newgates)
@@ -228,7 +231,7 @@ function _clifford_disentangle!(phi::MPS, fname::String;
     criterion::String = get(kwargs, :criterion, "screened_entropy")
     nscreen::Int = get(kwargs, :nscreen, 4)
     nsweeps::Int = get(kwargs, :nsweeps, -1)
-    entanglement_tol::Float64 = get(kwargs, :entanglement_tol, 1e5 * Float64_threshold())
+    entanglement_tol::Float64 = get(kwargs, :entanglement_tol, 1e-10)
     entanglement_rtol::Float64 = get(kwargs, :entanglement_rtol, 0.005)
     maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi))
     mindim::Int = get(kwargs, :mindim, 1)
@@ -237,7 +240,8 @@ function _clifford_disentangle!(phi::MPS, fname::String;
     outputlevel::Int = get(kwargs, :outputlevel, 1)
 
     !(criterion in ("renyi2", "entropy", "screened_entropy")) &&
-        error("`$fname()`: `criterion` must be \"renyi2\", \"entropy\" or \"screened_entropy\" !!")
+        error("`$fname()`: `criterion` must be \"renyi2\", \"entropy\" or " *
+              "\"screened_entropy\" !!")
     nscreen < 1 && error("`$fname()`: `nscreen` must be at least 1 !!")
     (entanglement_tol < 0.0 || entanglement_rtol < 0.0) &&
         error("`$fname()`: `entanglement_tol` and `entanglement_rtol` must not be negative !!")
@@ -297,22 +301,23 @@ function _clifford_disentangle!(phi::MPS, fname::String;
                                         svd_alg = svd_alg)
                     maxtruncerr = max(maxtruncerr, spec.truncerr)
                     ortho == "right" &&
-                        (entropies[b] = _clifford_entropy(spec.eigs ./ sum(spec.eigs), criterion))
+                        (entropies[b] = _clifford_entropy(spec.eigs ./ sum(spec.eigs),
+                                                          criterion))
                 end
             end
         end
 
         if outputlevel > 0
-            println("-----------------------------------------------------------------------------------")
+            println(_rule)
             println("At sweep $sw => ",
                     "SumS=$(sum(entropies)), ",
-                    "DeltaS=$(round(sum_before - sum(entropies), sigdigits=3)), ",
+                    "ΔS=$(sum(entropies) - sum_before), ",
                     "MaxS=$(maximum(entropies)), ",
                     "MaxLinkDim=$(maxlinkdim(phi)), ",
                     "Gates=$napplied, ",
-                    "MaxErr=$(round(maxtruncerr, sigdigits=2)), ",
-                    "Time=$(round(sw_time, digits=3))")
-            println("-----------------------------------------------------------------------------------")
+                    "MaxErr=$(_sci(maxtruncerr)), ",
+                    "Time=$(round(sw_time, digits = 3))")
+            println(_rule)
             flush(stdout)
         end
         sw == 1 && (sum_initial = sum_before)

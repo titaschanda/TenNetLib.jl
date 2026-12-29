@@ -8,7 +8,7 @@
 """
 const Vector2{T} = Vector{Vector{T}}
 
-################################################################################
+#################################################################################
 
 """
     const IDType = ITensors.IDType
@@ -17,7 +17,7 @@ Type of randomly generated id. It is usually `UInt64`.
 """
 const IDType = ITensors.IDType
 
-################################################################################
+#################################################################################
 
 """
     const IDTensors = Dict{IDType, ITensor}
@@ -26,7 +26,7 @@ Dictionary from randomly generated ids to `ITensor`s.
 """
 const IDTensors = Dict{IDType, ITensor}
 
-################################################################################
+#################################################################################
 
 """
     function _scalartype(idt::IDTensors)

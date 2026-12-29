@@ -10,7 +10,7 @@ e^{t H} \, C^\dagger |\phi\rangle = C^\dagger \, e^{t H_C} |\phi\rangle ,
 \qquad H_C = C H C^\dagger .
 ```
 A `CliffordTDVPEngine` therefore evolves the MPS part with TDVP, exactly as a `TDVPEngine`
-does (see [Time evolution with TDVP](../tutorials/tdvp.md)). Every now and then, between two
+does (see [time evolution with TDVP](../mps/tutorial_tdvp.md)). Every now and then, between two
 time steps, we call `clifford_disentangle!`. It looks for new gates $U$ that lower the
 entanglement of the MPS part, and if it finds them, it moves them into the circuit:
 $|\phi\rangle \to U |\phi\rangle$, $C \to U C$, and $H_C \to U H_C U^\dagger$.
@@ -180,4 +180,4 @@ has added since. `inner(phi_a, C_a, phi_b, C_b)` handles this by applying only t
 gates. It requires one circuit to be the start of the other, which holds here, because the
 engine only ever appends gates to `C0`.
 
-**Next:** [How-to guides for CAMPS](howto.md).
+**Next:** [Infinite MPS](../ucmps/overview.md).

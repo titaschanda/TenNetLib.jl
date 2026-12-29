@@ -61,7 +61,8 @@ end
 # A copy of `os` with complex coefficients, as stored in the engine. The MPO of a term with a
 # real coefficient stays real.
 _complex_opstrings(os::OpStrings)::OpStrings{ComplexF64} =
-    OpString{ComplexF64}[OpString(ComplexF64(term.coeff), copy(operators(term))) for term in os]
+    OpString{ComplexF64}[OpString(ComplexF64(term.coeff), copy(operators(term)))
+                         for term in os]
 
 #################################################################################
 
@@ -107,8 +108,8 @@ function CliffordTDVPEngine(phi::MPS, circuit::CliffordCircuit, os::OpStrings; k
     paulis = isempty(circuit) ? OpStrings() :
         _clifford_rotate_opstrings(circuit, os, sites, "CliffordTDVPEngine")
     H = MPO(isempty(circuit) ? os : paulis, sites; cutoff = mpo_cutoff, maxdim = mpo_maxdim)
-    return CliffordTDVPEngine(TDVPEngine(phi, H), _complex_opstrings(os), paulis, copy(circuit),
-                              mpo_cutoff, mpo_maxdim)
+    return CliffordTDVPEngine(TDVPEngine(phi, H), _complex_opstrings(os), paulis,
+                              copy(circuit), mpo_cutoff, mpo_maxdim)
 end
 
 #################################################################################
@@ -223,10 +224,9 @@ called internally). Otherwise the engine is not changed.
 After the gates are kept, the bond dimension of `φ` may be lower: a one-site TDVP sweep
 cannot raise it, so use `nsite = 2` or `"dynamic"`, or `krylov_extend!`.
 
-#### Named arguments:
-The named arguments of `clifford_disentangle` (`criterion`, `nscreen`, `nsweeps`,
-`entanglement_tol`, `entanglement_rtol`, `maxdim`, `mindim`, `cutoff`, `svd_alg`,
-`outputlevel`), with the same
+#### Named arguments and their default values:
+Those of `clifford_disentangle` (`criterion`, `nscreen`, `nsweeps`, `entanglement_tol`,
+`entanglement_rtol`, `maxdim`, `mindim`, `cutoff`, `svd_alg`, `outputlevel`), with the same
 defaults.
 
 #### Return values:

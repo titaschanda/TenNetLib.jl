@@ -39,7 +39,8 @@ the MPS part and rotated operators, and the circuit never has to be applied to t
 The gates are found one bond at a time. At a bond, the two-site tensor of $|\phi\rangle$ is
 formed, the Clifford gates are tried on it, and the one that leaves the least entanglement
 across the bond is kept. There are 11520 two-site Clifford gates, but those that differ only
-by single-site gates leave the same entanglement, so 20 representatives are enough.
+by single-site gates leave the same entanglement, so 20 representatives are enough; see
+[how it works](advanced.md#Finding-the-gates).
 
 ## What you can do
 
@@ -93,6 +94,8 @@ real calculation real.
  - **[How-to guides](howto.md)** show single tasks: disentangling an MPS you already have,
    applying operators, overlaps, choosing the options, and what to do when something goes
    wrong.
+ - **[How it works](advanced.md)** explains the frame of the circuit, the exact rotation of
+   operators, the search for gates, the sweeps of CA-DMRG, time evolution and overlaps.
  - The **API reference** has its own section for CAMPS:
    [circuits and disentangling](circuit.md), [CA-DMRG](dmrg.md),
    [time evolution](tdvp.md), and [measurements, operators and overlaps](measure.md).

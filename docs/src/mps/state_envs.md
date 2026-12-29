@@ -1,8 +1,8 @@
 # StateEnvs for MPS
 
 A `StateEnvs` holds an MPS together with its environments, and is updated in place by the
-sweeps. See [Continuing a calculation with other parameters](../howto/mps.md#Continuing-a-calculation-with-other-parameters)
-and [Environments](../advanced/environments.md). Some functions add methods to functions of
+sweeps. See [Continuing a calculation with other parameters](howto.md#Continuing-a-calculation-with-other-parameters)
+and [Environments](advanced.md#Environments). Some functions add methods to functions of
 ITensors or ITensorMPS (such as `position!`, `nsite` and `product`); their headers show the
 module in which the function is defined.
 

@@ -305,7 +305,8 @@ function _check_env_structure(fname::String, P::LFTNProjPenalty{T, S},
     _check_env_structure(fname, P.PH, psi)
     for proj in P.projs
         if !_same_structure(proj.M, psi)
-            error("`$fname()`: The network does not have the structure of the penalty states !!")
+            error("`$fname()`: The network does not have the structure of the penalty " *
+                  "states !!")
         end
     end
     return nothing

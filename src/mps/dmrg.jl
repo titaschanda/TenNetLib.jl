@@ -45,13 +45,15 @@ end
 # function that reports the error.
 function _check_dmrg_params(params::DMRGParams, fname::String = "DMRGParams")::Nothing
     if !(length(params.maxdim) == length(params.nsweeps) == length(params.cutoff) ==
-         length(params.noise) == length(params.noisedecay) == length(params.disable_noise_after))
+         length(params.noise) == length(params.noisedecay) ==
+         length(params.disable_noise_after))
         error("`$fname()`: Size mismatch in input vectors. Give one entry per stage !!")
     end
     isempty(params.nsweeps) && error("`$fname()`: At least one stage is required !!")
     for ii = 1 : length(params.nsweeps)
         params.maxdim[ii] > 0 || error("`$fname()`: `maxdim` must be positive at stage $ii !!")
-        params.nsweeps[ii] > 0 || error("`$fname()`: `nsweeps` must be positive at stage $ii !!")
+        params.nsweeps[ii] > 0 ||
+            error("`$fname()`: `nsweeps` must be positive at stage $ii !!")
         0 <= params.cutoff[ii] < Inf ||
             error("`$fname()`: `cutoff` must be finite and nonnegative at stage $ii !!")
         0 <= params.noise[ii] < Inf ||
@@ -60,6 +62,89 @@ function _check_dmrg_params(params::DMRGParams, fname::String = "DMRGParams")::N
             error("`$fname()`: `noisedecay` must be finite and positive at stage $ii !!")
     end
     return nothing
+end
+
+#################################################################################
+
+# `maxdim`, `cutoff` and `noise` of a driver come from its `DMRGParams`: as options they are
+# an error
+function _check_schedule_options(fname::String, kwargs)::Nothing
+    for key in (:maxdim, :cutoff, :noise)
+        haskey(kwargs, key) &&
+            error("`$fname()`: `$key` must be given in `DMRGParams`, not as an option !!")
+    end
+    return nothing
+end
+
+#################################################################################
+#
+# The parts of the stage loop shared by the drivers of `DMRGParams` (`dmrg!` of an MPS and of a
+# loop-free network, `clifford_dmrg`, `idmrg!`); `label` names the algorithm in the output.
+#
+#################################################################################
+
+# The warning of a stage of single-site updates that raises `maxdim` without noise
+# (`prevmaxdim`: the bond dimension before the stage)
+function _warn_stage_growth(fname::String, params::DMRGParams, ii::Int,
+                            prevmaxdim::Int)::Nothing
+    if _noiseless(params.noise[ii]) && params.maxdim[ii] > prevmaxdim
+        @warn "`$fname()`: Stage $ii raises `maxdim` to $(params.maxdim[ii]) without " *
+              "noise; the bonds cannot grow."
+    end
+    return nothing
+end
+
+# The header of stage `ii`
+function _print_stage(label::String, params::DMRGParams, ii::Int)::Nothing
+    println(_rule)
+    println("$label level=$ii => maxdim=$(params.maxdim[ii]), nsweeps=$(params.nsweeps[ii]), ",
+            "cutoff=$(_sci(params.cutoff[ii]))")
+    println("$label level=$ii => noise=$(_sci(params.noise[ii])), ",
+            "noisedecay=$(params.noisedecay[ii]), ",
+            "disable_noise_after=$(params.disable_noise_after[ii])")
+    println(_rule)
+    flush(stdout)
+    return nothing
+end
+
+# The message of stage `ii` ending at sweep `sweep` because its error goals are met
+function _print_goal_met(label::String, params::DMRGParams, ii::Int, sweep::Int)::Nothing
+    println(_rule)
+    println("Error goal for maxdim=$(params.maxdim[ii]) met at sweep $sweep")
+    if ii != length(params.nsweeps)
+        println("Continuing with maxdim=$(params.maxdim[ii + 1])")
+    else
+        println("$label Finished !!")
+    end
+    println(_rule)
+    flush(stdout)
+    return nothing
+end
+
+# Whether the changes `enerr`, `enterr` meet the error goals that are given (both, if both are
+# given); `false` without goals
+function _goals_met(enerr, enterr, enerrgoal, enterrgoal)::Bool
+    isnothing(enerrgoal) && isnothing(enterrgoal) && return false
+    return (isnothing(enerrgoal) || abs(enerr) < abs(enerrgoal)) &&
+           (isnothing(enterrgoal) || abs(enterr) < abs(enterrgoal))
+end
+
+# The noise of the sweep after sweep `jj` of stage `ii` (`sweep` of the run, for the output):
+# switched off after `disable_noise_after` sweeps, divided by `noisedecay`, and zero once it
+# counts as no noise
+function _next_noise(noise::Float64, params::DMRGParams, ii::Int, jj::Int, sweep::Int,
+                     outputlevel::Int)::Float64
+    if jj == params.disable_noise_after[ii]
+        if outputlevel > 0
+            println(_rule)
+            println("Disabling noise after $sweep sweeps. Last noise level=$(_sci(noise))")
+            println(_rule)
+            flush(stdout)
+        end
+        noise = 0.0
+    end
+    noise /= params.noisedecay[ii]
+    return _noiseless(noise) ? 0.0 : noise
 end
 
 #################################################################################
@@ -195,7 +280,7 @@ When both are given, both conditions must hold.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default).
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -221,11 +306,9 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
 
     _check_dmrg_params(params, "dmrg!")
     _check_options("dmrg!", eig_solver, kwargs)
-    for key in (:maxdim, :cutoff, :noise)
-        haskey(kwargs, key) &&
-            error("`dmrg!()`: `$key` must be given in `DMRGParams`, not as an option !!")
-    end
-    _reject_options("dmrg!", kwargs, _dynamic_options, "is an option of the dynamic sweeps only")
+    _check_schedule_options("dmrg!", kwargs)
+    _reject_options("dmrg!", kwargs, _dynamic_options,
+                    "is an option of the dynamic sweeps only")
     _reject_options("dmrg!", kwargs, _gse_options,
                     "is an option of `krylov_extend!`, which `dmrg!` does not call")
 
@@ -236,79 +319,30 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
     swdata = SweepData()
 
     for ii = 1 : length(params.nsweeps)
-        errGoalMet = false
         maxdim = params.maxdim[ii]
         cutoff = params.cutoff[ii]
         noise = params.noise[ii]
-        noisedecay = params.noisedecay[ii]
-        disable_noise_after = params.disable_noise_after[ii]
 
         # Single-site updates cannot grow the bonds without noise
         prevmaxdim = ii == 1 ? maxlinkdim(sysenv.psi) : params.maxdim[ii-1]
-        if nsite == 1 && abs(noise) < 100 * Float64_threshold() && maxdim > prevmaxdim
-            @warn "`dmrg!()`: Stage $ii raises `maxdim` to $maxdim without noise. The bonds cannot grow without noise !!"
-        end
-
-        if outputlevel > 0
-            @printf("-----------------------------------------------------------------------------------\n")
-            @printf("DMRG level=%d => maxdim=%d, nsweeps=%d, cutoff=%0.2E\n",
-                     ii, maxdim, params.nsweeps[ii], cutoff)
-            @printf("DMRG level=%d => noise=%0.2E, noisedecay=%0.3f, disable_noise_after=%d\n",
-                    ii, noise, noisedecay, disable_noise_after)
-            @printf("-----------------------------------------------------------------------------------\n")
-            flush(stdout)
-        end
-
+        nsite == 1 && _warn_stage_growth("dmrg!", params, ii, prevmaxdim)
+        outputlevel > 0 && _print_stage("DMRG", params, ii)
 
         quiet_sweeps = 0
         for jj = 1 : params.nsweeps[ii]
-            quiet_sweeps = noise < 100 * Float64_threshold() ? quiet_sweeps + 1 : 0
+            quiet_sweeps = _noiseless(noise) ? quiet_sweeps + 1 : 0
 
             enerr, enterr = fullsweep!(sysenv, eig_solver, nsite, swdata;
-                                       maxdim=maxdim,
-                                       cutoff=cutoff,
-                                       noise=noise,
+                                       maxdim = maxdim,
+                                       cutoff = cutoff,
+                                       noise = noise,
                                        kwargs...)
 
-            if !isnothing(enerrgoal) ||  !isnothing(enterrgoal)
-                if !isnothing(enerrgoal) &&  !isnothing(enterrgoal)
-                    errGoalMet = (abs(enerr) < abs(enerrgoal)) && (abs(enterr) < abs(enterrgoal))
-                elseif !isnothing(enerrgoal)
-                    errGoalMet = (abs(enerr) < abs(enerrgoal))
-                elseif !isnothing(enterrgoal)
-                    errGoalMet = (abs(enterr) < abs(enterrgoal))
-                end
-            end
-
-            if quiet_sweeps >= 2 && errGoalMet
-                if outputlevel > 0
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    @printf("Error goal for maxdim=%d met at sweep %d \n",
-                            params.maxdim[ii], swdata.sweepcount)
-                    if ii != length(params.nsweeps)
-                        @printf("Continuing with maxdim=%d \n",
-                                params.maxdim[ii+1])
-                    else
-                        @printf("DMRG Finished !! \n")
-                    end
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    flush(stdout)
-                end
+            if quiet_sweeps >= 2 && _goals_met(enerr, enterr, enerrgoal, enterrgoal)
+                outputlevel > 0 && _print_goal_met("DMRG", params, ii, swdata.sweepcount)
                 break
             end
-
-            if jj == disable_noise_after
-                if outputlevel > 0
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    @printf("Disabling noise after %d sweeps. Last noise level = %0.2E\n",
-                            swdata.sweepcount, noise)
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    flush(stdout)
-                end
-                noise = 0.0
-            end
-            noise /= noisedecay
-            noise < 100 * Float64_threshold() && (noise = 0.0)
+            noise = _next_noise(noise, params, ii, jj, swdata.sweepcount, outputlevel)
         end
     end
     return swdata
@@ -316,16 +350,17 @@ end
 
 #################################################################################
 
-function dmrg(psi0::MPS, H::T, params::DMRGParams, nsite::Int;
-              kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS} where T <: Union{MPO, Vector{MPO}, CouplingModel}
+function dmrg(psi0::MPS, H::Union{MPO, Vector{MPO}, CouplingModel}, params::DMRGParams,
+              nsite::Int; kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS}
     _reject_options(nsite == 1 ? "dmrg1" : "dmrg2", kwargs, (:weight,), "needs penalty states")
     sysenv = StateEnvs(psi0, H)
     swdata = dmrg!(sysenv, params, nsite; kwargs...)
     return swdata.energy[end], sysenv.psi
 end
 
-function dmrg(psi0::MPS, H::T, Ms::Vector{MPS}, params::DMRGParams, nsite::Int;
-              kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS} where T <: Union{MPO, Vector{MPO}, CouplingModel}
+function dmrg(psi0::MPS, H::Union{MPO, Vector{MPO}, CouplingModel}, Ms::Vector{MPS},
+              params::DMRGParams, nsite::Int;
+              kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS}
     weight = _penalty_weight(nsite == 1 ? "dmrg1" : "dmrg2", kwargs)
     sysenv = StateEnvs(psi0, H, Ms; weight)
     # `weight` belongs to the `StateEnvs`, not to the sweeps
@@ -377,7 +412,7 @@ When both are given, both conditions must hold.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default).
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.

@@ -55,7 +55,7 @@ function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
 
     drho = nothing
-    if abs(noise) >= 100 * Float64_threshold()
+    if !_noiseless(noise)
         drho = noise * noiseterm(sysenv.PH, phi, ortho)
     end
 
@@ -63,14 +63,14 @@ function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
         sysenv.psi,
         pos,
         phi;
-        maxdim=maxdim,
-        mindim=mindim,
-        cutoff=cutoff,
-        eigen_perturbation=drho,
-        ortho=ortho,
-        normalize=normalize,
-        which_decomp=nothing,
-        svd_alg=svd_alg
+        maxdim = maxdim,
+        mindim = mindim,
+        cutoff = cutoff,
+        eigen_perturbation = drho,
+        ortho = ortho,
+        normalize = normalize,
+        which_decomp = nothing,
+        svd_alg = svd_alg
     )
 
     if backward
@@ -177,7 +177,7 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     # The energy is computed only if it is asked for (`calc_energy`); when a reverse step
     # follows, it is computed there instead, after the backward evolution
     backward = (reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
-               && abs(noise) < 100 * Float64_threshold())
+               && _noiseless(noise))
     isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
 
     truncerr = 0.0
@@ -189,7 +189,7 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
         posnext = ortho == "left" ? pos+1 : pos-1
         pos0 = ortho == "left" ? pos : pos-1
 
-        if abs(noise) >= 100 * Float64_threshold()
+        if !_noiseless(noise)
             phi *= sysenv.psi[posnext]
             set_nsite!(sysenv, nsite+1)
             position!(sysenv, pos0)
@@ -199,14 +199,14 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
                 sysenv.psi,
                 pos0,
                 phi;
-                maxdim=maxdim,
-                mindim=mindim,
-                cutoff=cutoff,
-                eigen_perturbation=drho,
-                ortho=ortho,
-                normalize=normalize,
-                which_decomp=nothing,
-                svd_alg=svd_alg
+                maxdim = maxdim,
+                mindim = mindim,
+                cutoff = cutoff,
+                eigen_perturbation = drho,
+                ortho = ortho,
+                normalize = normalize,
+                which_decomp = nothing,
+                svd_alg = svd_alg
             )
             truncerr = spec.truncerr
             eigs = spec.eigs
@@ -218,9 +218,9 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
 
             U, S, V, spec = svd(
                 phi, uinds;
-                maxdim=maxdim,
-                mindim=mindim,
-                cutoff=cutoff,
+                maxdim = maxdim,
+                mindim = mindim,
+                cutoff = cutoff,
                 alg = svd_alg,
                 lefttags = origtag)
 
@@ -277,8 +277,7 @@ Updates the `StateEnvs` at position `pos` with `solver`.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
-   `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -337,7 +336,7 @@ function _update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
     reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
 
     # Any nonzero noise: a negative one would also skip the backward step
-    if abs(noise) >= 100 * Float64_threshold() && reverse_step
+    if !_noiseless(noise) && reverse_step
         error("`update_position!()`: `noise` must be zero with `reverse_step = true` !!")
     end
 

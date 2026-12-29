@@ -37,8 +37,8 @@ end
 
 #################################################################################
 
-# Whether a built-in environment has QNs; `nothing` for an environment of the user, which is not
-# checked
+# Whether a built-in environment has QNs; `nothing` for an environment of the user, which is
+# not checked
 _env_qns(P::ProjEnv)::Union{Bool, Nothing} = nothing
 _env_qns(P::ProjMPO)::Bool = hasqns(P.H)
 _env_qns(P::ProjCouplingModel)::Bool = hasqns(siteinds(P.M))
@@ -106,7 +106,7 @@ function _build_env(psi::MPS, H, Ms::Vector{MPS}, weight::Real,
     end
     _check_weight(fname, weight)
     Ms = permute.(Ms, Ref((linkind, siteinds, linkind)))
-    return ProjPenalty(_build_env(psi, H, fname), Ms; weight=weight)
+    return ProjPenalty(_build_env(psi, H, fname), Ms; weight = weight)
 end
 
 #################################################################################
@@ -188,7 +188,8 @@ updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS}; weight::Real) =
 function _replace_env!(sysenv::StateEnvs{<:ProjEnv}, PH::ProjEnv)
     _check_env_qns("updateH!", PH, sysenv.psi)
     if typeof(PH) != typeof(sysenv.PH)
-        error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not with `$(typeof(PH))` !!")
+        error("`updateH!()`: `StateEnvs` was created with `$(typeof(sysenv.PH))`, not " *
+              "with `$(typeof(PH))` !!")
     end
     sysenv.PH = _fresh_env("updateH!", PH, sysenv.psi)
     return sysenv

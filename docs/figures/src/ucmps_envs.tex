@@ -1,0 +1,23 @@
+% The fixed-point equation of the left environment at the cell edge (L = 2): one transfer
+% through the cell with the MPO gives it back, plus the energy per cell e in the complete
+% channel. The state is on top, the MPO in the middle, the conjugate state below.
+\begin{tikzpicture}[x = 1cm, y = 1cm]
+  \node[env, minimum height = 26mm, minimum width = 7mm] (G) at (0, 0) {$G_L$};
+  \foreach \k/\lab in {1/1, 2/2} {
+    \node[tensor, minimum size = 7mm] (t\k) at (1.25 * \k, 0.95) {$A_L^{\lab}$};
+    \node[op] (w\k) at (1.25 * \k, 0) {};
+    \node[tensor, minimum size = 7mm] (b\k) at (1.25 * \k, -0.95) {$\bar A_L^{\lab}$};
+    \draw[leg] (t\k) -- (w\k) -- (b\k);
+  }
+  \draw[bond] (G.east |- t1) -- (t1) -- (t2) -- ++(0.75, 0);
+  \draw[bond, tnpurple] (G.east |- w1) -- (w1) -- (w2) -- ++(0.75, 0);
+  \draw[bond] (G.east |- b1) -- (b1) -- (b2) -- ++(0.75, 0);
+  \node at (3.7, 0) {$\simeq$};
+  \begin{scope}[xshift = 4.6cm]
+    \node[env, minimum height = 26mm, minimum width = 7mm] (H) at (0, 0) {$G_L$};
+    \draw[bond] (H.east |- 0, 0.95) -- ++(0.75, 0);
+    \draw[bond, tnpurple] (H.east |- 0, 0) -- ++(0.75, 0);
+    \draw[bond] (H.east |- 0, -0.95) -- ++(0.75, 0);
+    \node[right, font = \small] at (1.3, 0) {$+\ e \times$ (complete channel)};
+  \end{scope}
+\end{tikzpicture}

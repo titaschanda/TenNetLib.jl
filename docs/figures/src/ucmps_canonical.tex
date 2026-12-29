@@ -1,0 +1,46 @@
+% The mixed canonical form of an infinite MPS: the left-canonical A_L (green), the
+% right-canonical A_R (blue), the bond tensor C (orange) and the centre A_C = A_L C = C A_R
+% (red). A bar is the complex conjugate.
+\begin{tikzpicture}[x = 1cm, y = 1cm]
+  % left-canonical
+  \node[tensor, minimum size = 7mm] (t) at (0, 0.55) {$A_L$};
+  \node[tensor, minimum size = 7mm] (b) at (0, -0.55) {$\bar A_L$};
+  \draw[leg] (t) -- (b);
+  \draw[bond] (t) -- ++(0.7, 0);
+  \draw[bond] (b) -- ++(0.7, 0);
+  \draw[bond] (t.west) -- ++(-0.25, 0) arc[start angle = 90, end angle = 270, radius = 0.55]
+    -- (b.west);
+  \node at (1.15, 0) {$=$};
+  \draw[bond] (2.05, 0.55) -- (1.95, 0.55) arc[start angle = 90, end angle = 270,
+                                                  radius = 0.55] -- (2.05, -0.55);
+  % right-canonical
+  \begin{scope}[xshift = 3.9cm]
+    \node[htensor, minimum size = 7mm] (t) at (0, 0.55) {$A_R$};
+    \node[htensor, minimum size = 7mm] (b) at (0, -0.55) {$\bar A_R$};
+    \draw[leg] (t) -- (b);
+    \draw[bond] (t) -- ++(-0.7, 0);
+    \draw[bond] (b) -- ++(-0.7, 0);
+    \draw[bond] (t.east) -- ++(0.25, 0) arc[start angle = 90, end angle = -90, radius = 0.55]
+      -- (b.east);
+    \node at (1.6, 0) {$=$};
+    \draw[bond] (2.0, 0.55) -- (2.1, 0.55) arc[start angle = 90, end angle = -90,
+                                                radius = 0.55] -- (2.0, -0.55);
+  \end{scope}
+  % the centre, with the bond tensor on either side
+  \begin{scope}[xshift = 8.95cm]
+    \node[tensor, minimum size = 7mm] (x1) at (0, 0) {$A_L^i$};
+    \node[tensor, fill = tnorange!80, minimum size = 7mm] (x2) at (1.0, 0) {$C^i$};
+    \draw[bond] (-0.75, 0) -- (x1) -- (x2) -- (1.65, 0);
+    \draw[leg] (x1) -- ++(0, -0.75);
+    \node at (2.0, 0) {$=$};
+    \node[tensor, fill = tnorange!80, minimum size = 8mm, font = \tiny] (y1) at (2.85, 0)
+      {$C^{i-1}$};
+    \node[htensor, minimum size = 7mm] (y2) at (3.9, 0) {$A_R^i$};
+    \draw[bond] (2.25, 0) -- (y1) -- (y2) -- (4.6, 0);
+    \draw[leg] (y2) -- ++(0, -0.75);
+    \node at (4.95, 0) {$=$};
+    \node[ctensor, minimum size = 7mm] (z) at (5.75, 0) {$A_C^i$};
+    \draw[bond] (5.15, 0) -- (z) -- (6.35, 0);
+    \draw[leg] (z) -- ++(0, -0.75);
+  \end{scope}
+\end{tikzpicture}

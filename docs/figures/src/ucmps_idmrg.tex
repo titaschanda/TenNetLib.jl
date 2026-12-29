@@ -1,0 +1,24 @@
+% iDMRG on a unit cell (L = 4, centre on site 3): the environments of the system outside the
+% cell, the cell being swept, and the growth of the system by one cell on each side with every
+% sweep. The state is on top, the MPO below it.
+\begin{tikzpicture}[x = 1cm, y = 1cm]
+  \node[env, minimum height = 22mm, minimum width = 7mm] (GL) at (0, 0) {$G_L$};
+  \node[env, minimum height = 22mm, minimum width = 7mm] (GR) at (6.0, 0) {$G_R$};
+  \node[tensor, minimum size = 7mm] (s1) at (1.2, 0.65) {$A_L^1$};
+  \node[tensor, minimum size = 7mm] (s2) at (2.4, 0.65) {$A_L^2$};
+  \node[ctensor, minimum size = 7mm] (s3) at (3.6, 0.65) {$A_C^3$};
+  \node[htensor, minimum size = 7mm] (s4) at (4.8, 0.65) {$A_R^4$};
+  \foreach \k in {1, 2, 3, 4} {
+    \node[op] (w\k) at (1.2 * \k, -0.25) {};
+    \draw[leg] (s\k) -- (w\k);
+    \draw[leg] (w\k) -- ++(0, -0.6);
+  }
+  \draw[bond] (GL.east |- s1) -- (s1) -- (s2) -- (s3) -- (s4) -- (GR.west |- s4);
+  \draw[bond, tnpurple] (GL.east |- w1) -- (w1) -- (w2) -- (w3) -- (w4) -- (GR.west |- w4);
+  \draw[decorate, decoration = {brace, amplitude = 5pt}, line width = 0.8pt]
+    (0.75, 1.25) -- (5.25, 1.25) node[midway, above = 5pt, font = \small] {one unit cell, swept};
+  \draw[-{Stealth[length = 2mm]}, line width = 1pt, tngreen!60!black] (2.2, -1.35) --
+    (0.3, -1.35) node[left, font = \small, black] {$G_L$ grows by a cell};
+  \draw[-{Stealth[length = 2mm]}, line width = 1pt, tnblue!80!black] (3.8, -1.35) --
+    (5.7, -1.35) node[right, font = \small, black] {$G_R$ grows by a cell};
+\end{tikzpicture}

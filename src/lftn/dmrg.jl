@@ -34,7 +34,7 @@ error.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default).
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -61,10 +61,7 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
 
     _check_dmrg_params(params, "dmrg!")
     _check_options("dmrg!", eig_solver, kwargs, _lftn_options)
-    for key in (:maxdim, :cutoff, :noise)
-        haskey(kwargs, key) &&
-            error("`dmrg!()`: `$key` must be given in `DMRGParams`, not as an option !!")
-    end
+    _check_schedule_options("dmrg!", kwargs)
     _reject_options("dmrg!", kwargs, _gse_options,
                     "is an option of `krylov_extend!`, which `dmrg!` does not call")
 
@@ -75,73 +72,31 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
     swdata = SweepData()
 
     for ii = 1 : length(params.nsweeps)
-        errGoalMet = false
         maxdim = params.maxdim[ii]
         cutoff = params.cutoff[ii]
         noise = params.noise[ii]
-        noisedecay = params.noisedecay[ii]
-        disable_noise_after = params.disable_noise_after[ii]
 
         # Single-site updates cannot grow the bonds without noise
         prevmaxdim = ii == 1 ? maxlinkdim(sysenv.psi) : params.maxdim[ii-1]
-        if abs(noise) < 100 * Float64_threshold() && maxdim > prevmaxdim
-            @warn "`dmrg!()`: Stage $ii raises `maxdim` to $maxdim without noise. The bonds cannot grow without noise !!"
-        end
-
-        if outputlevel > 0
-            @printf("-----------------------------------------------------------------------------------\n")
-            @printf("DMRG level=%d => maxdim=%d, nsweeps=%d, cutoff=%0.2E\n",
-                    ii, maxdim, params.nsweeps[ii], cutoff)
-            @printf("DMRG level=%d => noise=%0.2E, noisedecay=%0.3f, disable_noise_after=%d\n",
-                    ii, noise, noisedecay, disable_noise_after)
-            @printf("-----------------------------------------------------------------------------------\n")
-            flush(stdout)
-        end
+        _warn_stage_growth("dmrg!", params, ii, prevmaxdim)
+        outputlevel > 0 && _print_stage("DMRG", params, ii)
 
         quiet_sweeps = 0
         for jj = 1 : params.nsweeps[ii]
-            quiet_sweeps = noise < 100 * Float64_threshold() ? quiet_sweeps + 1 : 0
+            quiet_sweeps = _noiseless(noise) ? quiet_sweeps + 1 : 0
 
             enerr, _ = fullsweep!(sysenv, eig_solver, swdata;
-                               maxdim=maxdim,
-                               cutoff=cutoff,
-                               noise=noise,
+                               maxdim = maxdim,
+                               cutoff = cutoff,
+                               noise = noise,
                                kwargs...,
-                               sweeppath=sweeppath)
+                               sweeppath = sweeppath)
 
-            if !isnothing(enerrgoal)
-                errGoalMet = (abs(enerr) < abs(enerrgoal))
-            end
-
-            if quiet_sweeps >= 2 && errGoalMet
-                if outputlevel > 0
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    @printf("Error goal for maxdim=%d met at sweep %d \n",
-                            params.maxdim[ii], swdata.sweepcount)
-                    if ii != length(params.nsweeps)
-                        @printf("Continuing with maxdim=%d \n",
-                                params.maxdim[ii+1])
-                    else
-                        @printf("DMRG Finished !! \n")
-                    end
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    flush(stdout)
-                end
+            if quiet_sweeps >= 2 && _goals_met(enerr, nothing, enerrgoal, nothing)
+                outputlevel > 0 && _print_goal_met("DMRG", params, ii, swdata.sweepcount)
                 break
             end
-
-            if jj == disable_noise_after
-                if outputlevel > 0
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    @printf("Disabling noise after %d sweeps. Last noise level = %0.2E\n",
-                            swdata.sweepcount, noise)
-                    @printf("-----------------------------------------------------------------------------------\n")
-                    flush(stdout)
-                end
-                noise = 0.0
-            end
-            noise /= noisedecay
-            noise < 100 * Float64_threshold() && (noise = 0.0)
+            noise = _next_noise(noise, params, ii, jj, swdata.sweepcount, outputlevel)
         end
     end
     return swdata

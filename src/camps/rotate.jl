@@ -7,8 +7,8 @@
 # as a sum of Pauli strings (the operators of each site are expanded in I, X, Y, Z), and a
 # Clifford gate maps a Pauli string to one Pauli string times ±1. The rotation is therefore
 # exact and needs no SVD: each Pauli string is carried through the gates (u_1 first) with
-# a table of the images of the 16 two-site Pauli strings under each distinct gate. Equal strings
-# are summed at the end.
+# a table of the images of the 16 two-site Pauli strings under each distinct gate. Equal
+# strings are summed at the end.
 #
 # Paulis are labelled 0 = I, 1 = X, 2 = Y, 3 = Z.
 #
@@ -281,7 +281,8 @@ function clifford_rotate(circuit::CliffordCircuit, os::OpStrings,
                maxdim = maxdim)
 end
 
-clifford_rotate(circuit::CliffordCircuit, os::OpStrings, sites::Vector{Index}; kwargs...)::MPO =
+clifford_rotate(circuit::CliffordCircuit, os::OpStrings, sites::Vector{Index};
+                kwargs...)::MPO =
     clifford_rotate(circuit, os, _concrete_inds("clifford_rotate", sites); kwargs...)
 
 #################################################################################

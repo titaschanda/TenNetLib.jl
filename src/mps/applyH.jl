@@ -11,7 +11,8 @@ function _random_bra(sites::Vector{<:Index}, sketchdim::Int)::Vector{ITensor}
         C = isnothing(link) ? combiner(sites[ii]) : combiner(link, sites[ii])
         cind = combinedind(C)
         small = hasqns(cind) ?
-            Index([q => min(d, sketchdim) for (q, d) in space(cind)], "Link"; dir = dir(cind)) :
+            Index([q => min(d, sketchdim) for (q, d) in space(cind)], "Link";
+                  dir = dir(cind)) :
             Index(min(dim(cind), sketchdim), "Link")
         Q, _ = qr(random_itensor(dag(cind), small), dag(cind))
         bra[ii] = C * Q
@@ -90,12 +91,15 @@ MPS and `phi` (randomize-then-orthogonalize).
  - `oversample::Int = 10`: Number of extra random states (in each symmetry sector). Larger
    values give a more accurate result at a higher cost; `oversample` close to `maxdim` gives
    the accuracy of applying an MPO.
+ - `sketch_cutoff::Float64 = Float64_threshold()`: Cutoff of the SVDs that build the basis
+   from the random MPS, before the final truncation.
 """
 function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
 
     maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi) + 2)
     cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
     oversample::Int = get(kwargs, :oversample, 10)
+    sketch_cutoff::Float64 = get(kwargs, :sketch_cutoff, Float64_threshold())
 
     N = length(phi)
     if siteinds(phi) != siteinds(H)
@@ -118,8 +122,10 @@ function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
     for ii = reverse(2 : N)
         Y = _site_tensor(lenvs[ii], lovs[ii], H[ii], phi[ii], renv, rov)
         norm(Y) == 0.0 && return 0.0 * phi
-        _, _, Hphi[ii] = svd(Y, uniqueinds(Y, siteinds(H)[ii], ii < N ? Hphi[ii+1] : ITensor(1.0));
-                             maxdim = sketchdim, cutoff = 1E-26, righttags = "Link,l=$(ii-1)")
+        _, _, Hphi[ii] = svd(Y, uniqueinds(Y, siteinds(H)[ii],
+                                           ii < N ? Hphi[ii+1] : ITensor(1.0));
+                             maxdim = sketchdim, cutoff = sketch_cutoff,
+                             righttags = "Link,l=$(ii-1)")
         renv, rov = _move_env(renv, rov, H[ii], phi[ii], dag(Hphi[ii]))
     end
     Hphi[1] = _site_tensor(IDTensors(), ITensor(1.0), H[1], phi[1], renv, rov)
@@ -144,7 +150,8 @@ user-defined method with `maxdim` and `cutoff` only.
 #### Named arguments and their default values:
  - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond dimension of the resulting MPS.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
- - `oversample::Int = 10`: Only for `ProjCouplingModel` and `ProjMPOSum2`; see
+ - `oversample::Int = 10`, `sketch_cutoff::Float64 = Float64_threshold()`: Only for
+   `ProjCouplingModel` and `ProjMPOSum2`; see
    [`applyH(H::CouplingModel, phi::MPS; kwargs...)`](@ref).
 """
 function applyH(P::ProjMPO, phi::MPS; kwargs...)::MPS
@@ -177,8 +184,8 @@ function applyH(P::ProjPenalty, phi::MPS; kwargs...)::MPS
     return length(states) == 1 ? states[1] : +(states...; maxdim = maxdim, cutoff = cutoff)
 end
 
-# Passes `oversample` only to the built-in environments. A user-defined `applyH` gets `maxdim`
-# and `cutoff` only, so it can pass them on to, e.g., `apply`.
+# Passes `oversample` and `sketch_cutoff` only to the built-in environments. A user-defined
+# `applyH` gets `maxdim` and `cutoff` only, so it can pass them on to, e.g., `apply`.
 _applyH(P::ProjEnv, phi::MPS; kwargs...)::MPS =
     applyH(P, phi; maxdim = get(kwargs, :maxdim, maxlinkdim(phi) + 2),
            cutoff = get(kwargs, :cutoff, Float64_threshold()))

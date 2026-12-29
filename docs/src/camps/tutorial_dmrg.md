@@ -20,7 +20,7 @@ H = \sum_{j=1}^{N-1} \vec{S}_j \cdot \vec{S}_{j+1}
 ```
 measure the magnetization and a correlation function, and find the first excited state. If
 you have not used DMRG in TenNetLib.jl before, the tutorial
-[DMRG with MPS](../tutorials/dmrg.md) does the same with plain DMRG and explains the
+[ground states with DMRG](../mps/tutorial_dmrg.md) does the same with plain DMRG and explains the
 parameters in more detail.
 
 ## The code

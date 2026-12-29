@@ -6,7 +6,7 @@ loop-free networks. The engine, its accessors ([`getpsi`](@ref getpsi(engine::TD
 [`getenergy`](@ref getenergy(engine::TDVPEngine)), [`abstime`](@ref abstime(engine::TDVPEngine)) and
 the others) and [`krylov_extend!`](@ref krylov_extend!(engine::TDVPEngine; kwargs...)) are those of
 [TDVP for MPS](../mps/tdvp.md). See the tutorial
-[Time evolution on loop-free networks](../tutorials/lftn_tdvp.md).
+[time evolution on a binary tree](tutorial_tdvp.md).
 
 **On this page:** [`TDVPEngine`](@ref TDVPEngine(psi::AbstractLFTN, H)), [`tdvpsweep!`](@ref tdvpsweep!(engine::TDVPEngine{<:AbstractLFTNProjEnv}, time_step::Union{Float64, ComplexF64})), [`updateH!`](@ref updateH!(engine::TDVPEngine{<:AbstractLFTNProjEnv}, H)).
 

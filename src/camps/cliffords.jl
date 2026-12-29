@@ -9,9 +9,9 @@
 #
 # Gates are named by products of the standard gates below, written as in ITensors (`*`
 # with a space on each side) and in operator order: "CX12 * H1" is CX12 · H1 (H1 acts
-# first). Names are normalized to this form. The names of the 20 classes are the shortest products
-# with the fewest complex gates (18 classes have a real representative); they were found
-# by a search over the products of up to five standard gates, and the tests check that
+# first). Names are normalized to this form. The names of the 20 classes are the shortest
+# products with the fewest complex gates (18 classes have a real representative); they were
+# found by a search over the products of up to five standard gates, and the tests check that
 # they are 20 distinct classes.
 #
 # Two-site matrices act on the combined index `(i1, i2)` with `i1` (the left site)
@@ -102,13 +102,15 @@ function _clifford_gate_matrix(name::AbstractString, fname::String)::_CliffordMa
         for token in split(name, " * ")
             T = _clifford_token_matrix(token)
             isnothing(T) &&
-                error("`$fname()`: Unknown gate \"$token\" in \"$name\" (known: Id, H1, H2, S1, S2, CX12, CX21, CZ, SWAP, iSWAP) !!")
+                error("`$fname()`: Unknown gate \"$token\" in \"$name\" (known: Id, H1, H2, " *
+                      "S1, S2, CX12, CX21, CZ, SWAP, iSWAP) !!")
             U = U * T
         end
         # Round-off zeros made exact: with QNs, they would be blocks of the wrong flux
-        U = complex.(ifelse.(abs.(real.(U)) .< 1e-14, 0.0, real.(U)),
-                     ifelse.(abs.(imag.(U)) .< 1e-14, 0.0, imag.(U)))
-        Ur::_CliffordMatrix = maximum(abs.(imag.(U))) < 1e-14 ? real.(U) : U
+        tol = 10 * Float64_threshold()
+        U = complex.(ifelse.(abs.(real.(U)) .< tol, 0.0, real.(U)),
+                     ifelse.(abs.(imag.(U)) .< tol, 0.0, imag.(U)))
+        Ur::_CliffordMatrix = maximum(abs.(imag.(U))) < tol ? real.(U) : U
         _clifford_gate_cache[name] = Ur
         return Ur
     end
@@ -173,7 +175,8 @@ function _clifford_site_mode(s::Index, fname::String)::Symbol
         ITensors.isactive(v) && push!(names, String(ITensors.name(v)))
     end
     issubset(names, ("Sz", "Number", "SzParity", "Parity")) ||
-        error("`$fname()`: CAMPS conserves only Sz (\"Sz\" or \"Number\") or its parity (\"SzParity\" or \"Parity\") !!")
+        error("`$fname()`: CAMPS conserves only Sz (\"Sz\" or \"Number\") or its parity " *
+              "(\"SzParity\" or \"Parity\") !!")
     return ("Sz" in names || "Number" in names) ? :u1 : :parity
 end
 
@@ -222,7 +225,7 @@ Cliffords; their names are shared, so a gate costs an `Int` and a pointer. With 
 conserve Sz or its parity, a circuit must conserve it too: every function that applies or
 rotates by a circuit raises an error for a gate that does not.
 
-#### Constructors and methods:
+The constructors and methods of a `CliffordCircuit`:
  - `CliffordCircuit()`: An empty circuit.
  - `CliffordCircuit(bonds, gates)`: The circuit with gate `gates[k]` on bond `bonds[k]`;
    the names are checked and normalized as in `push!`.

@@ -203,7 +203,7 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
     outputlevel::Int = get(kwargs, :outputlevel, 1)
     ishermitian::Bool = get(kwargs, :ishermitian, true)
 
-    if abs(noise) >= 100 * Float64_threshold()
+    if !_noiseless(noise)
         error("`fullsweep!()`: `noise` cannot be used with `time_step` !!")
     end
     reverse_step && _check_tdvp_path(sysenv.psi, sweeppath)
@@ -213,8 +213,8 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
     # Counted in `swdata` only once the sweep has completed
     sweep = swdata.sweepcount + 1
 
-    if (outputlevel > 1)
-        @printf("###################################################################################\n")
+    if outputlevel > 1
+        println(_heavy_rule)
         flush(stdout)
     end
 
@@ -248,9 +248,9 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
                                  cutoff = -1.0)
                 push!(evolved, node)
 
-                if (outputlevel > 1)
-                    println("At sweep $sweep evolved node ($(node[1]),$(node[2])) => ",
-                            "MaxLinkDim $(ITensors.maxdim(psi[node]))")
+                if outputlevel > 1
+                    println("At sweep $sweep evolved node $node => ",
+                            "MaxLinkDim=$(ITensors.maxdim(psi[node]))")
                     flush(stdout)
                 end
             end
@@ -264,26 +264,26 @@ function _tdvp_fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swda
     push!(swdata.maxchi, maxlinkdim(psi))
     push!(swdata.energy, energy)
     push!(swdata.maxtruncerr, 0.0)
-    if (swdata.sweepcount > 1)
+    if swdata.sweepcount > 1
         enerr = swdata.energy[end] - swdata.energy[end-1]
     else
         enerr = NaN
     end
 
-    if (outputlevel > 0)
-        println("-----------------------------------------------------------------------------------")
+    if outputlevel > 0
+        println(_rule)
         println("At sweep $(swdata.sweepcount) => ",
                 "E=$(swdata.energy[end]), ",
                 "MaxLinkDim=$(swdata.maxchi[end])")
         println("At sweep $(swdata.sweepcount) => ",
                 "ΔE=$(enerr), ",
-                "Time=$(round(sw_time, digits=3))")
-        println("-----------------------------------------------------------------------------------")
+                "Time=$(round(sw_time, digits = 3))")
+        println(_rule)
         flush(stdout)
     end
 
-    if (outputlevel > 1)
-        println("###################################################################################")
+    if outputlevel > 1
+        println(_heavy_rule)
         flush(stdout)
     end
 
@@ -366,7 +366,7 @@ of the link is evolved backward. The bond dimensions do not change, so the trunc
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-12`.
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 30`.
  - `solver_maxiter::Int = 100`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.

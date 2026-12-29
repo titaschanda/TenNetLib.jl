@@ -276,8 +276,8 @@ function star_graph(armlengths::Vector{Int};
     addnode!(graph, center)
     offset = centersites
     for aa = 1 : length(armlengths)
-        attach_chain!(graph, site_to_node, center, collect(offset + 1 : offset + armlengths[aa]);
-                      layer = aa)
+        attach_chain!(graph, site_to_node, center,
+                      collect(offset + 1 : offset + armlengths[aa]); layer = aa)
         offset += armlengths[aa]
     end
     return graph, site_to_node

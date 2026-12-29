@@ -13,9 +13,11 @@ with the channels of an `LFTNO` on each link. This operator is compressed by SVD
  - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
  - `operator_cutoff::Float64 = Float64_threshold()`: Cutoff for the compression of the
    operator: at each link, the discarded singular values ``\\sigma_k`` satisfy
-   ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{operator\\_cutoff} \\sum_{\\mathrm{all}} \\sigma_k^2``.
+   ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\epsilon \\sum_k \\sigma_k^2``, with
+   ``\\epsilon`` = `operator_cutoff`.
    No compression if `operator_cutoff <= 0`.
- - `oversample::Int = 10`: Not used; accepted for compatibility with the MPS method.
+ - `oversample::Int = 10`, `sketch_cutoff::Float64 = Float64_threshold()`: Not used; accepted
+   for compatibility with the MPS method.
 
 #### Example:
     # psi: a network; H: a CouplingModel with the sites of psi
@@ -50,7 +52,7 @@ environments. GSE calls a user-defined method with `maxdim` and `cutoff` only.
    keeps the operator network built from its terms, so that the next calls (e.g., the next
    GSE) do not build it again. It costs the memory of the operator for as long as the
    environment lives; `false` does not keep it, and drops one already kept.
- - `oversample::Int = 10`: Not used; see
+ - `oversample::Int = 10`, `sketch_cutoff::Float64 = Float64_threshold()`: Not used; see
    [`applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)`](@ref).
 """
 function applyH(P::ProjLFTNO, phi::AbstractLFTN; kwargs...)::AbstractLFTN

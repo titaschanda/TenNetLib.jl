@@ -5,8 +5,8 @@ function _entropy(p::Vector{Float64})::Float64
 
     norm = sum(p)
     if abs(norm - 1.0) > 100 * Float64_threshold()
-        @warn string("WARNING !! `entanglement_entropy()` :: Input state does not have unit ",
-                     "norm !! Normalizing the eigenvalues !!")
+        @warn "`entanglement_entropy()`: The state does not have unit norm; the " *
+              "eigenvalues are normalized."
         p /= norm
     end
 
@@ -55,10 +55,16 @@ function _bond_spectrum_by_charge(psi::MPS, bond::Int)::Vector{Pair{QN, Vector{F
     if !hasqns(u)
         error("`bond_spectrum()`: `by_charge` cannot be `true` for QN non-conserving MPS !!")
     end
+    return _spectrum_by_charge(S, u)
+end
 
+#################################################################################
+
+# The squared singular values `S` of an SVD grouped by the QN of the left half of the system:
+# the QN of each block of `u`, the index between `U` and `S` (an MPS and a unit-cell MPS)
+function _spectrum_by_charge(S::ITensor, u::Index)::Vector{Pair{QN, Vector{Float64}}}
     ret::Vector{Pair{QN, Vector{Float64}}} = []
     for b in nzblocks(S)
-        # QN of the left half of the system
         qnu = first(space(u)[b[1]])
         qn = dir(u) == ITensors.Out ? qnu : QN() - qnu
         push!(ret, qn => diag(S[b]).^2)
@@ -141,7 +147,8 @@ result is returned as a `Vector{Vector{Pair{QN, Vector{Float64}}}}`, where each 
 contains a QN label and its associated eigenvalue spectrum. The QN label is the total QN of
 the left half of the system, i.e., of the sites `1:bond`.
 """
-function bond_spectrum(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing, by_charge = false)
+function bond_spectrum(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing,
+                       by_charge = false)
     N = length(psi)
     bonds_to_evaluate = isnothing(bonds) ? collect(1:N-1) : bonds
     return map(bond -> bond_spectrum(psi, bond; by_charge), bonds_to_evaluate)
@@ -183,7 +190,8 @@ function measure(::Type{T}, psi::MPS,
         return val
     else
         if abs(imag(val)) > 100 * Float64_threshold()
-            @warn "`measure(::Float64)`: Got complex number with |imaginary part| > $(100 * Float64_threshold()) !!"
+            @warn "`measure(::Float64)`: Got complex number with |imaginary part| > " *
+                  "$(100 * Float64_threshold())."
         end
         return real(val)
     end
@@ -318,7 +326,8 @@ function measure(::Type{T}, psi::MPS,
         return val
     else
         if abs(imag(val)) > 100 * Float64_threshold()
-            @warn "`measure(::Float64)`: Got complex number with |imaginary part| > $(100 * Float64_threshold()) !!"
+            @warn "`measure(::Float64)`: Got complex number with |imaginary part| > " *
+                  "$(100 * Float64_threshold())."
         end
         return real(val)
     end

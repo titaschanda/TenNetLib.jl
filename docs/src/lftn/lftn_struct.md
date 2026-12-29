@@ -2,8 +2,8 @@
 
 The types of loop-free tensor networks, `LFTN` on any loop-free graph and `BTTN` on a binary
 tree, their nodes and links, and the functions to inspect, orthogonalize, add and draw them.
-See the tutorial [Building loop-free networks](../tutorials/lftn_networks.md) and the how-to
-guide [Tasks with loop-free networks](../howto/lftn.md). Several functions add methods to
+See the tutorial [building networks](tutorial_networks.md) and the how-to
+guide [How-to guides for loop-free networks](howto.md). Several functions add methods to
 functions of ITensors, ITensorMPS or LinearAlgebra (such as `orthogonalize!`, `linkind`,
 `inner` and `norm`); their headers show the module in which the function is defined.
 
@@ -94,7 +94,7 @@ ITensorMPS.add!(psi::AbstractLFTN, phi::AbstractLFTN, phis::AbstractLFTN...; kwa
 
 `draw_network` draws a network, an operator or a graph as an SVG image, which Jupyter, Pluto
 and VS Code show in place of the returned `NetworkDrawing`. Examples and figures are in
-[Drawing a network](../howto/lftn.md#Drawing-a-network).
+[Drawing a network](howto.md#Drawing-a-network).
 
 ```@docs
 draw_network(psi::AbstractLFTN)

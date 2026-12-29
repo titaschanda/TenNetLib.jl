@@ -228,4 +228,42 @@ export
 
     # lftn/visualize.jl
     NetworkDrawing,
-    draw_network
+    draw_network,
+
+
+    # ucmps/unitcell_mps.jl
+    CellVector,
+    unitcell_siteinds,
+    UnitCellMPS,
+    gauge_residual,
+    mixed_gauge!,
+
+    # ucmps/unitcell_mpo.jl
+    UnitCellMPO,
+
+    # ucmps/unitcell_envs.jl
+    UnitCellEnvs,
+
+    # ucmps/unitcell_expand.jl
+    random_unitcell_mps,
+
+    # ucmps/vumps.jl
+    vumps_update_site,
+    galerkin_error,
+    vumps_iteration!,
+    VUMPSParams,
+    VUMPSData,
+    vumps!,
+    vumps,
+
+    # ucmps/idmrg.jl
+    idmrg!,
+    idmrg1,
+    idmrg2,
+
+    # ucmps/unitcell_measure.jl
+    make_finite_mps,
+    transfer_matrix,
+    correlation_length,
+    correlation_lengths,
+    enlarge_cell

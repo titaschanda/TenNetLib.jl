@@ -117,9 +117,9 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                                    summed_cmterms[b+1])
 
                 U, S, V = svd(phi, uinds;
-                              maxdim=maxdim,
-                              mindim=mindim,
-                              cutoff=cutoff,
+                              maxdim = maxdim,
+                              mindim = mindim,
+                              cutoff = cutoff,
                               alg = svd_alg,
                               lefttags = "OpLink",
                               righttags = "OpLink")

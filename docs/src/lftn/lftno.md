@@ -2,7 +2,7 @@
 
 Operators with the structure of a loop-free tensor network: an `LFTNO` on any graph, and a
 `BTTNO` on the binary tree of a `BTTN`. They are built from an `OpStrings`; see
-[Operators and their application](../advanced/operators.md). Several functions add methods to
+[Operators and their application](advanced.md#Operators-and-their-application). Several functions add methods to
 functions of ITensors or ITensorMPS (such as `inner` and `siteinds`); their headers show the
 module in which the function is defined.
 

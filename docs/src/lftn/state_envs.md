@@ -2,7 +2,7 @@
 
 As for an MPS, a `StateEnvs` holds a loop-free tensor network together with its environments.
 [`getpsi`](@ref getpsi(::StateEnvs)) and [`getenv`](@ref getenv(::StateEnvs)) work in the same
-way as for an MPS. See [Environments](../advanced/environments.md).
+way as for an MPS. See [Environments](advanced.md#Environments).
 
 **On this page:** [`StateEnvs`](@ref StateEnvs(psi::AbstractLFTN, H::CouplingModel)), [`position!`](@ref position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::LFTNNode)), [`move_center!`](@ref move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode; recalc_env::Bool = false)), [`move_qnnode!`](@ref move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)), [`updateH!`](@ref updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H)), [`product`](@ref TenNetLib.product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor)), [`LFTNProjPenalty`](@ref LFTNProjPenalty), [`AbstractLFTNProjEnv`](@ref AbstractLFTNProjEnv), [`LFTNProjCouplingModel`](@ref LFTNProjCouplingModel), [`ProjLFTNO`](@ref ProjLFTNO).
 

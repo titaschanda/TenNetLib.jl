@@ -175,7 +175,8 @@ function _makeL!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 phidag *= uncommon_tensor;
                 phidag *= phi;
             else
-                error("`position!()`: The environment has neither the left nor the right term !!")
+                error("`position!()`: The environment has neither the left nor the right " *
+                      "term !!")
             end
 
             if using_threaded_loop()
@@ -267,7 +268,8 @@ function _makeR!(P::ProjCouplingModel, psi::MPS, k::Int)::Union{IDTensors, Nothi
                 phidag *= phi;
 
             else
-                error("`position!()`: The environment has neither the left nor the right term !!")
+                error("`position!()`: The environment has neither the left nor the right " *
+                      "term !!")
             end
 
             if using_threaded_loop()
@@ -456,9 +458,10 @@ function product(P::ProjCouplingModel, v::ITensor)::ITensor
             string(
                 "The order of the ProjCouplingModel-ITensor product P*v ",
                 "is not equal to the order of the ITensor v, ",
-                "this is probably due to an index mismatch.\nCommon reasons for this error: \n",
-                "(1) You are trying to multiply the ProjCouplingModel with the $(nsite(P))-site ",
-                "wave-function at the wrong position.\n",
+                "this is probably due to an index mismatch.\n",
+                "Common reasons for this error: \n",
+                "(1) You are trying to multiply the ProjCouplingModel with the ",
+                "$(nsite(P))-site wave-function at the wrong position.\n",
                 "(2) `orthogonalize!` was called, changing the MPS without updating ",
                 "the environment.\n\n",
                 "P*v inds: $(inds(Pv)) \n\n",

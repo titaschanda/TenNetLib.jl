@@ -17,10 +17,12 @@
 #################################################################################
 
 # The value `val` as `T`, with a warning for `T = Float64` if it is complex
-function _clifford_measure_value(::Type{T}, val::ComplexF64)::T where T <: Union{ComplexF64, Float64}
+function _clifford_measure_value(::Type{T},
+                                 val::ComplexF64)::T where T <: Union{ComplexF64, Float64}
     T <: Complex && return val
     abs(imag(val)) > 100 * Float64_threshold() &&
-        @warn "`measure(::Float64)`: Got complex number with |imaginary part| > $(100 * Float64_threshold()) !!"
+        @warn "`measure(::Float64)`: Got complex number with |imaginary part| > " *
+              "$(100 * Float64_threshold())."
     return real(val)
 end
 

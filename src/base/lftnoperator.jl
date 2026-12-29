@@ -31,8 +31,8 @@ end
 # An empty link; `ind` is a placeholder of the type of the link index, replaced when the link
 # is compressed
 _OperatorLink{ElT}(ind::I) where {ElT <: Number, I <: Index} =
-    _OperatorLink{ElT, I}(Dict{_OpProduct, Int}(), Union{Nothing, QN}[], Dict{_OpProduct, Int}(),
-                          Dict{Tuple{Int, Int}, ElT}(), ind, 1, 2,
+    _OperatorLink{ElT, I}(Dict{_OpProduct, Int}(), Union{Nothing, QN}[],
+                          Dict{_OpProduct, Int}(), Dict{Tuple{Int, Int}, ElT}(), ind, 1, 2,
                           Dict{Int, Pair{UnitRange{Int}, Vector{ElT}}}())
 
 function _addpart!(link::_OperatorLink, part::_OpProduct, flux)::Int
@@ -105,7 +105,7 @@ function _compress_operator_link!(link::_OperatorLink, ElT::Type, termflux,
     if length(allsigmas) > 0
         smax = allsigmas[1][1]
         total = sum(x -> x[1]^2, allsigmas)
-        rtol = length(allsigmas) * eps(Float64)
+        rtol = length(allsigmas) * Float64_threshold()
         numkeep = count(x -> x[1] > rtol * smax, allsigmas)
         discarded = sum(x -> x[1]^2, allsigmas[numkeep+1:end]; init = 0.0)
         while numkeep > 0 && discarded + allsigmas[numkeep][1]^2 <= cutoff * total
@@ -195,6 +195,43 @@ end
 
 #################################################################################
 
+# The terms of `os` for an operator builder (`_lftn_operator`, `UnitCellMPO`): without
+# identities and zeros, with the Jordan-Wigner strings (`bosonize`, on the site indices
+# `termsites(term)` of each term) and one operator per site, the terms with the same operators
+# merged; an error if no term is left
+function _prepare_terms(fname::String, os::OpStrings{T},
+                        termsites::Function)::OpStrings{T} where T
+    terms = OpString{T}[bosonize(term, termsites(term)) for term in removeIdsZeros(os)]
+    terms = removeIdsZeros(mergeterms(terms))   # Terms may cancel each other after merging
+    isempty(terms) && error("`$fname()`: No non-zero term in OpStrings !!")
+    return terms
+end
+
+#################################################################################
+
+# The matrices and the QN fluxes (`nothing` without QNs) of the operators `name => n` of the
+# terms, and of `extra`, stored under `key(name => n)`; `site(n)` is the site index of site `n`
+# of a term. Also the element type of the operator: real if every coefficient and every matrix
+# is real.
+function _operator_matrices(terms::OpStrings, site::Function, hasqn::Bool;
+                            key::Function = identity,
+                            extra::Vector{Pair{String, Int}} = Pair{String, Int}[])
+    opmatrices = Dict{Pair{String, Int}, Matrix}()
+    opfluxes = Dict{Pair{String, Int}, Any}()
+    for x in [extra; [x for term in terms for x in operators(term)]]
+        k = key(x)
+        haskey(opmatrices, k) && continue
+        s = site(x.second)
+        o = op(x.first, s)
+        opmatrices[k] = Array(o, prime(s), dag(s))
+        opfluxes[k] = hasqn ? flux(o) : nothing
+    end
+    isrealH = all(x -> isreal(coefficient(x)), terms) && all(isreal, values(opmatrices))
+    return opmatrices, opfluxes, isrealH ? Float64 : ComplexF64
+end
+
+#################################################################################
+
 """
     function _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}},
                             graph::LFTNGraph{N},
@@ -220,30 +257,13 @@ function _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}},
         end
     end
 
-    os = removeIdsZeros(os)
-    os = bosonize(os, sites)
-    os = mergeterms(os)
-    os = removeIdsZeros(os) # Terms may cancel each other after merging
-
-    if length(os) == 0
-        error("`$fname()`: No non-zero term in OpStrings !!")
-    end
-
+    os = _prepare_terms(fname, os, term -> sites)
     hasqn = hasqns(sites)
 
     #************************************************************
     # Operators, fluxes and the element type
 
-    opmatrices = Dict{Pair{String, Int}, Matrix}()
-    opfluxes = Dict{Pair{String, Int}, Any}()
-    for term in os, x in operators(term)
-        haskey(opmatrices, x) && continue
-        o = op(x.first, sites[x.second])
-        opmatrices[x] = Array(o, prime(sites[x.second]), dag(sites[x.second]))
-        opfluxes[x] = hasqn ? flux(o) : nothing
-    end
-    isrealH = all(x -> isreal(coefficient(x)), os) && all(isreal, values(opmatrices))
-    ElT = isrealH ? Float64 : ComplexF64
+    opmatrices, opfluxes, ElT = _operator_matrices(os, n -> sites[n], hasqn)
 
     partflux(part::_OpProduct) = hasqn ? sum(x -> opfluxes[x], part; init = QN()) : nothing
 

@@ -80,7 +80,7 @@ Constructor of the `TDVPEngine` with the penalty states `Ms`. `H` can be an `MPO
 function TDVPEngine(psi::MPS, H::T, Ms::Vector{MPS};
                     weight::Real) where T <: Union{MPO, Vector{MPO}, CouplingModel}
     _check_weight("TDVPEngine", weight)
-    sysenv = StateEnvs(psi, H, Ms; weight=weight)
+    sysenv = StateEnvs(psi, H, Ms; weight = weight)
     swdata = SweepData()
     return TDVPEngine(sysenv, swdata, 0.0)
 end
@@ -172,7 +172,10 @@ lists its options `extension_applyH_operator_cutoff` and `extension_applyH_cache
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
+ - `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: `sketch_cutoff` of
+   `applyH` for `CouplingModel` and `Vector{MPO}`, the cutoff of the SVDs that build its
+   basis. Not used for a single `MPO` or a user-defined environment.
+ - `extension_cutoff::Float64 = 1e-7`: Cutoff for the basis extension step in GSE: the
    largest total weight of the Krylov vectors that may be left out at each bond. It is
    at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
@@ -272,14 +275,14 @@ Subspace Expansion, followed by a single-site sweep with `cutoff = 0`, unless
    time step is that of a half sweep, `time_step / 2`).
  - `extendat::Union{Nothing, Int} = nothing`: If given, a Global Subspace Expansion is also
    performed at every `extendat`-th sweep, followed by a single-site sweep with
-   `cutoff = 0`; `-1` turns off the expansion, also at the first sweep. Without `applyH` for the
-   environment, a two-site sweep is performed instead. Only for `nsite = "dynamic"`; with
-   `nsite = 1` or `2`, any value but `nothing` and `-1` raises an error.
+   `cutoff = 0`; `-1` turns off the expansion, also at the first sweep. Without `applyH` for
+   the environment, a two-site sweep is performed instead. Only for `nsite = "dynamic"`;
+   with `nsite = 1` or `2`, any value but `nothing` and `-1` raises an error.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-12`.
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 30`.
  - `solver_maxiter::Int = 100`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -297,7 +300,10 @@ Only for `nsite = "dynamic"` (see [`dynamic_fullsweep!`](@ref)).
  - `extension_applyH_oversample::Int = 10`: Oversampling in `applyH` for `CouplingModel`
    and `Vector{MPO}` (see [`applyH`](@ref applyH(H::CouplingModel, phi::MPS; kwargs...))).
    Not used for a single `MPO` or a user-defined environment.
- - `extension_cutoff::Float64 = 1E-7`: Cutoff for the basis extension step in GSE: the
+ - `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: `sketch_cutoff` of
+   `applyH` for `CouplingModel` and `Vector{MPO}`, the cutoff of the SVDs that build its
+   basis. Not used for a single `MPO` or a user-defined environment.
+ - `extension_cutoff::Float64 = 1e-7`: Cutoff for the basis extension step in GSE: the
    largest total weight of the Krylov vectors that may be left out at each bond. It is
    at least the rounding level, `Float64_threshold()` times the number of candidate states.
  - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each bond by
@@ -321,18 +327,19 @@ function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
 
     if nsite == "dynamic"
         # With a time step, the choice of the update does not use the spectra
-        _reject_options("tdvpsweep!", kwargs, (:eigthreshold,), "has no effect with a time step")
+        _reject_options("tdvpsweep!", kwargs, (:eigthreshold,),
+                        "has no effect with a time step")
         dynamic_fullsweep!(engine.sysenv, exp_solver, engine.swdata;
                            time_step = 0.5 * time_step,
-                           reverse_step=true,
+                           reverse_step = true,
                            kwargs...)
     elseif nsite == 2 || nsite == 1
         extendat = get(kwargs, :extendat, nothing)
 
         if !isnothing(extendat) && extendat != -1
-            error(string("`tdvpsweep!()`: `extendat` must be `nothing` or `-1` for `nsite == 2` ",
-                         "or `nsite == 1`. Call `krylov_extend!(engine)` for a Global Subspace ",
-                         "Expansion !!"))
+            error("`tdvpsweep!()`: `extendat` must be `nothing` or `-1` for `nsite == 2` or " *
+                  "`nsite == 1`. Call `krylov_extend!(engine)` for a Global Subspace " *
+                  "Expansion !!")
         end
         _reject_options("tdvpsweep!", kwargs,
                         (:eigthreshold, :dynamic_threshold, _gse_options...),
@@ -341,7 +348,7 @@ function tdvpsweep!(engine::TDVPEngine{<:ProjEnv},
         # `extendat` (`nothing` or `-1`) is not an option of `fullsweep!`
         fullsweep!(engine.sysenv, exp_solver, nsite, engine.swdata;
                    time_step = 0.5 * time_step,
-                   reverse_step=true,
+                   reverse_step = true,
                    _without_options(kwargs, (:extendat,))...)
     else
         error("""`tdvpsweep!()`: `nsite` must be `"dynamic"`, `2`, or `1` !!""")

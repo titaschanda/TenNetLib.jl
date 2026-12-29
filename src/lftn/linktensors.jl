@@ -11,7 +11,8 @@ mutable struct _LinkTensors <: _AbstractLinkEnv
     centerterms::Union{Nothing, Vector{Vector{ITensor}}}
 end
 
-Base.copy(env::_LinkTensors) = _LinkTensors(Base.copy(env.tensors), env.center, env.centerterms)
+Base.copy(env::_LinkTensors) =
+    _LinkTensors(Base.copy(env.tensors), env.center, env.centerterms)
 
 _reset_cache!(env::_LinkTensors) = (env.centerterms = nothing)
 
@@ -143,10 +144,12 @@ end
 function _LinkTensors(psi::AbstractLFTN, M::CouplingModel)::_LinkTensors
 
     if siteinds(psi) != siteinds(M)
-        error("`LFTNProjCouplingModel()`: The network and `CouplingModel` have different site indices !!")
+        error("`LFTNProjCouplingModel()`: The network and `CouplingModel` have different " *
+              "site indices !!")
     end
     if !hasnode(psi, orthocenter(psi))
-        error("`LFTNProjCouplingModel()`: The network does not have an orthogonality center !!")
+        error("`LFTNProjCouplingModel()`: The network does not have an orthogonality " *
+              "center !!")
     end
 
     _check_qns("LFTNProjCouplingModel", hasqns(psi), hasqns(siteinds(M)),

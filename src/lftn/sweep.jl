@@ -72,8 +72,7 @@ or single-site TDVP with `exp_solver` and `time_step`.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
-   `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -106,8 +105,8 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                     "is an option of `krylov_extend!`, which `fullsweep!` does not call")
     sweeppath::Vector{LFTNNode} = get(() -> default_sweeppath(sysenv.psi), kwargs, :sweeppath)
     if !issetequal(sysenv.psi.graph.nodes, Set(sweeppath)) || !allunique(sweeppath)
-        error(string("`fullsweep!()`: `sweeppath` must contain every node of the network once ",
-                     "and no other node !!"))
+        error("`fullsweep!()`: `sweeppath` must contain every node of the network once and " *
+              "no other node !!")
     end
 
     # Single-site TDVP
@@ -126,9 +125,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
     normalize::Bool = get(kwargs, :normalize, true)
     noise::Float64 = get(kwargs, :noise, 0.0)
-    expand_dim::Int = get(kwargs, :expand_dim,
-                          abs(noise) < 100 * Float64_threshold() ?
-                              0 : 20)
+    expand_dim::Int = get(kwargs, :expand_dim, _noiseless(noise) ? 0 : 20)
     max_expand_dim::Int = get(kwargs, :max_expand_dim, 2 * expand_dim)
     expand_numiter::Int = get(kwargs, :expand_numiter, 4)
 
@@ -141,7 +138,7 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                      " for `expand_dim=$expand_dim` !!"))
     end
 
-    if abs(noise) >= 100 * Float64_threshold() && expand_dim == 0
+    if !_noiseless(noise) && expand_dim == 0
         error("`fullsweep!()`: `noise` needs `expand_dim > 0` !!")
     end
 
@@ -151,13 +148,13 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
     sweep = swdata.sweepcount + 1
     sw_time = NaN
 
-    if (outputlevel > 1)
-        @printf("###################################################################################\n")
+    if outputlevel > 1
+        println(_heavy_rule)
         flush(stdout)
     end
 
 
-    if abs(noise) < 100 * Float64_threshold()
+    if _noiseless(noise)
         sw_time = @elapsed begin
             for node in [sweeppath; reverse(sweeppath)]
                 energy, err = update_position!(sysenv, solver, node;
@@ -169,9 +166,9 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                                                svd_alg = svd_alg)
                 maxtruncerr = max(err, maxtruncerr)
 
-                if (outputlevel > 1)
-                    println("At sweep $sweep updated node ($(node[1]),$(node[2])) => ",
-                            "Energy $(energy), MaxLinkDim $(ITensors.maxdim(sysenv.psi[node]))")
+                if outputlevel > 1
+                    println("At sweep $sweep updated node $node => ",
+                            "E=$energy, MaxLinkDim=$(ITensors.maxdim(sysenv.psi[node]))")
                     flush(stdout)
                 end
             end
@@ -192,9 +189,9 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                                                    cutoff = -1.0,
                                                    svd_alg = svd_alg)
                     maxtruncerr = max(err, maxtruncerr)
-                    if (outputlevel > 1)
-                        println("At sweep $sweep updated node ($(node[1]),$(node[2])) => ",
-                                "Energy $(string(energy)), MaxLinkDim $(ITensors.maxdim(sysenv.psi[node]))")
+                    if outputlevel > 1
+                        println("At sweep $sweep updated node $node => ",
+                                "E=$energy, MaxLinkDim=$(ITensors.maxdim(sysenv.psi[node]))")
                         flush(stdout)
                     end
                 else
@@ -235,9 +232,10 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
                                                        svd_alg = svd_alg)
                         maxtruncerr = max(err, maxtruncerr)
 
-                        if (outputlevel > 1)
-                            println("At sweep $sweep updated node ($(newnode[1]), $(newnode[2])) => ",
-                                    "Energy $(string(energy)), MaxLinkDim $(ITensors.maxdim(sysenv.psi[newnode]))")
+                        if outputlevel > 1
+                            println("At sweep $sweep updated node $newnode => ",
+                                    "E=$energy, ",
+                                    "MaxLinkDim=$(ITensors.maxdim(sysenv.psi[newnode]))")
                             flush(stdout)
                         end
                     end
@@ -250,28 +248,28 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
     push!(swdata.maxchi, maxlinkdim(sysenv.psi))
     push!(swdata.energy, energy)
     push!(swdata.maxtruncerr, maxtruncerr)
-    if (swdata.sweepcount > 1)
+    if swdata.sweepcount > 1
         enerr = swdata.energy[end] - swdata.energy[end-1]
     else
         enerr = NaN
     end
 
-    if (outputlevel > 0)
-        println("-----------------------------------------------------------------------------------")
+    if outputlevel > 0
+        println(_rule)
         println("At sweep $(swdata.sweepcount) => ",
                 "E=$(swdata.energy[end]), ",
                 "MaxLinkDim=$(swdata.maxchi[end]), ",
-                "Noise=$(round(noise, sigdigits=2))")
+                "Noise=$(_sci(noise))")
         println("At sweep $(swdata.sweepcount) => ",
                 "ΔE=$(enerr), ",
-                "MaxErr=$(round(maxtruncerr, sigdigits=2)), ",
-                "Time=$(round(sw_time, digits=3))")
-        println("-----------------------------------------------------------------------------------")
+                "MaxErr=$(_sci(maxtruncerr)), ",
+                "Time=$(round(sw_time, digits = 3))")
+        println(_rule)
         flush(stdout)
     end
 
-    if (outputlevel > 1)
-        println("###################################################################################")
+    if outputlevel > 1
+        println(_heavy_rule)
         flush(stdout)
     end
 

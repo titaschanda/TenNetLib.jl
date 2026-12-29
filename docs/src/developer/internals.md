@@ -10,7 +10,7 @@ to run the algorithms.
 
 `StateEnvs` builds these environments by itself: a `ProjMPOSum2` for a vector of MPOs, and one
 `ProjMPS2` for each penalty state inside a [`ProjPenalty`](@ref). See
-[Environments](../advanced/environments.md).
+[Environments](../mps/advanced.md#Environments).
 
 ```@docs
 ProjMPOSum2

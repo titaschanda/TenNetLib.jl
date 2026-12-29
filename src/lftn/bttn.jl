@@ -95,7 +95,8 @@ numlayers(psi::BTTN) = psi.numlayers
 
 #################################################################################
 
-# Checks the structure of a BTTN (see the docstring of `BTTN`), and returns its number of layers
+# Checks the structure of a BTTN (see the docstring of `BTTN`), and returns its number of
+# layers
 function _bttn_numlayers(fname::String, graph::LFTNGraph{LFTNNode},
                          nodesites::Dict{LFTNNode, Vector{Int}}, numsites::Int)::Int
 
@@ -167,7 +168,8 @@ function _distribute_site_positions(numsites, loc = Int[])::Vector{Int}
                 push!(pos, 1)
                 push!(pos, 1)
             else
-                error("`_distribute_site_positions()`: A node cannot hold more than two sites !!")
+                error("`_distribute_site_positions()`: A node cannot hold more than two " *
+                      "sites !!")
             end
         end
         return pos
