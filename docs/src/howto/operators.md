@@ -95,7 +95,9 @@ energy, psi = dmrg2(psi0, [H_zz, H_flip], params)
 ## Keeping the terms apart: `CouplingModel`
 
 A [`CouplingModel`](@ref) keeps the terms of the Hamiltonian apart, and the algorithms apply
-them one at a time. Terms that act on the same sites are merged first (unless `merge = false`).
+them one at a time. Terms that act on the same sites are merged first, and a group whose sum is
+zero up to rounding is dropped. With `merge = false`, terms on several sites stay separate, while
+terms on a single site are still added together.
 An MPO, in contrast, has one tensor on each site and sums all the terms into its links:
 
 ![MPO and CouplingModel](../assets/figures/couplingmodel.svg)

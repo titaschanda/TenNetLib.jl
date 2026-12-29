@@ -17,6 +17,23 @@ end
 
 @testset "Loop-free networks: gates" begin
 
+    @testset "Gate splitting cutoff (qn = $qn)" for qn in (true, false)
+        Random.seed!(1234)
+        s = siteinds("S=1/2", 4; conserve_qns = qn)
+        psi = random_bttn(s; linkdims = 4, qn = QN("Sz", 0))
+        v = statevector(psi)
+        o = op("Id", s, 1) * op("Id", s, 4) + 1e-9im * op("Z", s, 1) * op("Z", s, 4)
+        exact = apply_exact(o, v, removeqns.(s))
+        @test norm(statevector(apply(o, psi; cutoff = 0)) - exact) < 1e-12
+        @test norm(statevector(apply(o, psi; cutoff = 1e-22)) - exact) < 1e-12
+        @test norm(statevector(apply(o, psi; cutoff = 1e-12)) - v) < 1e-12
+        phi = apply(o, psi; cutoff = 1e-12, gate_cutoff = 0.0)
+        @test norm(statevector(phi) - exact) < 1e-12
+        phi = apply([o], psi; cutoff = 0.0, gate_cutoff = 1e-12)
+        @test norm(statevector(phi) - v) < 1e-12
+        @test_throws ErrorException apply(o, psi; gate_cutoff = -1.0)
+    end
+
     @testset "Gates (qn = $qn)" for qn in (true, false)
         Random.seed!(1234)
         g, sn = binary_tree_graph(8; topsites = 1)

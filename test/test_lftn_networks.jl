@@ -204,6 +204,36 @@ end
         @test siteinds(psi) == s
     end
 
+    @testset "Site and link indices" begin
+        s = siteinds("S=1/2", 5)
+        g, sn = chain_graph(5)
+        p = random_lftn(s, g, sn; linkdims = 2)
+        t = copy(p.tensors)
+        t[sn[5]] *= onehot(s[1] => 1)
+        @test_throws "More than one tensor" LFTN(s, g, t, orthocenter(p))
+        @test_throws "distinct" random_lftn([s[1:4]; s[1]], g, sn; linkdims = 2)
+        @test_throws "distinct" LFTN([s[1:4]; s[1]], g, p.tensors, orthocenter(p))
+        t = copy(p.tensors)
+        i = Index(2, "extra")
+        # The index on one node, on two nodes that are not neighbors, then on three nodes
+        for (node, msg) in ((sn[1], "neither a site nor a link"),
+                            (sn[5], "not neighbors"),
+                            (sn[3], "more than two tensors"))
+            t[node] *= onehot(i => 1)
+            @test_throws msg LFTN(s, g, t, orthocenter(p))
+        end
+        @test_throws "reserved" attach_node!(g, sn, LFTNNode(), sn[1]; sites = [6])
+        g2 = LFTNGraph{LFTNNode}()
+        addnode!(g2, LFTNNode())
+        sn2 = Dict(n => LFTNNode() for n = 1 : 5)
+        @test_throws "reserved" random_lftn(s, g2, sn2; linkdims = 2)
+
+        b = random_bttn(s[1:4]; linkdims = 2)
+        t = copy(b.tensors)
+        t[(1, 1)] *= onehot(i => 1)
+        @test_throws "neither a site nor a link" BTTN(b.sites, b.graph, t, orthocenter(b))
+    end
+
     @testset "The LFTN constructor checks the structure" begin
         Random.seed!(1234)
         s = siteinds("S=1/2", 8; conserve_qns = true)

@@ -72,7 +72,8 @@ or single-site TDVP with `exp_solver` and `time_step`.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
+   `1E-12` if `exp_solver`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -219,9 +220,10 @@ function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::Sw
 
 
                     for dummy = 1 : expand_numiter
-                        newmaxdim = dummy == expand_numiter ?
-                            linkmaxdim : (dummy == 1 ?
-                            linkmaxdim + max_expand_dim : linkmaxdim + expand_dim)
+                        # The default linkmaxdim is typemax(Int)
+                        extra = dummy == expand_numiter ? 0 :
+                            (dummy == 1 ? max_expand_dim : expand_dim)
+                        newmaxdim = linkmaxdim + min(extra, typemax(Int) - linkmaxdim)
                         newnode = dummy % 2 == 1 ? node : nextnode
 
                         energy, err = update_position!(sysenv, solver, newnode;

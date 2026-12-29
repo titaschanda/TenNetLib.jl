@@ -33,7 +33,8 @@ Moves the orthogonality center to `node` and updates the tensor at `node` by `so
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
+   `1E-12` if `exp_solver`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.

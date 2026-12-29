@@ -23,8 +23,9 @@ Loop-free tensor network (LFTN) on any graph without loops. Each tensor is index
 
 The constructor without `nodesites` finds the sites of each node from the tensors, and checks
 the structure: a connected graph without loops, whose leaves have sites; a tensor on each node
-and a node for each site (an `Index` tagged `"Site"`); one shared index between neighboring
-tensors; and, with QNs, one QN index (an index tagged `"QN"`).
+and exactly one tensor for each site (an `Index` tagged `"Site"`). Each link index must
+join exactly two neighbors, with one index per edge. A network with QNs also has one
+index tagged `"QN"` to fix the symmetry sector.
 """
 mutable struct LFTN{T} <: AbstractLFTN{T}
     sites::Vector{Index{T}}
@@ -56,9 +57,6 @@ function _checked_nodesites(fname::String, sites::Vector{<:Index},
     end
     nodesites = _nodesites(sites, graph, tensors, fname)
     site_to_node = Dict{Int, LFTNNode}(n => node for (node, ns) in nodesites for n in ns)
-    for n = 1 : length(sites)
-        !haskey(site_to_node, n) && error("`$fname()`: No tensor has the site $n !!")
-    end
     _check_lftn_structure(fname, sites, graph, site_to_node)
 
     for node in graph.nodes
@@ -100,13 +98,31 @@ Base.copy(psi::LFTN) = LFTN(Base.copy(psi.sites),
 function _nodesites(sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode},
                     tensors::Dict{LFTNNode, ITensor},
                     fname::String = "LFTN")::Dict{LFTNNode, Vector{Int}}
-    if any(node -> node[1] == 0, graph.nodes)
-        error("`$fname()`: The nodes `(0, n)` are reserved for the sites !!")
+    # Checked here, before a repeated site would be reported as missing
+    allunique(sites) || error("`$fname()`: The site indices must be distinct !!")
+    # Each physical index belongs to one tensor, each link to two neighboring tensors.
+    owners = Dict{Index, Vector{LFTNNode}}()
+    for node in graph.nodes, i in inds(tensors[node])
+        push!(get!(owners, i, LFTNNode[]), node)
     end
     nodesites = Dict{LFTNNode, Vector{Int}}(node => Int[] for node in graph.nodes)
     for n = 1 : length(sites)
-        node = findfirst(hascommoninds(sites[n]), tensors)
-        !isnothing(node) && push!(nodesites[node], n)
+        nodes = pop!(owners, sites[n], LFTNNode[])
+        isempty(nodes) && error("`$fname()`: No tensor has the site $n !!")
+        length(nodes) == 1 || error("`$fname()`: More than one tensor has the site $n !!")
+        push!(nodesites[only(nodes)], n)
+    end
+    for (i, nodes) in owners
+        hastags(i, "QN") && continue
+        if length(nodes) == 1
+            error(string("`$fname()`: The index $i of node $(only(nodes)) is neither a site ",
+                         "nor a link (a link joins two neighbors) !!"))
+        elseif length(nodes) > 2
+            error("`$fname()`: The index $i is shared by more than two tensors !!")
+        elseif !isneighbor(graph, nodes[1], nodes[2])
+            error(string("`$fname()`: The index $i joins the nodes $(nodes[1]) and ",
+                         "$(nodes[2]), which are not neighbors !!"))
+        end
     end
     return nodesites
 end

@@ -41,7 +41,7 @@ options, they can be given to any function above the solver, from `dmrg2` down t
 |:-------|:--------|:-------------|:-------------|
 | `ishermitian` | the Hamiltonian is Hermitian | `true` | `true` |
 | `solver_which_eigenvalue` | which eigenvalue, see `which` of `eigsolve` | `:SR` | |
-| `solver_tol` | tolerance | `1e-14` | `1e-12` |
+| `solver_tol` | tolerance | `1000 * Float64_threshold()` (`1e-12`) | `1e-12` |
 | `solver_krylovdim` | dimension of the Krylov space | `5` | `30` |
 | `solver_maxiter` | number of restarts | `2` | `100` |
 | `solver_outputlevel` | `verbosity` of KrylovKit | `0` | `0` |

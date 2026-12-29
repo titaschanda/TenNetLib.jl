@@ -14,7 +14,8 @@ const _Float64_threshold = Ref{Float64}(1e-15)
     function Float64_threshold(threshold::Float64)
 
 Returns the threshold below which a floating-point number is treated as zero, e.g., the
-default `cutoff` (default `1e-15`). `Float64_threshold(threshold)` sets a new value.
+default `cutoff` (default `1e-15`). `Float64_threshold(threshold)` sets a new value. The
+default `solver_tol` of `eig_solver` is `1000 * Float64_threshold()`, so it changes too.
 """
 Float64_threshold() = _Float64_threshold[]
 

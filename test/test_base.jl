@@ -151,6 +151,43 @@ end
         @test length(cm) == 6 && siteinds(cm) == s
     end
 
+    @testset "CouplingModel cancellations (qn = $qn)" for qn in (false, true)
+        s = siteinds("S=1/2", 3; conserve_qns = qn)
+        sd = removeqns.(s)
+        pair = [(4.0, [("Sz", 1), ("Sz", 2)]), (-1.0, [("Z", 1), ("Z", 2)])]
+        single = [(2.0im, [("Sz", 3)]), (-1.0im, [("Z", 3)])]
+        @test_throws "No non-zero term" coupling_model(pair, s)
+        @test_throws "No non-zero term" coupling_model(single, s)
+        rest = [(0.5, [("Sz", 2)])]
+        cm = coupling_model([pair; single; rest], s)
+        @test isempty(cm[1]) && isempty(cm[3])
+        @test norm(coupling_matrix(cm, sd) - exact_matrix(rest, sd)) < 1e-12
+        cm = CouplingModel(opstrings(pair), MPO(opstrings(rest), s))
+        @test norm(coupling_matrix(cm, sd) - exact_matrix(rest, sd)) < 1e-12
+        @test_throws "No non-zero term" coupling_model(single, s; merge = false)
+
+        # Cancellations up to rounding: on three sites, with other names of the operators,
+        # and over several levels of chunks
+        near = [(1.0, [("Sz", 1), ("Sz", 2), ("Sz", 3)]), (-0.125, [("Z", 1), ("Z", 2), ("Z", 3)]),
+                (0.5, [("S+", 1), ("S-", 3)]), (-0.5, [("Splus", 1), ("Sminus", 3)])]
+        @test_throws "No non-zero term" coupling_model(near, s)
+        cm = coupling_model([near; rest], s)
+        @test isempty(cm[1]) && isempty(cm[3]) && length(cm[2]) == 1
+        zero_sum = [(4.0, [("Sz", 1), ("Sz", 3)]), (-2.0, [("Z", 1), ("Z", 3)]),
+                    (2.0, [("Sz", 1), ("Z", 3)]), (-2.0, [("Z", 1), ("Sz", 3)]),
+                    (1.0, [("ProjUp", 1), ("Z", 3)]), (-1.0, [("ProjDn", 1), ("Z", 3)])]
+        for chunksize in (2, 3, 12)
+            @test_throws "No non-zero term" coupling_model(zero_sum, s; chunksize = chunksize)
+        end
+
+        # A cancelled chunk can be followed by a nonzero chunk on the same sites.
+        terms = [ITensor[op("Z", s[1]), c * op("Z", s[2])] for c in (1.0, -1.0, 2.0, -2.0)]
+        foreach(TNL._add_oplinks!, terms)
+        compress(ts) = TNL._chunksum_cm_terms(ts, 2, 8, 1, 1e-12, "divide_and_conquer")
+        @test isempty(compress(terms))
+        @test norm(prod(compress(terms[1:3])) - prod(terms[3])) < 1e-12
+    end
+
     @testset "CouplingModel errors" begin
         s = siteinds("S=1/2", 4)
         @test_throws ErrorException CouplingModel(OpStrings(), s)

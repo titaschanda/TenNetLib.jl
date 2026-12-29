@@ -94,6 +94,23 @@ checked.
 `maxdim`, `cutoff` and `noise` change from stage to stage, and are set in
 [`DMRGParams`](@ref), not as named arguments of `dmrg1`, `dmrg2` or `dmrg!`.
 
+### Invalid DMRG schedule
+
+```text
+`DMRGParams()`: At least one stage is required !!
+`DMRGParams()`: Size mismatch in input vectors. Give one entry per stage !!
+`DMRGParams()`: `maxdim` must be positive at stage ... !!
+`DMRGParams()`: `nsweeps` must be positive at stage ... !!
+`DMRGParams()`: `cutoff` must be finite and nonnegative at stage ... !!
+`DMRGParams()`: `noise` must be finite and nonnegative at stage ... !!
+`DMRGParams()`: `noisedecay` must be finite and positive at stage ... !!
+```
+
+Check the indicated stage in [the schedule](howto/parameters.md#Bond-dimension).
+`dmrg!` and `clifford_dmrg` check the vectors again when they start, so a schedule
+changed after it was built gives the same messages, beginning with `` `dmrg!()` `` or
+`` `clifford_dmrg()` ``.
+
 ### Options that would have no effect
 
 ```text
@@ -229,6 +246,16 @@ needs an orthogonality center, which every sweep leaves:
 `updateH!()`: The network does not have an orthogonality center !!
 ```
 
+### All terms cancel
+
+```text
+`CouplingModel()`: No non-zero term in OpStrings !!
+```
+
+Check the coefficients of terms on the same sites. Even terms written with different
+operator names can cancel. A standalone `CouplingModel(os, sites)` needs at least one
+surviving term. In `CouplingModel(os, mpo)`, the MPO remains if all terms in `os` cancel.
+
 ### The operator does not conserve the quantum numbers
 
 ```text
@@ -281,11 +308,28 @@ even number of spins $1/2$. ITensors stores $2S^z$ in a `QN`, so the sector $S^z
 `random_lftn()`: Node ... is a leaf without sites !!
 `random_lftn()`: `graph` has loops in it !!
 `random_lftn()`: The nodes `(0, n)` are reserved for the sites !!
+`random_lftn()`: `LFTNNode()` is reserved for an absent node !!
+`random_lftn()`: The site indices must be distinct !!
+`LFTN()`: More than one tensor has the site ... !!
+`LFTN()`: The index ... of node ... is neither a site nor a link (a link joins two neighbors) !!
+`LFTN()`: The index ... is shared by more than two tensors !!
+`LFTN()`: The index ... joins the nodes ... and ..., which are not neighbors !!
 ```
 
 A valid structure has no loops, is connected, puts every site on exactly one node, and has at
-least one site on every leaf. The labels `(0, n)` are reserved for the sites. See
+least one site on every leaf. Reserve `(0, n)` for sites and `LFTNNode()` for an absent
+node. When supplying tensors to `LFTN` or `BTTN`, use a distinct index for each site
+and one shared index per edge, with no other index except the one tagged `"QN"`. See
 [Building loop-free networks](tutorials/lftn_networks.md#The-structure-of-a-network).
+
+### Invalid cutoff for splitting a gate
+
+```text
+`apply()`: `gate_cutoff` must be finite and nonnegative !!
+```
+
+Use `gate_cutoff = 0.0` to keep weak components when
+[splitting a gate](howto/lftn.md#Applying-a-Trotter-step).
 
 ### Networks that cannot be added
 

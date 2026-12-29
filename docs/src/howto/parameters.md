@@ -25,6 +25,10 @@ params = DMRGParams(; maxdim = [32, 64, 128, 256],
                     cutoff = 1e-12)
 ```
 
+Give at least one stage. All vectors must have one entry per stage, with positive
+`maxdim` and `nsweeps`. Use finite, nonnegative values for `cutoff` and `noise`, and a
+finite, positive divisor for `noisedecay`.
+
 A few sweeps per stage are usually enough. To check the convergence, compare the energies and
 the observables at the end of the last stages, and look at the largest truncation error of each
 sweep, `swdata.maxtruncerr`, in the [`SweepData`](@ref) returned by `dmrg!`.
@@ -46,8 +50,8 @@ The noise helps DMRG leave a local minimum, and lets the bonds of single-site up
 It is set per stage in `DMRGParams`:
  - `noise`: the strength at the start of the stage;
  - `noisedecay`: the noise is divided by this number after each sweep;
- - `disable_noise_after`: the noise is switched off after this many sweeps of the stage; `-1`
-   never switches it off.
+ - `disable_noise_after`: the noise is switched off after this many sweeps of the stage.
+   Any value below `1` leaves it on.
 
 The last sweeps of a calculation must run without noise, since the noise changes the state. A
 common choice switches the noise off one sweep before the end of each stage, and runs the last
@@ -75,10 +79,15 @@ values differ:
 
 ## Ending a stage early
 
-With `energy_err_goal`, a stage ends as soon as the energy changes by less than the given value
-between two sweeps without noise. For an MPS, `entropy_err_goal` does the same for the
-entanglement entropy of the middle bond; if both are given, both conditions must hold. Without
-them, each stage runs all its sweeps.
+With `energy_err_goal`, a stage can end early when the energy changes by less than the
+given value between **two consecutive sweeps without noise in that stage**. The first
+sweep without noise supplies the reference energy. For example, if the first sweep is
+noisy and `disable_noise_after = 1`, the first comparison is between sweeps two and
+three. A new stage starts a new comparison even if `maxdim` stays the same.
+
+The same rule applies to CA-DMRG. For an MPS, `entropy_err_goal` tests the entanglement
+entropy of the middle bond. If both goals are given, both conditions must hold.
+Without a goal, each stage runs all its sweeps.
 
 ```julia
 energy, psi = dmrg2(psi0, H, params; energy_err_goal = 1e-10)

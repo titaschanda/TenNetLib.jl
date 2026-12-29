@@ -212,6 +212,7 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
                        params::DMRGParams;
                        kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS, CliffordCircuit}
     fname = "clifford_dmrg"
+    _check_dmrg_params(params, fname)
     criterion::String = get(kwargs, :criterion, "screened_entropy")
     nscreen::Int = get(kwargs, :nscreen, 4)
     entanglement_tol::Float64 = get(kwargs, :entanglement_tol, 1e5 * Float64_threshold())
@@ -293,7 +294,9 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
             flush(stdout)
         end
 
+        quiet_sweeps = 0
         for jj = 1 : params.nsweeps[ii]
+            quiet_sweeps = noise < 100 * Float64_threshold() ? quiet_sweeps + 1 : 0
             started = started || maxlinkdim(sysenv.psi) >= clifford_startdim
             cs.active = started && !paused
             cs.ngates = 0
@@ -325,8 +328,7 @@ function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
                 flush(stdout)
             end
 
-            if !isnothing(enerrgoal) && abs(enerr) < abs(enerrgoal) &&
-                abs(noise) < Float64_threshold()
+            if quiet_sweeps >= 2 && !isnothing(enerrgoal) && abs(enerr) < abs(enerrgoal)
                 if outputlevel > 0
                     @printf("-----------------------------------------------------------------------------------\n")
                     @printf("Error goal for maxdim=%d met at sweep %d \n",

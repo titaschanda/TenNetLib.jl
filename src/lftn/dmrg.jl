@@ -28,13 +28,13 @@ error.
 
 #### Convergence criteria:
  - `energy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
-   energy changes by less than this between two consecutive sweeps. Works only while the
-   noise is off (below `Float64_threshold()`).
+   energy changes by less than this between two consecutive sweeps of the same stage,
+   both without noise (below `100 * Float64_threshold()`).
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default).
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -59,6 +59,7 @@ See the documentation of KrylovKit.jl.
 function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
                kwargs...)::SweepData
 
+    _check_dmrg_params(params, "dmrg!")
     _check_options("dmrg!", eig_solver, kwargs, _lftn_options)
     for key in (:maxdim, :cutoff, :noise)
         haskey(kwargs, key) &&
@@ -97,7 +98,9 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
             flush(stdout)
         end
 
+        quiet_sweeps = 0
         for jj = 1 : params.nsweeps[ii]
+            quiet_sweeps = noise < 100 * Float64_threshold() ? quiet_sweeps + 1 : 0
 
             enerr, _ = fullsweep!(sysenv, eig_solver, swdata;
                                maxdim=maxdim,
@@ -110,7 +113,7 @@ function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
                 errGoalMet = (abs(enerr) < abs(enerrgoal))
             end
 
-            if errGoalMet && abs(noise) < Float64_threshold()
+            if quiet_sweeps >= 2 && errGoalMet
                 if outputlevel > 0
                     @printf("-----------------------------------------------------------------------------------\n")
                     @printf("Error goal for maxdim=%d met at sweep %d \n",

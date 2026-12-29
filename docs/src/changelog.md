@@ -1,5 +1,46 @@
 # Changelog
 
+## Unreleased
+
+### Changes of behaviour
+
+ - `energy_err_goal` and `entropy_err_goal` end a stage of `dmrg!`, `dmrg1`, `dmrg2` and
+   `clifford_dmrg` only after two consecutive sweeps without noise in that stage. Before, the
+   first sweep of a stage could be compared with the last sweep of the previous stage, and a
+   sweep without noise with one with noise. Every stage now runs at least two sweeps without
+   noise before it can end early, so a schedule may run more sweeps than before.
+ - The default tolerance `solver_tol` of [`eig_solver`](@ref), the local eigensolver of every
+   DMRG, is `1000 * Float64_threshold()` (`1e-12` with the default threshold), in place of
+   `1e-14`. It applies to `dmrg!`, `dmrg1`, `dmrg2`, `fullsweep!` and `update_position!` of
+   MPS and loop-free networks, excited states included, and to `clifford_dmrg`. The Lanczos
+   iteration can now stop after its first Krylov space when the residual is below the
+   tolerance; `solver_tol = 1e-14` gives the former behaviour.
+ - A noise below `100 * Float64_threshold()` counts as no noise everywhere. Before, the local
+   updates of an MPS already applied a noise of `Float64_threshold()` or more.
+ - [`DMRGParams`](@ref) checks the schedule: at least one stage, one entry per stage in every
+   vector, positive `maxdim` and `nsweeps`, finite nonnegative `cutoff` and `noise`, and finite
+   positive `noisedecay`. The drivers check it again when they start, since its vectors can be
+   changed after it is built.
+ - The constructors `LFTN(sites, graph, tensors, orthocenter)` and `BTTN(...)` check the
+   indices: distinct site indices, each on exactly one tensor, and every other index (except
+   the one tagged `"QN"`) shared by exactly two neighbors. The networks also reject the node
+   label `LFTNNode()`, which marks an absent node.
+
+### New
+
+ - `apply` of gates to a loop-free network takes `gate_cutoff`, the cutoff of the SVDs that
+   split a gate across nodes. Its default, `min(cutoff, Float64_threshold())`, is the former
+   value for every `cutoff` of at least `Float64_threshold()`.
+
+### Fixes
+
+ - A [`CouplingModel`](@ref) drops terms on the same sites that cancel each other: those whose
+   sum has a norm of at most `Float64_threshold()` times the sum of their norms, which is zero
+   up to rounding. Before, the compression divided by a zero norm and filled the model with
+   `NaN`, or kept the rounding errors as a term.
+ - Noisy sweeps of a loop-free network with the default `maxdim` no longer overflow the bond
+   dimension allowed during the subspace expansion.
+
 ## v1.0.1
 
 No changes to the code.

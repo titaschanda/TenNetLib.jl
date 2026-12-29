@@ -45,8 +45,10 @@ end
 ## The numerical threshold
 
 [`Float64_threshold`](@ref) is the value below which numbers are treated as zero. It is the
-default `cutoff` of most truncations, and coefficients of `OpStrings` below it are dropped. It
-is $10^{-15}$ by default, and can be changed for the whole session:
+default `cutoff` of most truncations, and coefficients of `OpStrings` below it are dropped.
+The default tolerance of the local eigensolver, `solver_tol` of `eig_solver`, is 1000 times
+the threshold (see [Solvers](solvers.md)). It is $10^{-15}$ by default, and can be changed
+for the whole session:
 
 ```julia
 Float64_threshold(1e-14)

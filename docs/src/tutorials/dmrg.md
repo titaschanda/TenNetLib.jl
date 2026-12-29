@@ -128,7 +128,8 @@ bond, the largest bond dimension, the largest truncation error and the time of t
 named argument `outputlevel = 0` turns this off, and `outputlevel = 2` prints every local
 update as well. With the named arguments `energy_err_goal` and `entropy_err_goal`, a stage ends
 early once the energy, or the entanglement entropy of the middle bond, changes by less than the
-given value between two sweeps without noise. If both are given, both conditions must hold.
+given value between two consecutive sweeps without noise in that stage. If both are given,
+both conditions must hold.
 
 ## Measuring the ground state
 

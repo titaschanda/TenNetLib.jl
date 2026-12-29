@@ -16,7 +16,7 @@ eigenvector, starting from `phi0`.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default).
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -37,7 +37,7 @@ function eig_solver(env, phi0::ITensor,
     which = get(kwargs, :solver_which_eigenvalue, :SR)
     solver_kwargs = (;
                      ishermitian = get(kwargs, :ishermitian, true),
-                     tol = get(kwargs, :solver_tol, 1E-14),
+                     tol = get(kwargs, :solver_tol, 1000 * Float64_threshold()),
                      krylovdim = get(kwargs, :solver_krylovdim, 5),
                      maxiter = get(kwargs, :solver_maxiter, 2),
                      verbosity = get(kwargs, :solver_outputlevel, 0),

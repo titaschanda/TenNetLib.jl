@@ -4,6 +4,24 @@ include("helpers.jl")
 
 @testset "Loop-free networks: dmrg! and its options" begin
 
+    @testset "Noisy sweep with unbounded maxdim" begin
+        Random.seed!(1234)
+        s = siteinds("S=1/2", 4)
+        sysenv = StateEnvs(random_bttn(s; linkdims = 2), coupling_model(heisenberg(4), s))
+        dims = Int[]
+        function record_dim(env, phi, t; maxdim, kwargs...)
+            push!(dims, maxdim)
+            return 0.0, phi
+        end
+        fullsweep!(sysenv, record_dim, SweepData(); noise = 1e-3, expand_dim = 2,
+                   outputlevel = 0)
+        @test !isempty(dims) && all(==(typemax(Int)), dims)
+        empty!(dims)
+        fullsweep!(sysenv, record_dim, SweepData(); maxdim = typemax(Int) - 1,
+                   noise = 1e-3, expand_dim = 2, outputlevel = 0)
+        @test extrema(dims) == (typemax(Int) - 1, typemax(Int))
+    end
+
     @testset "dmrg! and its sweep data" begin
         Random.seed!(1234)
         N = 8

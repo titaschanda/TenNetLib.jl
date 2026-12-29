@@ -21,7 +21,8 @@ Holds parameters to control DMRG sweeps of an MPS or a loop-free tensor network.
  - `disable_noise_after::Vector{Int}`: Switch off noise after this many sweeps at each
    stage of DMRG. A value below `1` never switches the noise off.
 
-All these vectors must have the same length.
+All vectors must have the same nonzero length. Each stage needs a positive `maxdim`
+and `nsweeps`, finite nonnegative `cutoff` and `noise`, and finite positive `noisedecay`.
 """
 mutable struct DMRGParams
     maxdim::Vector{Int}
@@ -30,6 +31,35 @@ mutable struct DMRGParams
     noise::Vector{Float64}
     noisedecay::Vector{Float64}
     disable_noise_after::Vector{Int}
+
+    function DMRGParams(maxdim, nsweeps, cutoff, noise, noisedecay, disable_noise_after)
+        params = new(maxdim, nsweeps, cutoff, noise, noisedecay, disable_noise_after)
+        _check_dmrg_params(params)
+        return params
+    end
+end
+
+#################################################################################
+
+# Check again before the sweeps, since the user may have changed the vectors. `fname` is the
+# function that reports the error.
+function _check_dmrg_params(params::DMRGParams, fname::String = "DMRGParams")::Nothing
+    if !(length(params.maxdim) == length(params.nsweeps) == length(params.cutoff) ==
+         length(params.noise) == length(params.noisedecay) == length(params.disable_noise_after))
+        error("`$fname()`: Size mismatch in input vectors. Give one entry per stage !!")
+    end
+    isempty(params.nsweeps) && error("`$fname()`: At least one stage is required !!")
+    for ii = 1 : length(params.nsweeps)
+        params.maxdim[ii] > 0 || error("`$fname()`: `maxdim` must be positive at stage $ii !!")
+        params.nsweeps[ii] > 0 || error("`$fname()`: `nsweeps` must be positive at stage $ii !!")
+        0 <= params.cutoff[ii] < Inf ||
+            error("`$fname()`: `cutoff` must be finite and nonnegative at stage $ii !!")
+        0 <= params.noise[ii] < Inf ||
+            error("`$fname()`: `noise` must be finite and nonnegative at stage $ii !!")
+        0 < params.noisedecay[ii] < Inf ||
+            error("`$fname()`: `noisedecay` must be finite and positive at stage $ii !!")
+    end
+    return nothing
 end
 
 #################################################################################
@@ -125,16 +155,6 @@ function DMRGParams(;maxdim::Vector{Int}, nsweeps::Vector{Int},
     disable_noise_afterVec = typeof(disable_noise_after) == Int ?
         fill(disable_noise_after, length(nsweeps)) : disable_noise_after
 
-    sanitycheck = length(nsweeps) == length(maxdim) ==
-        length(cutoffVec) == length(noiseVec) == length(noisedecayVec) ==
-        length(disable_noise_afterVec)
-
-    if !sanitycheck
-        error(string("`DMRGParams()`: Size mismatch in input vectors !! \n",
-                     "Lengths of `maxdim` and `nsweeps` must be same !!\n",
-                     "`cutoff`, `noise`, `noisedecay`, `disable_noise_after` ",
-                     "can be either scalar or vector having length = `length(maxdim)` !!"))
-    end
     return DMRGParams(maxdim, nsweeps, cutoffVec,
                       noiseVec, noisedecayVec, disable_noise_afterVec)
 end
@@ -165,17 +185,17 @@ error.
 
 #### Convergence criteria:
  - `energy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
-   energy changes by less than this between two consecutive sweeps. Works only while the
-   noise is off (below `Float64_threshold()`).
+   energy changes by less than this between two consecutive sweeps of the same stage,
+   both without noise (below `100 * Float64_threshold()`).
  - `entropy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
    entanglement entropy of the middle bond changes by less than this between two consecutive
-   sweeps. Works only while the noise is off.
+   sweeps of the same stage, both without noise.
 When both are given, both conditions must hold.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default).
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -199,6 +219,7 @@ See the documentation of KrylovKit.jl.
 function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                kwargs...)::SweepData
 
+    _check_dmrg_params(params, "dmrg!")
     _check_options("dmrg!", eig_solver, kwargs)
     for key in (:maxdim, :cutoff, :noise)
         haskey(kwargs, key) &&
@@ -239,7 +260,9 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
         end
 
 
+        quiet_sweeps = 0
         for jj = 1 : params.nsweeps[ii]
+            quiet_sweeps = noise < 100 * Float64_threshold() ? quiet_sweeps + 1 : 0
 
             enerr, enterr = fullsweep!(sysenv, eig_solver, nsite, swdata;
                                        maxdim=maxdim,
@@ -257,7 +280,7 @@ function dmrg!(sysenv::StateEnvs{<:ProjEnv}, params::DMRGParams, nsite::Int;
                 end
             end
 
-            if errGoalMet && abs(noise) < Float64_threshold()
+            if quiet_sweeps >= 2 && errGoalMet
                 if outputlevel > 0
                     @printf("-----------------------------------------------------------------------------------\n")
                     @printf("Error goal for maxdim=%d met at sweep %d \n",
@@ -344,17 +367,17 @@ error.
 
 #### Convergence criteria:
  - `energy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
-   energy changes by less than this between two consecutive sweeps. Works only while the
-   noise is off (below `Float64_threshold()`).
+   energy changes by less than this between two consecutive sweeps of the same stage,
+   both without noise (below `100 * Float64_threshold()`).
  - `entropy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
    entanglement entropy of the middle bond changes by less than this between two consecutive
-   sweeps. Works only while the noise is off.
+   sweeps of the same stage, both without noise.
 When both are given, both conditions must hold.
 
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default).
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.

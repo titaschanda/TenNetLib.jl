@@ -147,6 +147,7 @@ function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::LFT
                                site_to_node::Dict{Int, LFTNNode})::Nothing
 
     numsites = length(sites)
+    allunique(sites) || error("`$fname()`: The site indices must be distinct !!")
     for b = 1 : numsites
         if !hastags(sites[b], "Site")
             error("""`$fname()`: Input site `Index` must have `tag="Site" !!""")
@@ -166,6 +167,9 @@ function _check_lftn_structure(fname::String, sites::Vector{<:Index}, graph::LFT
         end
     end
 
+    if LFTNNode() in graph.nodes
+        error("`$fname()`: `LFTNNode()` is reserved for an absent node !!")
+    end
     if has_cycle(graph)
         error("""`$fname()`: `graph` has loops in it !!""")
     end

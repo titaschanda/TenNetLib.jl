@@ -82,7 +82,8 @@ Performs a full sweep (left-to-right and right-to-left) with `solver`.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
+   `1E-12` if `exp_solver`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -280,7 +281,8 @@ two-site sweep is performed.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
+   `1E-12` if `exp_solver`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -343,7 +345,7 @@ function dynamic_fullsweep!(sysenv::StateEnvs{<:ProjEnv}, solver, swdata::SweepD
     reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
 
     # Any nonzero noise: a negative one would also skip the backward step
-    if abs(noise) > Float64_threshold() && reverse_step
+    if abs(noise) >= 100 * Float64_threshold() && reverse_step
         error("`dynamic_fullsweep!()`: `noise` must be zero with `reverse_step = true` !!")
     end
 

@@ -198,6 +198,17 @@ append!(gates, reverse(gates))    # forward and backward: second order
 psi_t = apply(gates, psi; maxdim = 64, cutoff = 1e-12)
 ```
 
+For a gate that spans several nodes, `apply` first splits the gate by SVD, then applies
+the pieces and truncates the updated links. The two steps have separate cutoffs.
+`gate_cutoff` controls the split and defaults to the smaller of `cutoff` and
+[`Float64_threshold()`](@ref Float64_threshold) (normally $10^{-15}$). The links use
+`cutoff` and `maxdim`.
+
+To keep weak components of the gate while still truncating the state, set
+`gate_cutoff = 0.0`. Setting only `cutoff = 0.0` turns off truncation by weight in both
+steps. A finite `maxdim` can still limit the result. These options apply to each gate
+in a list.
+
 ## Applying a gate that changes the symmetry sector
 
 A gate with a QN flux, such as $S^+$, moves the network to another symmetry sector. The result

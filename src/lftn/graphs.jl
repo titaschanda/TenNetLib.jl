@@ -5,6 +5,9 @@
 function _check_new_node(fname::String, graph::LFTNGraph{LFTNNode},
                          site_to_node::Dict{Int, LFTNNode}, node::LFTNNode,
                          sites::Vector{Int})::Nothing
+    if node == LFTNNode()
+        error("`$fname()`: `LFTNNode()` is reserved for an absent node !!")
+    end
     if node[1] == 0
         error("`$fname()`: The nodes `(0, n)` are reserved for the sites !!")
     end

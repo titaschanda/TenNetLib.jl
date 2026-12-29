@@ -76,24 +76,39 @@ end
                                 maxdim::Int,
                                 mindim::Int,
                                 cutoff::Float64,
-                                svd_alg::String)
+                                svd_alg::String;
+                                scales::Vector{Float64})
 
 Internal helper function to iteratively sum and compress CouplingModel terms.
+An empty vector represents a chunk whose terms cancel: the norm of their sum is at most
+`Float64_threshold()` times the sum of `scales`, the norms of the original terms (by default
+bounded by the products of the norms of their tensors).
 """
 function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                             chunksize::Int,
                             maxdim::Int,
                             mindim::Int,
                             cutoff::Float64,
-                            svd_alg::String)::Vector{ITensor}
+                            svd_alg::String;
+                            scales::Vector{Float64} =
+                                Float64[prod(ITensors.norm, t) for t in cmterms]
+                            )::Vector{ITensor}
 
     if length(cmterms) <= chunksize
         # A single term is compressed too, so that its links have the same arrows as those of
         # the compressed chunks it is summed with
         summed_cmterms = length(cmterms) == 1 ? copy(cmterms[begin]) : _directsum(cmterms)
         numsites = length(summed_cmterms)
+        tol = Float64_threshold() * sum(scales)
 
+        # After the left-to-right pass, the tensor left of bond b is an isometry times
+        # sqrt(n_b), with n_b the norm of the singular values at b: the norm of the whole
+        # term is n_{N-1} times the product of sqrt(n_b) for b < N-1
+        fullnorm = numsites == 1 ? ITensors.norm(summed_cmterms[begin]) : 1.0
         for dir = ["left", "right"]
+            if dir == "right" && fullnorm <= tol
+                return ITensor[]
+            end
             locs = dir == "left" ? (1 : numsites - 1) : reverse(1 : numsites - 1)
             for b in locs
 
@@ -110,6 +125,8 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                               righttags = "OpLink")
 
                 norm = ITensors.norm(S)
+                iszero(norm) && return ITensor[]
+                dir == "left" && (fullnorm *= b == numsites - 1 ? norm : sqrt(norm))
                 S /= norm
                 if dir == "left"
                     V *= S
@@ -125,6 +142,8 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
         chunks = _divide_by_chunksize(collect(1 : length(cmterms)),
                                       chunksize)
         new_cmterms = Vector2{ITensor}(undef, length(chunks))
+        # The norms of the original terms of each chunk
+        new_scales = Float64[sum(scales[chunk]) for chunk in chunks]
 
         @threaded_loop for ii = 1 : length(chunks)
             new_cmterms[ii] = _chunksum_cm_terms(cmterms[chunks[ii]],
@@ -132,15 +151,19 @@ function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                                                  maxdim,
                                                  mindim,
                                                  cutoff,
-                                                 svd_alg)
+                                                 svd_alg;
+                                                 scales = scales[chunks[ii]])
         end
 
-        return _chunksum_cm_terms(new_cmterms,
+        keep = .!isempty.(new_cmterms)
+        any(keep) || return ITensor[]
+        return _chunksum_cm_terms(new_cmterms[keep],
                                   chunksize,
                                   maxdim,
                                   mindim,
                                   cutoff,
-                                  svd_alg)
+                                  svd_alg;
+                                  scales = new_scales[keep])
     end
 end
 
@@ -182,6 +205,8 @@ function _initCouplingModel(os::OpStrings{T1},
 
     numsites::Int = length(sites)
     collected_tensors = Dict{Vector{Int}, Vector2{ITensor}}()
+    # Sum of the norms of the terms added on each single site
+    onesite_scales = Dict{Vector{Int}, Float64}()
 
     os = removeIdsZeros(os)
 
@@ -214,9 +239,11 @@ function _initCouplingModel(os::OpStrings{T1},
         if !haskey(collected_tensors, positions)
             collected_tensors[positions] = Vector2{ITensor}()
             push!(collected_tensors[positions], tensors)
+            length(positions) == 1 && (onesite_scales[positions] = norm(tensors[begin]))
         else
             if length(positions) == 1
                 collected_tensors[positions][begin] .+= tensors
+                onesite_scales[positions] += norm(tensors[begin])
             else
                 push!(collected_tensors[positions], tensors)
             end
@@ -228,6 +255,12 @@ function _initCouplingModel(os::OpStrings{T1},
         terms[ii] = IDTensors()
     end
 
+    # Terms on one site are added directly, even with merge = false. A sum below
+    # `Float64_threshold()` times the norms of its terms is zero up to rounding.
+    filter!(collected_tensors) do (positions, tensors)
+        length(positions) != 1 ||
+            norm(only(only(tensors))) > Float64_threshold() * onesite_scales[positions]
+    end
     if merge
         termdict = Dict{Vector{Int}, Vector{ITensor}}()
         for (positions, tensors) in collected_tensors
@@ -245,6 +278,7 @@ function _initCouplingModel(os::OpStrings{T1},
         end
 
         for (positions, tensors) in termdict
+            isempty(tensors) && continue
             id = gen_rand_id()
             for ii = 1 : length(positions)
                 b = positions[ii]
@@ -279,6 +313,9 @@ end
                            chunksize::Int = 12)
 
 Constructor of the `CouplingModel` from `os::OpStrings` and `sites::Vector{Index}`.
+Terms on the same sites whose sum is zero up to rounding (its norm at most
+`Float64_threshold()` times the sum of their norms) are dropped. If no terms remain, the
+constructor raises an error.
 
 #### Named arguments and their default values:
  - `merge::Bool = true`: Whether to merge the terms that act on the same sites into one term

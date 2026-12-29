@@ -55,7 +55,7 @@ function _update_two_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
 
     drho = nothing
-    if abs(noise) > Float64_threshold()
+    if abs(noise) >= 100 * Float64_threshold()
         drho = noise * noiseterm(sysenv.PH, phi, ortho)
     end
 
@@ -177,7 +177,7 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
     # The energy is computed only if it is asked for (`calc_energy`); when a reverse step
     # follows, it is computed there instead, after the backward evolution
     backward = (reverse_step && !halfsweep_done(length(sysenv), pos, nsite, ortho)
-               && abs(noise) <= Float64_threshold())
+               && abs(noise) < 100 * Float64_threshold())
     isnan(energy) && calc_energy && !backward && (energy = _energy(sysenv, phi, ishermitian))
 
     truncerr = 0.0
@@ -189,7 +189,7 @@ function _update_one_site!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int, ortho
         posnext = ortho == "left" ? pos+1 : pos-1
         pos0 = ortho == "left" ? pos : pos-1
 
-        if abs(noise) > Float64_threshold()
+        if abs(noise) >= 100 * Float64_threshold()
             phi *= sysenv.psi[posnext]
             set_nsite!(sysenv, nsite+1)
             position!(sysenv, pos0)
@@ -277,7 +277,8 @@ Updates the `StateEnvs` at position `pos` with `solver`.
 #### Named arguments of the solver and their default values:
 See the documentation of KrylovKit.jl.
  - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1E-14` if `eig_solver`, `1E-12` if `exp_solver`.
+ - `solver_tol::Float64 = 1000 * Float64_threshold()` (`1e-12` by default) if `eig_solver`,
+   `1E-12` if `exp_solver`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
@@ -336,7 +337,7 @@ function _update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
     reverse_step::Bool = get(kwargs, :reverse_step, isnothing(time_step) ? false : true)
 
     # Any nonzero noise: a negative one would also skip the backward step
-    if abs(noise) > Float64_threshold() && reverse_step
+    if abs(noise) >= 100 * Float64_threshold() && reverse_step
         error("`update_position!()`: `noise` must be zero with `reverse_step = true` !!")
     end
 

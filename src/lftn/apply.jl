@@ -87,7 +87,8 @@ end
 # pieces other than that of the root have zero flux.
 function _split_gate(G::ITensor, gateinds::Dict{LFTNNode, Vector{Index}},
                      parent::Dict{LFTNNode, LFTNNode},
-                     order::Vector{LFTNNode})::Dict{LFTNNode, ITensor}
+                     order::Vector{LFTNNode},
+                     gate_cutoff::Float64)::Dict{LFTNNode, ITensor}
     pieces = Dict{LFTNNode, ITensor}()
     uplink = Dict{LFTNNode, Index}()
     R = G
@@ -96,7 +97,7 @@ function _split_gate(G::ITensor, gateinds::Dict{LFTNNode, Vector{Index}},
         for x in keys(parent)
             parent[x] == node && push!(linds, uplink[x])
         end
-        U, S, V = svd(R, linds; cutoff = Float64_threshold(), lefttags = "Gate")
+        U, S, V = svd(R, linds; cutoff = gate_cutoff, lefttags = "Gate")
         pieces[node] = U
         uplink[node] = commonind(U, S)
         R = S * V
@@ -108,9 +109,18 @@ end
 #################################################################################
 
 # Applies the gate `o` to `psi` in place
-function _apply_gate!(psi::AbstractLFTN, o::ITensor; kwargs...)::Nothing
+# (`gate_cutoff` is a named argument, so that it is not passed on to the truncation)
+function _apply_gate!(psi::AbstractLFTN, o::ITensor;
+                      gate_cutoff::Union{Nothing, Real} = nothing,
+                      kwargs...)::Nothing
 
     normalize::Bool = get(kwargs, :normalize, false)
+    cutoff::Float64 = get(kwargs, :cutoff, Float64_threshold())
+    # A nonpositive state cutoff disables truncation by weight.
+    split_cutoff::Float64 = isnothing(gate_cutoff) ?
+        clamp(cutoff, 0.0, Float64_threshold()) : Float64(gate_cutoff)
+    0 <= split_cutoff < Inf ||
+        error("`apply()`: `gate_cutoff` must be finite and nonnegative !!")
 
     # Sites of the gate: each must appear as `s` and `s'`
     ns = findsites(psi, o)
@@ -171,7 +181,7 @@ function _apply_gate!(psi::AbstractLFTN, o::ITensor; kwargs...)::Nothing
 
     linktags = _subtree_linktags(psi, sub)
     parent, order = _rooted_subtree(psi.graph, sub, root)
-    pieces = _split_gate(G, gateinds, parent, order)
+    pieces = _split_gate(G, gateinds, parent, order, split_cutoff)
     for node in sub
         T = psi.tensors[node] * pieces[node]
         psi.tensors[node] = replaceprime(T, 1 => 0)
@@ -212,7 +222,10 @@ For fermions, the gates must contain the Jordan-Wigner strings (e.g., `"F"` on t
 between `i` and `j` for the hopping ``c^\\dagger_i c_j``), as for an `MPS` in ITensors.
 
 #### Named arguments and their default values:
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for truncating the network after each gate.
+ - `gate_cutoff::Real = min(cutoff, Float64_threshold())`: Finite, nonnegative cutoff
+   for splitting each gate across nodes before applying it. For `cutoff <= 0`, the
+   default is zero. The bond dimension of the result is still limited by `maxdim`.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
