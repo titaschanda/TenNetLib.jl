@@ -59,30 +59,33 @@
     display: table;
     width: 100%;
 }
-/* "MPS and loop-free networks side by side": the columns of all its tables line up */
-.content h1#MPS-and-loop-free-networks-side-by-side ~ table > tbody {
+/* The comparison of MPS and loop-free networks (overview of loop-free networks): the columns of
+   all its tables line up */
+.content h2#If-you-know-the-MPS-functions ~ table > tbody {
     table-layout: fixed;
 }
-.content h1#MPS-and-loop-free-networks-side-by-side ~ table th:nth-child(1) {
+.content h2#If-you-know-the-MPS-functions ~ table th:nth-child(1) {
     width: 22%;
 }
-.content h1#MPS-and-loop-free-networks-side-by-side ~ table th:nth-child(2),
-.content h1#MPS-and-loop-free-networks-side-by-side ~ table th:nth-child(3) {
+.content h2#If-you-know-the-MPS-functions ~ table th:nth-child(2),
+.content h2#If-you-know-the-MPS-functions ~ table th:nth-child(3) {
     width: 39%;
 }
 
-/* "Environments": the two tables of environments, and the two tables of the functions an
-   environment must define, have the same columns */
-.content h1#Environments ~ table > tbody {
+/* The tables of environments (How it works of MPS and of loop-free networks) and the two
+   tables of the functions an environment must define (Extending the library) have the same
+   columns */
+.content h2#Environments ~ table > tbody,
+.content h2#User-defined-environments ~ table > tbody {
     table-layout: fixed;
 }
-.content h1#Environments ~ table th:first-child:nth-last-child(2) {
+.content h2#Environments ~ table th:first-child:nth-last-child(2) {
     width: 30%;
 }
-.content h1#Environments ~ table th:first-child:nth-last-child(3) {
+.content h2#User-defined-environments ~ table th:first-child:nth-last-child(3) {
     width: 36%;
 }
-.content h1#Environments ~ table th:nth-child(2):nth-last-child(2) {
+.content h2#User-defined-environments ~ table th:nth-child(2):nth-last-child(2) {
     width: 26%;
 }
 
@@ -130,9 +133,11 @@
     line-height: 1.5;
 }
 
-/* Landing page: the lists under "Capabilities" and "Where to start" as a grid of cards */
+/* Landing page: the lists under "Which page to read", "Capabilities" and "Shared by all kinds of
+   states" as grids of cards */
+.content h2#Which-page-to-read + ul,
 .content h2#Capabilities + ul,
-.content h2#Which-page-to-read + ul {
+.content h2#Shared-by-all-kinds-of-states + ul {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(15em, 1fr));
     gap: 0.9em;
@@ -140,8 +145,9 @@
     margin: 1em 0 1.5em 0;
     padding: 0;
 }
+.content h2#Which-page-to-read + ul > li,
 .content h2#Capabilities + ul > li,
-.content h2#Which-page-to-read + ul > li {
+.content h2#Shared-by-all-kinds-of-states + ul > li {
     margin: 0;
     padding: 0.8em 1em;
     border: 1px solid rgba(128, 128, 128, 0.3);
@@ -149,20 +155,21 @@
     font-size: 0.95em;
     line-height: 1.45;
 }
+.content h2#Which-page-to-read + ul > li strong:first-child,
 .content h2#Capabilities + ul > li strong:first-child,
-.content h2#Which-page-to-read + ul > li strong:first-child {
+.content h2#Shared-by-all-kinds-of-states + ul > li strong:first-child {
     display: block;
     margin-bottom: 0.35em;
     font-size: 1.05em;
 }
 
-/* Landing page: the last card of "Capabilities" (Clifford-augmented MPS) takes a full row */
-.content h2#Capabilities + ul > li:last-child {
-    grid-column: 1 / -1;
+/* Landing page: the four kinds of states under "Capabilities" in two columns */
+.content h2#Capabilities + ul {
+    grid-template-columns: repeat(auto-fill, minmax(22em, 1fr));
 }
 
 /* Landing page: the "Next" link as a button */
-.content p > strong:only-child > a[href^="getting_started"] {
+.content p > strong:only-child > a[href^="start/first_steps"] {
     display: inline-block;
     padding: 0.5em 1.2em;
     border-radius: 6px;
