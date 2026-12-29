@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.0
 
 ### Changes of behaviour
 
@@ -25,6 +25,17 @@
  - The warning of `dmrg!` about a stage of single-site updates that raises `maxdim` without
    noise reads "Stage ... raises `maxdim` to ... without noise; the bonds cannot grow.", as
    that of `idmrg!`.
+ - The printed output has one format for every algorithm: lines framed by rules of 83
+   characters, fields written as `Key=value`, and noise, cutoffs, errors and tolerances as
+   `1.00E-04`. The lines of single updates (`outputlevel = 2`) read, for example,
+   `At left sweep 1 bond 2 => E=..., Err=...` (before: `Energy ..., Err ...`). The output of
+   `clifford_disentangle` and `clifford_disentangle!` gives `ΔS`, the change of the sum of
+   the entropies, in place of `DeltaS`, its decrease.
+ - Warnings end with a period, no longer with `!!`, which marks errors: those of
+   `measure(Float64, ...)` for a complex value and of `random_lftn` for a node with two legs
+   or fewer. The warning of `entanglement_entropy` for a state without unit norm reads
+   "`entanglement_entropy()`: The state does not have unit norm; the eigenvalues are
+   normalized."
  - [`DMRGParams`](@ref) checks the schedule: at least one stage, one entry per stage in every
    vector, positive `maxdim` and `nsweeps`, finite nonnegative `cutoff` and `noise`, and finite
    positive `noisedecay`. The drivers check it again when they start, since its vectors can be
