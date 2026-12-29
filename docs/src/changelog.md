@@ -2,85 +2,91 @@
 
 ## v1.1.0
 
-### Changes of behaviour
+### Changes in behavior
 
- - `energy_err_goal` and `entropy_err_goal` end a stage of `dmrg!`, `dmrg1`, `dmrg2` and
-   `clifford_dmrg` only after two consecutive sweeps without noise in that stage. Before, the
-   first sweep of a stage could be compared with the last sweep of the previous stage, and a
-   sweep without noise with one with noise. Every stage now runs at least two sweeps without
-   noise before it can end early, so a schedule may run more sweeps than before.
+ - `energy_err_goal` and `entropy_err_goal` end a stage of `dmrg!`, `dmrg1` and `dmrg2` only
+   after two consecutive sweeps without noise in that stage. The same holds for
+   `energy_err_goal` in `clifford_dmrg`. Before, the first sweep of a stage could be compared
+   with the last sweep of the previous stage, and a sweep without noise with one with noise.
+   Every stage now runs at least two sweeps without noise before it can end early, so a
+   schedule may run more sweeps than before.
  - The default tolerance `solver_tol` of [`eig_solver`](@ref), the local eigensolver of every
-   DMRG, is `1e-12`, in place of `1e-14`. It applies to `dmrg!`, `dmrg1`, `dmrg2`,
-   `fullsweep!` and `update_position!` of MPS and loop-free networks, excited states
-   included, and to `clifford_dmrg`. The Lanczos iteration can now stop after its first
-   Krylov space when the residual is below the tolerance; `solver_tol = 1e-14` gives the
-   former behaviour.
+   DMRG, is now `1e-12` instead of `1e-14`. The new default applies to `dmrg!`, `dmrg1`,
+   `dmrg2`, `fullsweep!` and `update_position!` of MPS and loop-free networks, including
+   excited states. It also applies to `dynamic_fullsweep!` of an MPS and to `clifford_dmrg`.
+   The Lanczos iteration can now stop after its first Krylov space when the residual is below
+   the tolerance. Set `solver_tol = 1e-14` to get the former behavior.
  - A noise below `100 * Float64_threshold()` counts as no noise everywhere. Before, the local
-   updates of an MPS already applied a noise of `Float64_threshold()` or more.
- - The tolerances at the level of rounding errors are multiples of
-   [`Float64_threshold`](@ref) and change with it; larger tolerances are fixed numbers. So the
-   default `entanglement_tol` of `clifford_dmrg`, `clifford_disentangle` and
-   `clifford_disentangle!` is `1e-10` and no longer changes with the threshold, while the zero
-   tests of the construction of operators from `OpStrings` and of Clifford gates now do.
+   updates of an MPS already applied any noise above `Float64_threshold()`.
+ - Tolerances at the level of rounding errors are multiples of [`Float64_threshold`](@ref)
+   and change with it. Larger tolerances are fixed numbers. As a result, the default
+   `entanglement_tol` of `clifford_dmrg`, `clifford_disentangle` and `clifford_disentangle!`
+   is `1e-10` and no longer changes with the threshold. The zero tests in the construction of
+   operators from `OpStrings` and of Clifford gates, on the other hand, now change with it.
  - The warning of `dmrg!` about a stage of single-site updates that raises `maxdim` without
-   noise reads "Stage ... raises `maxdim` to ... without noise; the bonds cannot grow.", as
-   that of `idmrg!`.
- - The printed output has one format for every algorithm: lines framed by rules of 83
-   characters, fields written as `Key=value`, and noise, cutoffs, errors and tolerances as
-   `1.00E-04`. The lines of single updates (`outputlevel = 2`) read, for example,
-   `At left sweep 1 bond 2 => E=..., Err=...` (before: `Energy ..., Err ...`). The output of
-   `clifford_disentangle` and `clifford_disentangle!` gives `ΔS`, the change of the sum of
-   the entropies, in place of `DeltaS`, its decrease.
- - Warnings end with a period, no longer with `!!`, which marks errors: those of
-   `measure(Float64, ...)` for a complex value and of `random_lftn` for a node with two legs
-   or fewer. The warning of `entanglement_entropy` for a state without unit norm reads
-   "`entanglement_entropy()`: The state does not have unit norm; the eigenvalues are
+   noise now reads the same as that of `idmrg!`: "Stage ... raises `maxdim` to ... without
+   noise; the bonds cannot grow."
+ - The printed output has one format for every algorithm. Lines are framed by rules of 83
+   characters, fields are written as `Key=value`, and noise, cutoffs, errors and tolerances
+   are written as `1.00E-04`. The lines of single updates (`outputlevel = 2`) now read, for
+   example, `At left sweep 1 bond 2 => E=..., Err=...`. Before, they read
+   `Energy ..., Err ...`. The output of `clifford_disentangle` and `clifford_disentangle!`
+   gives `ΔS`, the change of the sum of the entropies. Before, it gave `DeltaS`, the decrease
+   of that sum.
+ - Warnings end with a period, and `!!` now marks errors only. This changes two warnings: that
+   of `measure(Float64, ...)` for a complex value, and that of `random_lftn` for a node with
+   two legs or fewer. The warning of `entanglement_entropy` for a state without unit norm
+   reads "`entanglement_entropy()`: The state does not have unit norm; the eigenvalues are
    normalized."
- - [`DMRGParams`](@ref) checks the schedule: at least one stage, one entry per stage in every
-   vector, positive `maxdim` and `nsweeps`, finite nonnegative `cutoff` and `noise`, and finite
-   positive `noisedecay`. The drivers check it again when they start, since its vectors can be
-   changed after it is built.
+ - [`DMRGParams`](@ref) checks the schedule. It needs at least one stage, one entry per stage
+   in every vector, positive `maxdim` and `nsweeps`, finite nonnegative `cutoff` and `noise`,
+   and finite positive `noisedecay`. Its vectors can be changed after it is built, so the
+   drivers check the schedule again when they start.
  - The constructors `LFTN(sites, graph, tensors, orthocenter)` and `BTTN(...)` check the
-   indices: distinct site indices, each on exactly one tensor, and every other index (except
-   the one tagged `"QN"`) shared by exactly two neighbors. The networks also reject the node
-   label `LFTNNode()`, which marks an absent node.
+   indices. The site indices must be distinct, and each must be on exactly one tensor. Every
+   other index, except the one tagged `"QN"`, must be shared by exactly two neighbors. The
+   networks also reject the node label `LFTNNode()`, which marks an absent node.
 
-### New
+### New features
 
- - Infinite MPS with a unit cell of any size ([overview](ucmps/overview.md)):
-   [`UnitCellMPS`](@ref UnitCellMPS) in the mixed canonical form, with the site indices of
-   one cell and a charge per cell from [`unitcell_siteinds`](@ref unitcell_siteinds(sites::Vector{I}, charge::QN = QN()) where I <: Index),
-   the infinite MPO [`UnitCellMPO`](@ref UnitCellMPO) built from `OpStrings` (terms of any
-   range, Jordan-Wigner strings across cells), and their environments,
-   [`UnitCellEnvs`](@ref UnitCellEnvs).
- - VUMPS: [`vumps`](@ref vumps(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::VUMPSParams) where I <: Index),
+ - Infinite MPS with a unit cell of any size ([overview](ucmps/overview.md)). The state,
+   [`UnitCellMPS`](@ref UnitCellMPS), is in the mixed canonical form. The site indices of one
+   cell, with a charge per cell, come from
+   [`unitcell_siteinds`](@ref unitcell_siteinds(sites::Vector{I}, charge::QN = QN()) where I <: Index).
+   The infinite MPO [`UnitCellMPO`](@ref UnitCellMPO) is built from `OpStrings`, with terms of
+   any range and Jordan-Wigner strings across cells. The environments of the state and the
+   MPO are [`UnitCellEnvs`](@ref UnitCellEnvs).
+ - VUMPS, with the growth of the bonds by subspace expansion:
+   [`vumps`](@ref vumps(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::VUMPSParams) where I <: Index),
    [`vumps!`](@ref vumps!(sysenv::UnitCellEnvs, params::VUMPSParams)) with the schedule
-   [`VUMPSParams`](@ref VUMPSParams), and the layers below them, with the growth of the bonds
-   by subspace expansion.
+   [`VUMPSParams`](@ref VUMPSParams), and the layers below them.
  - Infinite DMRG with the layers and options of the finite DMRG:
    [`idmrg1`](@ref idmrg1(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::DMRGParams) where I <: Index),
    [`idmrg2`](@ref idmrg2(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::DMRGParams) where I <: Index),
    [`idmrg!`](@ref idmrg!(sysenv::UnitCellEnvs, params::DMRGParams, nsite::Int)), and
    `update_position!` and `fullsweep!` for a `UnitCellEnvs`.
- - Measurements of infinite MPS: finite windows measured with the functions of a finite MPS
-   ([`make_finite_mps`](@ref make_finite_mps(psi::UnitCellMPS, N::Int))), one-site values,
-   entanglement and spectra, the transfer matrix and the correlation lengths, overlaps per cell
-   and values of an infinite MPO, and larger cells ([`enlarge_cell`](@ref enlarge_cell(psi::UnitCellMPS, k::Int))).
+ - Measurements of infinite MPS: single-site values, entanglement and spectra, the transfer
+   matrix and the correlation lengths, overlaps per cell, and values of an infinite MPO. A
+   finite window of the state, from
+   [`make_finite_mps`](@ref make_finite_mps(psi::UnitCellMPS, N::Int)), is measured with the
+   functions of a finite MPS. [`enlarge_cell`](@ref enlarge_cell(psi::UnitCellMPS, k::Int))
+   repeats the cell of a state or of an MPO.
  - `apply` of gates to a loop-free network takes `gate_cutoff`, the cutoff of the SVDs that
-   split a gate across nodes. Its default, `min(cutoff, Float64_threshold())`, is the former
-   value for every `cutoff` of at least `Float64_threshold()`.
+   split a gate across nodes. Its default is `min(cutoff, Float64_threshold())`. For every
+   `cutoff` of at least `Float64_threshold()`, this is the former value.
  - [`applyH`](@ref applyH(::CouplingModel, ::MPS)) of a `CouplingModel` to an MPS takes
-   `sketch_cutoff`, the cutoff of the SVDs that build its basis from the random MPS, and
-   Global Subspace Expansion passes it as `extension_applyH_sketch_cutoff`. Its default,
-   `Float64_threshold()`, replaces the fixed `1e-26`: these SVDs now drop a weight of up to
-   the threshold, as the final truncation does.
+   `sketch_cutoff`, the cutoff of the SVDs that build its basis from the random MPS. The
+   Global Subspace Expansion takes the same option as `extension_applyH_sketch_cutoff`. Its
+   default, `Float64_threshold()`, replaces the fixed `1e-26`. These SVDs now drop a weight of
+   up to the threshold, as the final truncation does.
 
 ### Fixes
 
- - A [`CouplingModel`](@ref) drops terms on the same sites that cancel each other: those whose
-   sum has a norm of at most `Float64_threshold()` times the sum of their norms, which is zero
-   up to rounding. Before, the compression divided by a zero norm and filled the model with
-   `NaN`, or kept the rounding errors as a term.
+ - A [`CouplingModel`](@ref) drops terms on the same sites that cancel each other. With
+   `merge = false`, this applies only to terms on one site. The terms count as canceling when
+   the norm of their sum is at most `Float64_threshold()` times the sum of their norms, that
+   is, when the sum is zero up to rounding. Before, the compression divided by a zero norm and
+   filled the model with `NaN`, or kept the rounding errors as a term.
  - Noisy sweeps of a loop-free network with the default `maxdim` no longer overflow the bond
    dimension allowed during the subspace expansion.
 
@@ -139,7 +145,7 @@ MPS, are excluded: their functions and options may still change in a minor versi
    `entropyErrGoal` is `entropy_err_goal`, and the `recalcEnv` of `move_center!` is
    `recalc_env`.
  - [`position!`](@ref position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::LFTNNode)) of a
-   loop-free network computes the environments at a node, as for an MPS, and requires the
+   loop-free network moves the environments to a node, as for an MPS, and requires the
    orthogonality center there. It no longer moves the center: `move_center!` does.
  - `fullsweep!` and `dynamic_fullsweep!` return a named tuple
    `(energy_change, entropy_change)`, for an MPS and for a network (`entropy_change` is
@@ -246,8 +252,8 @@ MPS, are excluded: their functions and options may still change in a minor versi
    `eigthreshold`, `dynamic_threshold`) and of the Global Subspace Expansion, and
    `tdvpsweep!` with `nsite = "dynamic"` ignored `eigthreshold`, which has no effect with a
    time step; they now raise an error.
- - A negative `noise` in the TDVP of an MPS skipped the backward steps; any nonzero `noise` with
-   `reverse_step = true` now raises an error.
+ - A negative `noise` in the TDVP of an MPS skipped the backward steps; any nonzero `noise`
+   with `reverse_step = true` now raises an error.
  - `measure` with an empty list of operators failed with an unclear error; it now raises a
    clear one.
  - The penalty states of a loop-free network found the link indices by their `"Link"` tag;
@@ -279,9 +285,9 @@ MPS, are excluded: their functions and options may still change in a minor versi
    zero; they no longer do, and the bond dimensions with QNs are at most `linkdims`.
  - `random_lftn` with QNs could overflow on a node with three or more large subtrees; it no
    longer does.
- - `entanglement_entropy` and `bond_spectrum` of a network truncated it while moving its orthogonality
-   center, which removed most of the states added by `krylov_extend!`; they no longer
-   truncate it.
+ - `entanglement_entropy` and `bond_spectrum` of a network truncated it while moving its
+   orthogonality center, which removed most of the states added by `krylov_extend!`; they no
+   longer truncate it.
  - `StateEnvs` built from an environment of another state reused its environments, and two
    `StateEnvs` built from the same environment shared them; `StateEnvs` and `updateH!` now copy
    a given environment without the environments it holds.

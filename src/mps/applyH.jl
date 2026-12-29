@@ -81,16 +81,16 @@ end
 """
     function applyH(H::CouplingModel, phi::MPS; kwargs...)::MPS
 
-Returns ``H|\\phi\\rangle`` as an MPS, directly from the terms of the `CouplingModel`. No MPO
-is built: the result is projected onto a basis found from the environments between a random
-MPS and `phi` (randomize-then-orthogonalize).
+Returns ``H|\\phi\\rangle`` as an MPS, computed from the terms of the `CouplingModel`
+without building an MPO. The result is projected onto a basis found from the environments
+between a random MPS and `phi` (randomize-then-orthogonalize), then truncated.
 
 #### Named arguments and their default values:
  - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond dimension of the resulting MPS.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
- - `oversample::Int = 10`: Number of extra random states (in each symmetry sector). Larger
-   values give a more accurate result at a higher cost; `oversample` close to `maxdim` gives
-   the accuracy of applying an MPO.
+ - `oversample::Int = 10`: Number of extra random states in each symmetry sector. Larger
+   values give a more accurate result at a higher cost. With `oversample` close to `maxdim`,
+   the result is as accurate as applying an MPO.
  - `sketch_cutoff::Float64 = Float64_threshold()`: Cutoff of the SVDs that build the basis
    from the random MPS, before the final truncation.
 """
@@ -142,16 +142,19 @@ end
 """
     function applyH(P, phi::MPS; kwargs...)::MPS
 
-Returns ``H|\\phi\\rangle`` as an MPS, where `P` is an environment: `ProjMPO`, `ProjMPOSum2`,
-`ProjCouplingModel`, `ProjPenalty`, or a user-defined one that defines `applyH`. Needed only
-for Global Subspace Expansion, so it is optional for user-defined environments. GSE calls a
-user-defined method with `maxdim` and `cutoff` only.
+Returns ``H|\\phi\\rangle`` as an MPS, where ``H`` is the Hamiltonian of the environment `P`.
+For a `ProjPenalty`, ``H`` includes the penalty terms.
+
+`P` can be a `ProjMPO`, a `ProjMPOSum2`, a `ProjCouplingModel`, a `ProjPenalty`, or a
+user-defined environment that defines `applyH`. Only Global Subspace Expansion (GSE) needs
+`applyH`, so it is optional for a user-defined environment. GSE calls a user-defined method
+with `maxdim` and `cutoff` only.
 
 #### Named arguments and their default values:
  - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond dimension of the resulting MPS.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
- - `oversample::Int = 10`, `sketch_cutoff::Float64 = Float64_threshold()`: Only for
-   `ProjCouplingModel` and `ProjMPOSum2`; see
+ - `oversample::Int = 10`, `sketch_cutoff::Float64 = Float64_threshold()`: Only for a
+   `ProjCouplingModel` or a `ProjMPOSum2`, also inside a `ProjPenalty`. See
    [`applyH(H::CouplingModel, phi::MPS; kwargs...)`](@ref).
 """
 function applyH(P::ProjMPO, phi::MPS; kwargs...)::MPS

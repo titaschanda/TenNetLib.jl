@@ -4,11 +4,15 @@
 """
     function halfsweep_done(N::Int, pos::Int, nsite::Int, ortho::String)::Bool
 
-Check whether half sweep (left-to-right or right-to-left) is completed.
+Returns whether the update at `pos` is the last one of its half sweep (left-to-right or
+right-to-left).
+
+#### Arguments:
  - `N::Int`: Length of the MPS.
  - `pos::Int`: Current position.
  - `nsite::Int`: `1` for a single-site update and `2` for a two-site update.
- - `ortho::String`: Direction of the sweep. Either `"left"` or `"right"`.
+ - `ortho::String`: Direction of the sweep: `"left"` for left-to-right, `"right"` for
+   right-to-left.
 """
 function halfsweep_done(N::Int, pos::Int, nsite::Int, ortho::String)::Bool
     if pos == 1 && ortho == "right"
@@ -252,53 +256,67 @@ end
     function update_position!(sysenv::StateEnvs{<:ProjEnv}, solver, pos::Int,
                               nsite::Int, ortho::String; kwargs...)
 
-Updates the `StateEnvs` at position `pos` with `solver`.
+Updates one site (`nsite = 1`) or one bond (`nsite = 2`) of the MPS of `sysenv` with
+`solver`, as one step of a sweep in the direction `ortho`. Returns the energy, the
+truncation error and the spectrum at the bond. If the orthogonality center is not at the
+updated sites, it is moved there first.
 
 #### Arguments:
  - `sysenv::StateEnvs`: Holds the MPS and its environments. Modified.
- - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
+ - `solver`: Solver for the update: `eig_solver`, `exp_solver` (with `time_step`), or a
    user-defined solver with the same signature (see `eig_solver`).
- - `pos::Int`: Position of the bond (`nsite=2`) or site (`nsite=1`).
+ - `pos::Int`: Position of the site (`nsite = 1`), or of the first site of the bond
+   (`nsite = 2`).
  - `nsite::Int`: `1` for a single-site update, `2` for a two-site update.
- - `ortho::String`: Direction of the sweep. Either `"left"` or `"right"`.
+ - `ortho::String`: Direction of the sweep: `"left"` for left-to-right, `"right"` for
+   right-to-left.
 
 #### Named arguments and their default values:
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP.
- - `normalize::Bool = true`: Whether to normalize after update.
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for TDVP, passed to
+   the solver: `exp_solver` applies ``e^{\\tau H_{\\mathrm{eff}}}`` with ``\\tau`` =
+   `time_step`.
+ - `normalize::Bool = true`: Whether to normalize after the update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `noise::Float64 = 0.0`: Strength of the noise, a perturbation of the reduced density
-   matrix of each truncation. Raises an error with `reverse_step = true`.
+   matrix of the truncation. It cannot be combined with `reverse_step = true`.
  - `reverse_step::Bool = false` if `time_step = nothing`, `true` otherwise: Whether to evolve
-   the site (or the bond) backward in time after the update, as TDVP needs.
+   the new orthogonality center backward in time after the update, as TDVP needs. The new
+   center is the bond tensor after a single-site update and a site tensor after a two-site
+   update. The last update of a half sweep has no backward step.
 
 #### Named arguments of the solver and their default values:
-See the documentation of KrylovKit.jl.
+See [`eig_solver`](@ref) and [`exp_solver`](@ref).
  - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false` if `eig_solver`, `true` if `exp_solver`.
- - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`: Raise an
-   error if the solver has not converged.
- - `solver_which_eigenvalue::Symbol = :SR`: Only for `eig_solver`. Which eigenvalue to target
-   (see `which` in `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
+ - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`: Whether
+   to raise an error if the solver has not converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Only for `eig_solver`. Which eigenvalue to find:
+   `:SR` for the smallest real part, `:LR` for the largest.
 
 #### Return values:
- - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
- - `::Float64`: Truncation error.
- - `::Vector{Float64}`: Eigenvalues of the reduced density matrix at the bond (squared
-   singular values).
+ - `::Union{Float64, ComplexF64}`: The energy, computed also with `exp_solver`. It is
+   complex if `ishermitian == false`.
+ - `::Float64`: The truncation error.
+ - `::Vector{Float64}`: The eigenvalues of the reduced density matrix that are kept at the
+   bond, i.e., the squared singular values. With `noise`, they are those of the perturbed
+   density matrix. The vector is empty after a single-site update at the end of a half
+   sweep: that update truncates no bond, and its truncation error is `0`.
 
 #### Example:
     # a two-site sweep, from left to right and back, as fullsweep! does
     sysenv = StateEnvs(psi0, H)
+
     for j = 1 : N - 1
         update_position!(sysenv, eig_solver, j, 2, "left"; maxdim = 64, cutoff = 1e-12)
     end
+
     for j = N - 1 : -1 : 1
         update_position!(sysenv, eig_solver, j, 2, "right"; maxdim = 64, cutoff = 1e-12)
     end
@@ -313,7 +331,7 @@ update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
 # `evolve = false` skips the update of the site tensor in a single-site update (used by
 # `dynamic_fullsweep!` when the update would undo the reverse step just before it).
 # `calc_energy = false` skips the computation of the energy when the solver does not give
-# it (e.g., `exp_solver`); the returned energy is then `NaN`.
+# it (e.g., `exp_solver`). The returned energy is then `NaN`.
 function _update_position!(sysenv::StateEnvs{<:ProjEnv}, solver,
                            pos::Int, nsite::Int, ortho::String;
                            evolve::Bool = true,

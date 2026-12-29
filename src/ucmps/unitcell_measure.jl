@@ -1,37 +1,38 @@
 #################################################################################
 #
-# Measurements on a unit-cell MPS: a finite window of the infinite
-# state (`make_finite_mps`), measured with the functions of a finite MPS; the transfer matrix
-# of one cell (`transfer_matrix`); and, directly from the state, the entanglement at a bond
-# (`entanglement_entropy`, `bond_spectrum`) and one-site expectation values (`measure`).
+# Measurements on a unit-cell MPS: a finite window of the infinite state (`make_finite_mps`),
+# measured with the functions of a finite MPS; the transfer matrix of one cell
+# (`transfer_matrix`); and, directly from the state, the entanglement at a bond
+# (`entanglement_entropy`, `bond_spectrum`) and single-site expectation values (`measure`).
 #
 #################################################################################
 
 """
     function make_finite_mps(psi::UnitCellMPS, N::Int; ortho_center::Int = N)
 
-Returns the sites `1 : N` of the infinite MPS `psi` as a finite `MPS` of `N + 2` sites:
-`AL` left of the orthogonality centre, `AL C` at it,
-`AR` right of it, and the two links at the ends of the window as two extra sites (the first
-and the last), which stand for the rest of the chain. Every quantity of the window is then
-exact, and the functions of a finite MPS (`measure`, `entanglement_entropy`,
-`bond_spectrum`, ...) can be used: site `j` of the chain is site `j + 1` of the finite MPS,
-and bond `j` (right of site `j`) is its bond `j + 1`. The first and the last site are not
-physical sites: do not measure there.
+Returns the sites `1 : N` of the infinite MPS `psi` as a finite `MPS` of `N + 2` sites. The
+functions of a finite MPS (`measure`, `entanglement_entropy`, `bond_spectrum`, ...) then give
+the exact values of the infinite state in the window.
+ - Site `j` of the chain is site `j + 1` of the window, and bond `j` (right of site `j`) is
+   its bond `j + 1`.
+ - The first and the last site of the window are the links to the rest of the chain, not
+   physical sites: do not measure there.
+ - The tensors are `AL` left of the orthogonality center, `AL C` at it, and `AR` right of it.
 
 #### Arguments:
  - `psi::UnitCellMPS`: The infinite state.
  - `N::Int`: The number of sites of the window (any, also more than one cell).
 
 #### Named arguments and their default values:
- - `ortho_center::Int = N`: The orthogonality centre, a site of the window (`1 : N`).
+ - `ortho_center::Int = N`: The orthogonality center, as a site of the chain (`1 : N`). It
+   is site `ortho_center + 1` of the window.
 
 #### Return values:
  - `::MPS`: The window, of `N + 2` sites.
 
 #### Example:
     phi = make_finite_mps(psi, 20)
-    measure(phi, ["Sz" => 2, "Sz" => 11])     # sites 1 and 10 of the chain
+    czz = measure(phi, ["Sz" => 2, "Sz" => 11])  # sites 1 and 10 of the chain
 """
 function make_finite_mps(psi::UnitCellMPS, N::Int; ortho_center::Int = N)::MPS
     fname = "make_finite_mps"
@@ -57,13 +58,15 @@ end
 """
     function transfer_matrix(psi::UnitCellMPS, phi::UnitCellMPS = psi; sector::QN = QN())
 
-The transfer matrix of one cell of the left-canonical tensors, ``T(x) = \\sum_s
-A_L^{s\\dagger}[\\phi] \\, x \\, A_L^s[\\psi]`` over the sites of a cell (`AL` of `psi` in the
-ket, of `phi` in the bra), as a linear map on the matrices `x` of the bond at the cell edge,
-with a random start vector, e.g. for `eigsolve` of KrylovKit. With QNs, the map keeps the
-flux of `x`: `sector` chooses it (`QN()`: the sector of the identity, the fixed point for
-`phi = psi`). Its eigenvalues of largest magnitude give the correlation lengths and, for two
-states, the overlap per cell.
+Returns the transfer matrix of one cell, as a linear map on the matrices `x` of the bond
+between two cells, and a random start vector, e.g., for `eigsolve` of KrylovKit. Each site of
+the cell maps ``x`` to ``\\sum_s A_L^{s\\dagger}[\\phi] \\, x \\, A_L^s[\\psi]``, with the
+left-canonical tensors of `psi` in the ket and those of `phi` in the bra.
+
+Its eigenvalues of largest magnitude give the correlation lengths (see `correlation_length`)
+and, for two states, the overlap per cell (see `inner`). With QNs, the map keeps the flux of
+`x`, which `sector` chooses. `QN()` is the sector of the identity, the fixed point for
+`phi = psi`.
 
 #### Arguments:
  - `psi::UnitCellMPS`: The state of the ket.
@@ -88,7 +91,8 @@ function transfer_matrix(psi::UnitCellMPS, phi::UnitCellMPS = psi;
     return T, x0
 end
 
-# `transfer_matrix`; the start vector is zero if no vector of the bond has the flux `sector`
+# `transfer_matrix`, with a start vector that is zero if no vector of the bond has the flux
+# `sector`
 function _transfer_matrix(fname::String, psi::UnitCellMPS, phi::UnitCellMPS,
                           sector::QN)::Tuple{Function, ITensor}
     L = length(psi)
@@ -110,8 +114,9 @@ end
 #################################################################################
 
 # The spectrum of the reduced density matrix at the bond right of site `bond` of the cell: the
-# squared singular values of `C`; with `by_charge`, per QN of the link (the charge of the
-# half-infinite chain left of the bond), as `bond_spectrum` of a finite MPS
+# squared singular values of `C`. With `by_charge`, they are grouped by the QN of the link,
+# the charge of the half-infinite chain left of the bond, as `bond_spectrum` of a finite MPS
+# does.
 function _bond_spectrum(fname::String, psi::UnitCellMPS, bond::Int; by_charge::Bool = false)
     L = length(psi)
     1 <= bond <= L || error("`$fname()`: Bond $bond is outside of the bonds `1 : $L` !!")
@@ -129,10 +134,12 @@ end
 """
     function entanglement_entropy(psi::UnitCellMPS, bond::Int)
 
-Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natural logarithm)
-of the infinite MPS `psi` at the bond right of site `bond` of the cell (`1 <= bond <= L`;
-bond `L` is the bond between two cells), where ``\\lambda_k`` are the eigenvalues of the
-reduced density matrix of the half-infinite chain, from the singular values of `C`.
+Returns the von Neumann entropy ``S = -\\sum_k \\lambda_k \\ln \\lambda_k`` of the infinite
+MPS `psi` at `bond`, the bond right of site `bond` of the cell. Bond `L` is the bond between
+two cells. The ``\\lambda_k`` are the eigenvalues of the reduced density matrix of the
+half-infinite chain, i.e., the squared singular values of the bond tensor ``C``. The
+logarithm is natural. If `psi` is not normalized, the eigenvalues are normalized, with a
+warning.
 
 #### Arguments:
  - `psi::UnitCellMPS`: The infinite MPS.
@@ -150,8 +157,9 @@ entanglement_entropy(psi::UnitCellMPS, bond::Int)::Float64 =
     function entanglement_entropy(psi::UnitCellMPS;
                                   bonds::Union{Nothing, Vector{Int}} = nothing)
 
-Computes the von Neumann entropies (natural logarithm) of the infinite MPS `psi` at the
-bonds of one cell (`1 : L`), or at the bonds `bonds`, e.g., `bonds = [1, 2, 3]`.
+Returns the von Neumann entropies of the infinite MPS `psi` at the bonds of one cell
+(`1 : L`), or at the given `bonds`, e.g., `bonds = [1, 2, 3]`. Each entropy is as in
+[`entanglement_entropy(psi, bond)`](@ref entanglement_entropy(psi::UnitCellMPS, bond::Int)).
 
 #### Return values:
  - `::Vector{Float64}`: The entropy at each bond.
@@ -167,16 +175,17 @@ end
 """
     function bond_spectrum(psi::UnitCellMPS, bond::Int; by_charge::Bool = false)
 
-Computes the eigenvalue spectrum ``\\{ \\lambda_k \\}`` of the reduced density matrix of the
-half-infinite chain left of the bond right of site `bond` of the infinite MPS `psi`
-(`1 <= bond <= L`; bond `L` is the bond between two cells), from the singular values of `C`.
+Returns the eigenvalues ``\\lambda_k`` of the reduced density matrix of the infinite MPS
+`psi` cut at `bond`, the bond right of site `bond` of the cell (`1 : L`). Bond `L` is the
+bond between two cells. The eigenvalues are the squared singular values of the bond tensor
+``C``.
 
-If `by_charge == false`, the function returns the full spectrum as a `Vector{Float64}`.
-
-If `by_charge == true`, the spectrum is grouped into symmetry sectors and returned as a
-`Vector{Pair{QN, Vector{Float64}}}`, as for a finite MPS. The QN label is that of the link:
-the total QN of the half-infinite chain left of the bond, with the site charges of
-`unitcell_siteinds`.
+With `by_charge = false`, the eigenvalues are returned as a `Vector{Float64}`. With
+`by_charge = true`, they are grouped by symmetry sector, as for a finite MPS, in a
+`Vector{Pair{QN, Vector{Float64}}}`: each pair holds the QN of the link and the eigenvalues
+of that sector. The QN of the link is the total QN of the half-infinite chain left of the
+bond, with the QNs of the sites from `unitcell_siteinds`. `by_charge = true` needs a state
+with QNs.
 """
 bond_spectrum(psi::UnitCellMPS, bond::Int; by_charge::Bool = false) =
     _bond_spectrum("bond_spectrum", psi, bond; by_charge)
@@ -184,13 +193,14 @@ bond_spectrum(psi::UnitCellMPS, bond::Int; by_charge::Bool = false) =
 #################################################################################
 
 """
-    function bond_spectrum(psi::UnitCellMPS; bonds::Union{Nothing, Vector{Int}} = nothing,
+    function bond_spectrum(psi::UnitCellMPS;
+                           bonds::Union{Nothing, Vector{Int}} = nothing,
                            by_charge::Bool = false)
 
-Computes the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices of the
-infinite MPS `psi` at the bonds of one cell (`1 : L`), or at the bonds `bonds`, e.g.,
-`bonds = [1, 2, 3]`; one spectrum per bond, of the type given by `by_charge` (see
-`bond_spectrum(psi, bond)`).
+Returns the spectra of the reduced density matrices of the infinite MPS `psi` cut at the
+bonds of one cell (`1 : L`), or at the given `bonds`, e.g., `bonds = [1, 2, 3]`. The result
+is a vector with one entry per bond, each as returned by
+[`bond_spectrum(psi, bond; by_charge)`](@ref bond_spectrum(psi::UnitCellMPS, bond::Int)).
 """
 function bond_spectrum(psi::UnitCellMPS; bonds::Union{Nothing, Vector{Int}} = nothing,
                        by_charge::Bool = false)
@@ -203,14 +213,15 @@ end
 """
     function measure(psi::UnitCellMPS, opstr::String, pos::Int)
 
-Returns the expectation value, as a `ComplexF64`, of the operator named `opstr` on the site
-`pos` of the infinite MPS `psi` (any site of the chain: `pos` and `mod1(pos, L)` give the
-same value), from `AL C` of that site.
+Returns the expectation value of the operator named `opstr` on the site `pos` of the
+infinite MPS `psi`, which need not be normalized. The value is a `ComplexF64`, computed from
+``A_L C`` of the site. `pos` can be any site of the chain: `pos` and `mod1(pos, L)` give the
+same value.
 
-Only `measure(psi, opstr, pos)` is defined for an infinite MPS. The other forms of `measure`
-of a finite MPS (a type `T`, operator tensors, several sites, several operators) raise an
-error: measure the finite window `make_finite_mps(psi, N)` instead, without its first and
-last sites (site `j` of the chain is its site `j + 1`).
+This is the only form of `measure` for an infinite MPS. The other forms of a finite MPS raise
+an error: those with a type `T`, operator tensors, several sites or several operators.
+Instead, measure the finite window `make_finite_mps(psi, N)`, without its first and last
+sites. Site `j` of the chain is site `j + 1` of the window.
 """
 function measure(psi::UnitCellMPS, opstr::String, pos::Int)::ComplexF64
     n = mod1(pos, length(psi))
@@ -253,10 +264,10 @@ measure(psi::UnitCellMPS, oppairs::Vector{Pair{String, Int}}; isfermions::Bool =
 #################################################################################
 
 # The magnitudes of the `n` eigenvalues of largest magnitude of the transfer matrix of `AL`
-# over one cell in the sector `sector`. In the sector of zero charge the first eigenvalue (1
-# exactly in the canonical form, right eigenvector the identity, left eigenvector `C C'`) is
-# deflated, so that a degenerate first eigenvalue (which a Krylov method started from one
-# vector does not see) appears among the others as 1.
+# over one cell in the sector `sector`. In the sector of zero charge, the first eigenvalue is
+# deflated: it is exactly 1 in the canonical form, with the identity as right eigenvector and
+# `C C'` as left eigenvector. A degenerate first eigenvalue, which a Krylov method started
+# from one vector does not see, then appears among the others as 1.
 function _transfer_magnitudes(fname::String, psi::UnitCellMPS, sector::QN,
                               n::Int)::Vector{Float64}
     n >= 1 || error("`$fname()`: `n` must be positive !!")
@@ -287,18 +298,26 @@ _xi(r::Float64, L::Int)::Float64 = r >= 1 - 1e-12 ? Inf : (r <= 0 ? 0.0 : -L / l
 """
     function correlation_length(psi::UnitCellMPS; sector::QN = QN())
 
-Returns the correlation length of `psi` in sites, ``\\xi = -L / \\ln |\\lambda|``, from the
-eigenvalue ``\\lambda`` of largest magnitude of the transfer matrix of one cell (of `L`
-sites) in the QN sector `sector` (`transfer_matrix`): in the sector of zero charge, the
-second one (the first is 1); in another sector, the first one, which gives the
-decay of the correlations of operators of that charge.
+Returns the correlation length of `psi` in sites, ``\\xi = -L / \\ln |\\lambda|``, from an
+eigenvalue ``\\lambda`` of the transfer matrix of one cell of `L` sites (see
+[`transfer_matrix`](@ref)) in the symmetry sector `sector`:
+ - In the sector of zero charge, the eigenvalue of second-largest magnitude. The largest
+   is 1.
+ - In another sector, the eigenvalue of largest magnitude, which gives the decay of the
+   correlations of operators of that charge.
 
 #### Named arguments and their default values:
- - `sector::QN = QN()`: The QN sector (only with QNs).
+ - `sector::QN = QN()`: The symmetry sector (only with QNs).
 
 #### Return values:
  - `::Float64`: The correlation length: `0` for a product state or a sector without vectors
    on the bond, `Inf` for a state that is not injective (degenerate dominant eigenvalue).
+
+#### Example:
+    xi = correlation_length(psi)
+
+    # with QNs: decay of the correlations of operators of charge QN("Sz", 2), e.g., S+
+    xi_flip = correlation_length(psi; sector = QN("Sz", 2))
 """
 function correlation_length(psi::UnitCellMPS; sector::QN = QN())::Float64
     r = _transfer_magnitudes("correlation_length", psi, sector, 1)
@@ -311,12 +330,12 @@ end
     function correlation_lengths(psi::UnitCellMPS; sector::QN = QN(), n::Int)
 
 Returns the `n` largest correlation lengths of `psi` in sites, from the `n` eigenvalues of
-largest magnitude of the transfer matrix of one cell in the QN sector `sector` (in the sector
-of zero charge, after the first, which is 1); see `correlation_length`. Fewer are returned if
-the sector has fewer.
+largest magnitude of the transfer matrix of one cell in the symmetry sector `sector`, as
+`correlation_length` does for one. In the sector of zero charge, the first eigenvalue, which
+is 1, is left out. If the sector has fewer eigenvalues, fewer lengths are returned.
 
 #### Named arguments and their default values:
- - `sector::QN = QN()`: The QN sector (only with QNs).
+ - `sector::QN = QN()`: The symmetry sector (only with QNs).
  - `n::Int`: The number of correlation lengths.
 
 #### Return values:
@@ -330,12 +349,13 @@ correlation_lengths(psi::UnitCellMPS; sector::QN = QN(), n::Int)::Vector{Float64
 """
     function inner(psi::UnitCellMPS, phi::UnitCellMPS)
 
-Returns the overlap per cell of two infinite MPS, the eigenvalue of largest magnitude of the
-transfer matrix of one cell with `phi` in the ket and `psi` in the bra.
-This is not the overlap ``\\langle\\psi|\\phi\\rangle`` of a finite MPS,
-which is 0 or 1 (in magnitude) for two infinite states: the overlap of `M` cells decays as
-its `M`-th power. Its magnitude is 1 for the same state and below 1 otherwise; its phase
-depends on the gauge of the tensors.
+Returns the overlap per cell of two infinite MPS: the eigenvalue of largest magnitude of the
+transfer matrix of one cell, with `phi` in the ket and `psi` in the bra. Its magnitude is 1
+for the same state and below 1 otherwise. Its phase depends on the gauge of the tensors.
+
+Unlike `inner` of two finite MPS, this is not the overlap ``\\langle\\psi|\\phi\\rangle``. For
+two infinite states, that overlap is 0 or 1 in magnitude: the overlap of ``M`` cells decays
+as the ``M``-th power of the overlap per cell.
 
 #### Return values:
  - `::ComplexF64`: The overlap per cell.
@@ -352,15 +372,17 @@ end
 """
     function inner(psi::UnitCellMPS, H::UnitCellMPO, phi::UnitCellMPS)
 
-Returns the value per site of the infinite MPO `H` (a sum of terms, as a Hamiltonian) in the
-infinite MPS `psi`, from the fixed-point environments of `psi` (the energy per site for a
-Hamiltonian). For two different infinite states the value means nothing (see
-`inner(psi, phi)`): `phi` must be the same state as `psi`, the same object or a copy with
-the same tensors.
+Returns the value per site of the infinite MPO `H`, a sum of terms such as a Hamiltonian, in
+the infinite MPS `psi`. For a Hamiltonian, it is the energy per site. It is computed from the
+fixed-point environments of `psi`.
+
+`phi` must be the same state as `psi`: the same object, or a copy with the same tensors.
+Otherwise an error is raised, since for two different infinite states the value means nothing
+(see `inner(psi, phi)`).
 
 #### Return values:
- - `::Float64`: The value per site (the real part, with a warning if the imaginary part is
-   not negligible).
+ - `::Float64`: The value per site: its real part, with a warning if the imaginary part is
+   not negligible.
 """
 function ITensors.inner(psi::UnitCellMPS, H::UnitCellMPO, phi::UnitCellMPS)::Float64
     fname = "inner"
@@ -378,9 +400,9 @@ end
 
 #################################################################################
 
-# An index of a cell of `L` sites in the cell `k` times larger: the cell tag `c=m` becomes
-# that of the large cell, `c=fld1(m, k)`, and the position tags `n=j` (sites) and `l=b`
-# (links) are moved by the sites of the cells before it in the large cell; the id is kept
+# An index of a cell of `L` sites in the cell `k` times larger. The cell tag `c=m` becomes
+# that of the large cell, `c=fld1(m, k)`. The position tags `n=j` (sites) and `l=b` (links)
+# are moved by the sites of the cells before it in the large cell. The id is kept.
 function _enlarged_index(i::Index, L::Int, k::Int)::Index
     m = _cell(i)
     isnothing(m) && return i
@@ -405,10 +427,12 @@ _enlarged_tensor(T::ITensor, L::Int, k::Int)::ITensor =
     function enlarge_cell(H::UnitCellMPO, k::Int)
 
 Returns the infinite MPS `psi`, or the infinite MPO `H`, with a unit cell `k` times larger
-(`k L` sites): the same infinite state or operator, the cell repeated `k` times. The indices
-keep their ids, with the tags of the large cell (cell tag `c=`, positions `n=` of the sites
-and `l=` of the links), so that a state and an MPO enlarged by the same factor match. The
-site indices must tell the sites of the cell apart by a tag `n=` (as `siteinds`).
+(`k L` sites): the same infinite state or operator, with the cell repeated `k` times.
+
+The indices keep their ids and get the tags of the large cell: the cell tag `c=`, the
+positions `n=` of the sites and `l=` of the links. So a state and an MPO enlarged by the same
+factor match. The site indices must tell the sites of the cell apart by a tag `n=`, as those
+of `siteinds` do.
 
 #### Arguments:
  - `psi::UnitCellMPS` or `H::UnitCellMPO`: The state or the MPO.

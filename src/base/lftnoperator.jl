@@ -12,7 +12,7 @@
 
 #################################################################################
 
-# A product of one-site operators, as operator names with their sites (sorted by site)
+# A product of single-site operators, as operator names with their sites (sorted by site)
 const _OpProduct = Vector{Pair{String, Int}}
 
 # Channels of the parts of the terms that cross a link, and their coefficient matrix. `ElT` is
@@ -195,10 +195,10 @@ end
 
 #################################################################################
 
-# The terms of `os` for an operator builder (`_lftn_operator`, `UnitCellMPO`): without
-# identities and zeros, with the Jordan-Wigner strings (`bosonize`, on the site indices
-# `termsites(term)` of each term) and one operator per site, the terms with the same operators
-# merged; an error if no term is left
+# The terms of `os` prepared for an operator builder (`_lftn_operator`, `UnitCellMPO`). The
+# identities and the zero terms are removed. `bosonize`, on the site indices `termsites(term)`
+# of each term, adds the Jordan-Wigner strings and leaves one operator per site. The terms
+# with the same operators are merged. An error is raised if no term is left.
 function _prepare_terms(fname::String, os::OpStrings{T},
                         termsites::Function)::OpStrings{T} where T
     terms = OpString{T}[bosonize(term, termsites(term)) for term in removeIdsZeros(os)]
@@ -210,9 +210,9 @@ end
 #################################################################################
 
 # The matrices and the QN fluxes (`nothing` without QNs) of the operators `name => n` of the
-# terms, and of `extra`, stored under `key(name => n)`; `site(n)` is the site index of site `n`
-# of a term. Also the element type of the operator: real if every coefficient and every matrix
-# is real.
+# terms and of `extra`, stored under `key(name => n)`. `site(n)` is the site index of site
+# `n` of a term. Also returns the element type of the operator: real if every coefficient and
+# every matrix is real.
 function _operator_matrices(terms::OpStrings, site::Function, hasqn::Bool;
                             key::Function = identity,
                             extra::Vector{Pair{String, Int}} = Pair{String, Int}[])
@@ -232,19 +232,11 @@ end
 
 #################################################################################
 
-"""
-    function _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}},
-                            graph::LFTNGraph{N},
-                            nodesites::Dict{N, Vector{Int}}, root::N,
-                            linktags::Function;
-                            cutoff::Float64, maxdim::Int)::Dict{N, ITensor} where {T, N}
-
-Internal helper function: the tensors of the operator `os` on the loop-free `graph`, with the
-sites `nodesites[node]` on each node. `linktags(node)` gives the tags of the link between
-`node` and its parent toward `root`. The parent holds the link `Index` and the child its
-`dag`. With QNs, all terms must have the same flux; it sits on the root tensor, and all
-other tensors have zero flux. `fname` names the calling function in error messages.
-"""
+# The tensors of the operator `os` on the loop-free `graph`, with the sites `nodesites[node]`
+# on each node. `linktags(node)` gives the tags of the link between `node` and its parent
+# toward `root`; the parent holds the link `Index`, and the child its `dag`. With QNs, all the
+# terms must have the same flux, which sits on the root tensor; all the other tensors have
+# zero flux. `fname` names the calling function in error messages.
 function _lftn_operator(fname::String, os::OpStrings, sites::Vector{Index{T}},
                         graph::LFTNGraph{N}, nodesites::Dict{N, Vector{Int}}, root::N,
                         linktags::Function;

@@ -1,7 +1,8 @@
 # Measurements of loop-free networks
 
-Expectation values and entanglement of a loop-free tensor network. These functions move the
-orthogonality center of the network they are given.
+Expectation values and entanglement of a loop-free network. These functions move the
+orthogonality center of the network they are given. During a calculation, measure the copy
+of the network returned by `getpsi(sysenv)` or `getpsi(engine)`, not the network inside.
 
 **On this page:** [`entanglement_entropy`](@ref entanglement_entropy(psi::AbstractLFTN, link::LFTNLink)), [`bond_spectrum`](@ref bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)), [`measure`](@ref measure(::Type{T}, psi::AbstractLFTN, opstr::String; kwargs...) where T <: Union{ComplexF64, Float64}).
 

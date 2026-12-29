@@ -3,21 +3,21 @@
 # Growth of the bond dimension of a unit-cell MPS (Zauner-Stauber et al., Phys. Rev. B 97,
 # 045145 (2018)).
 #
-# For the bond right of each site `i`: the two-site effective Hamiltonian applied once to
-# `AC[i] AR[i+1]`, projected onto the complement of the state on both sides (of `AL[i]` on the
-# left, of `AR[i+1]` on the right); the dominant directions of its SVD, `U` and `V`, are added
-# to the bond with zero weight:
+# For the bond right of each site `i`, the two-site effective Hamiltonian is applied once to
+# `AC[i] AR[i+1]` and projected onto the complement of the state on both sides (of `AL[i]` on
+# the left, of `AR[i+1]` on the right). The dominant directions of its SVD, `U` and `V`, are
+# added to the bond with zero weight:
 #     AL[i]   -> [AL[i] U; 0 0],   C[i] -> [C[i] 0; 0 0],   AR[i+1] -> [AR[i+1] 0; V 0]
 # (rows: old and new directions of the left link; columns: those of the right link). The state
-# does not change and stays in the mixed canonical form; the next updates fill the new
+# does not change and stays in the mixed canonical form. The next updates fill the new
 # directions.
 #
 #################################################################################
 
-# The index `m` = `x` ⊕ `n` (both held with the arrow `In`, by the tensor left of the bond),
-# with one block per QN sector (the old states of a sector first, then the new ones), and the
-# two embeddings: `Ex` (indices `dag(x)`, `m`) and `En` (`dag(n)`, `m`). One block per sector
-# keeps the links from fragmenting over many growths.
+# The two embeddings `Ex` (indices `dag(x)`, `m`) and `En` (`dag(n)`, `m`) into the index
+# `m` = `x` ⊕ `n`. `x` and `n` are both held with the arrow `In`, by the tensor left of the
+# bond. `m` has one block per symmetry sector, with the old states of a sector first, then
+# the new ones. One block per sector keeps the links from fragmenting over many growths.
 function _embed_bond(x::Index, n::Index, ltags::TagSet)::Tuple{ITensor, ITensor}
     if !hasqns(x)
         m = Index(dim(x) + dim(n); tags = ltags)
@@ -51,14 +51,15 @@ end
 
 #################################################################################
 
-# The new directions of the bond right of site `pos` from the two-site tensor `X` (indices as
-# `AC[pos] AR[pos + 1]`): `X` projected onto the complement of the state on both sides (of
-# `AL[pos]` and of `AR[pos + 1]`), then its SVD: `U` (left link of `AL[pos]`, site `pos`, new
-# link held `In`) and `V` (new link held `Out`, site `pos + 1`, right link of `AR[pos + 1]`),
-# at most `nadd` directions; the smallest ones, whose weights (squared singular values) add up
-# to at most `cutoff` times the total weight, are dropped (relative cutoff of ITensors' SVD);
-# `nothing` if the projected tensor vanishes, or if `nadd` would split
-# the largest degenerate group of singular values (ITensors' SVD then keeps none, with QNs).
+# The new directions of the bond right of site `pos` from the two-site tensor `X`, which has
+# the indices of `AC[pos] AR[pos + 1]`. `X` is projected onto the complement of the state on
+# both sides (of `AL[pos]` and of `AR[pos + 1]`), then split by an SVD into `U` (left link of
+# `AL[pos]`, site `pos`, new link held `In`) and `V` (new link held `Out`, site `pos + 1`,
+# right link of `AR[pos + 1]`). At most `nadd` directions are kept. The smallest ones, whose
+# weights (squared singular values) add up to at most `cutoff` times the total weight, are
+# dropped: the relative cutoff of ITensors' SVD. Returns `nothing` if the projected tensor
+# vanishes, or if `nadd` would split the largest degenerate group of singular values: with
+# QNs, ITensors' SVD then keeps none.
 function _projected_directions(psi::UnitCellMPS, pos::Int, X::ITensor, nadd::Int,
                                cutoff::Float64)::Union{Nothing, Tuple{ITensor, ITensor}}
     AL, AR = psi.AL[pos], psi.AR[pos + 1]
@@ -88,8 +89,8 @@ end
 #################################################################################
 
 # The two-site tensor `X` of the bond right of site `pos` projected onto the complement of
-# the state on both sides (of `AL[pos]` on the left, of `AR[pos + 1]` on the right): the part
-# that needs new states on the bond
+# the state on both sides (of `AL[pos]` on the left, of `AR[pos + 1]` on the right). This is
+# the part that needs new states on the bond.
 function _project_twosite(psi::UnitCellMPS, pos::Int, X::ITensor)::ITensor
     return _right_complement(_left_complement(psi.AL[pos], X), psi.AR[pos + 1])
 end
@@ -176,28 +177,35 @@ end
 """
     function subspace_expand!(sysenv::UnitCellEnvs; kwargs...)
 
-Grows the bond dimensions of the unit-cell MPS of `sysenv` (Zauner-Stauber et al., Phys.
-Rev. B 97, 045145 (2018)): for every bond, the two-site
-effective Hamiltonian is applied once to the two sites, projected onto the complement of the
-state on both sides, and the dominant directions of its SVD are added with zero weight, so the
-state does not change. A bond does not grow where the projected two-site update vanishes
-(e.g. the state is an eigenstate of the local terms), or, with QNs, where the room left below
-`maxdim` (or `expand_dim`) would split its largest degenerate group of directions (ITensors'
-SVD keeps degenerate groups whole); no warning is given here (`vumps!` warns if the bonds
-cannot grow before convergence). The environments are then recomputed. The bonds are
-computed in parallel threads with `using_threaded_loop(true)` and Julia started with several
-threads (BLAS, Strided and block-sparse threading are then off inside the loop); by default
-they are computed one after the other.
+Grows the bond dimensions of the state of `sysenv` without changing the state, recomputes
+the environments, and returns the number of directions added to each bond. This is the
+growth that `vumps!` uses (Zauner-Stauber et al., Phys. Rev. B 97, 045145 (2018)).
+
+For every bond, the two-site effective Hamiltonian is applied once to the two sites and
+projected onto the complement of the state on both sides. The dominant directions of its SVD
+are added to the bond with zero weight, so the state does not change.
+
+A bond does not grow in two cases:
+ - Where the projected two-site update vanishes, e.g., if the state is an eigenstate of the
+   local terms.
+ - With QNs, where the room left below `maxdim` (or `expand_dim`) would split the largest
+   degenerate group of directions: ITensors' SVD keeps degenerate groups whole.
+
+No warning is given then. `vumps!` warns if the bonds cannot grow before convergence.
+
+By default the bonds are computed one after the other. With `using_threaded_loop(true)` and
+Julia started with several threads, they are computed in parallel threads. BLAS, Strided and
+block-sparse threading are then off inside the loop.
 
 #### Arguments:
- - `sysenv::UnitCellEnvs`: The state and its environments; both are replaced.
+ - `sysenv::UnitCellEnvs`: Holds the state and its environments. Modified.
 
 #### Named arguments and their default values:
  - `expand_dim::Int = 10`: Maximum number of directions added to each bond.
  - `expand_cutoff::Float64 = 1e-6`: Relative cutoff of the SVD of the projected two-site
-   update: its smallest directions, whose weights (squared singular
-   values) add up to at most this fraction of its total weight, are not added. Degenerate
-   groups of directions are added whole or not at all.
+   update. Its smallest directions, whose weights (squared singular values) add up to at
+   most this fraction of its total weight, are not added. With QNs, degenerate groups of
+   directions are added whole or not at all.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after the growth.
  - `envs_tol::Float64 = 1e-12`: Tolerance of the linear solve of the environments.
 
@@ -273,19 +281,21 @@ end
     function random_unitcell_mps(sites::Vector{I}; linkdims::Int = 1)
     function random_unitcell_mps(sites::Vector{I}, states::Vector; linkdims::Int = 1)
 
-Returns a random `UnitCellMPS` with bond dimensions up to `linkdims`, in the charge sector of
-the site indices (from `unitcell_siteinds`). The QN sectors of the links are found by growing
-a product state of the cell (`states`, or one found from the site indices) with random
-directions; then every tensor of the cell is filled at random, so the state is not a product
-state, and brought to the mixed canonical form (an error is raised in the unlikely case that
-the random cell is not injective). The bond dimensions can stay below `linkdims` if the
-sectors of a bond allow fewer states.
+Returns a random `UnitCellMPS`, e.g., as the initial state of [`vumps`](@ref), with bond
+dimensions up to `linkdims` and the charge per cell given to `unitcell_siteinds`. The bond
+dimensions can stay below `linkdims` if the symmetry sectors of a bond allow fewer states.
+
+The symmetry sectors of the links are found by growing a product state of the cell with
+random directions. That product state is `states`, or one found from the site indices. Then
+every tensor of the cell is filled at random, so the state is not a product state, and the
+state is brought to the mixed canonical form. An error is raised in the unlikely case that
+the random cell is not injective.
 
 #### Arguments:
  - `ElT = Float64`: The element type.
  - `sites::Vector{I}`: The site indices of the cell, from `unitcell_siteinds`.
- - `states::Vector`: A product state of the cell with the charge of the site indices (state
-   names or numbers); by default one is found.
+ - `states::Vector`: A product state of the cell with the charge of the site indices, as
+   state names or numbers. By default, one is found.
 
 #### Named arguments and their default values:
  - `linkdims::Int = 1`: The largest bond dimension.
@@ -294,7 +304,8 @@ sectors of a bond allow fewer states.
  - `::UnitCellMPS{I}`: The state.
 
 #### Example:
-    sites = unitcell_siteinds(siteinds("S=1/2", 2; conserve_qns = true))
+    sites = siteinds("S=1/2", 2; conserve_qns = true)
+    sites = unitcell_siteinds(sites)
     psi = random_unitcell_mps(sites; linkdims = 16)
 """
 function random_unitcell_mps(::Type{ElT}, sites::Vector{I}, states::Vector;

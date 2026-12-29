@@ -4,10 +4,10 @@
     function default_sweeppath(psi::AbstractLFTN)
     function default_sweeppath(psi::BTTN)
 
-Returns the default path for sweeping through the network. The path visits the nodes
-depth-first, so that each subtree is finished before the next one and the orthogonality center
-moves over few bonds between updates. It starts from the central node of the graph, or from
-the top node `(numlayers, 1)` of a `BTTN`.
+Returns the default sweep path of the network. The path starts at the central node of the
+graph, or at the top node `(numlayers, 1)` of a `BTTN`. It visits the nodes depth-first:
+each subtree is finished before the next one, so the orthogonality center moves over few
+links between updates.
 
 #### Return values:
  - `::Vector{LFTNNode}`: The nodes in the order of the first half sweep.
@@ -26,75 +26,87 @@ end
                         swdata::SweepData;
                         kwargs...)
 
-Performs a full sweep of the loop-free tensor network with `solver`: DMRG with `eig_solver`,
-or single-site TDVP with `exp_solver` and `time_step`.
+Performs a full sweep of the loop-free network in `sysenv` with `solver`, records it in
+`swdata`, and returns the change of the energy. The nodes of `sweeppath` are updated in
+order, then in reverse order. `dmrg!` uses this sweep with `eig_solver`, and `tdvpsweep!`
+uses it with `exp_solver` and `time_step` for single-site TDVP.
 
 #### Arguments:
  - `sysenv::StateEnvs`: Holds the network and its environments. Modified.
- - `solver`: Solver for update: `eig_solver`, `exp_solver` (with `time_step`), or a
+ - `solver`: Solver for the updates: `eig_solver`, `exp_solver` (with `time_step`), or a
    user-defined solver with the same signature (see `eig_solver`).
  - `swdata::SweepData`: The data of the sweeps. Updated: only `sweepcount`, `maxchi`,
    `energy` and `maxtruncerr` are filled.
 
 #### Named arguments and their default values:
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
-   first half sweep; the second half sweep follows the reverse order. Must contain every
+   first half sweep. The second half sweep follows the reverse order. It must contain every
    node of the network once and no other node.
- - `normalize::Bool = true`: Whether to normalize after update.
+ - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for single-site
+   TDVP, with `solver = exp_solver`. Each half sweep applies ``e^{\\tau H}`` with ``\\tau`` =
+   `time_step`, so a full sweep applies ``e^{2\\tau H}``. With a time step, the bond
+   dimensions do not change: the options of the truncation and of the subspace expansion
+   are not used, and noise raises an error.
+ - `reverse_step::Bool = true`: Only with `time_step`: whether to evolve the bonds backward,
+   as TDVP needs. Every node of `sweeppath` after the first must then be a neighbor of an
+   earlier node.
+ - `normalize::Bool = true`: Whether to normalize after each update.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation. Used only when
-   `noise > 0`; without noise, only `maxdim` truncates the bonds.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation. Used only with
+   noise. Without noise, only `maxdim` truncates the bonds.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
- - `noise::Float64 = 0.0`: Norm, relative to the tensor, of the random tensors by which the
-   subspace expansion pads the tensors of a link. The expansion is done only for `noise > 0`.
- - `expand_dim::Int = 0` if `noise == 0`, `20` otherwise: Of the `expand_numiter` alternate
-   updates of an expanded link, the first keeps up to `maxdim + max_expand_dim` states, the
-   following ones up to `maxdim + expand_dim`, and the last truncates back to `maxdim`.
+ - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
+   every update.
+
+#### Named arguments for the subspace expansion and their default values:
+ - `noise::Float64 = 0.0`: Strength of the subspace expansion: the two tensors of a link are
+   padded with random tensors whose norm, relative to theirs, is `noise`. Without noise,
+   nothing is expanded. A noise below `100 * Float64_threshold()` counts as no noise.
+ - `expand_dim::Int = 0` without noise, `20` otherwise: Extra states that an expanded link
+   may keep in the middle updates. Of the `expand_numiter` alternate updates of the link, the
+   first keeps up to `maxdim + max_expand_dim` states, the next ones up to
+   `maxdim + expand_dim`, and the last one truncates back to `maxdim`.
  - `max_expand_dim::Int = 2 * expand_dim`: Largest number of states added to a link by the
    subspace expansion.
  - `expand_numiter::Int = 4`: Number of alternate updates of the two nodes of an expanded
    link. Must be at least 2.
  - `linkwise_maxdim::Union{Nothing, Dict{LFTNLink, Int}} = nothing`: Maximum bond dimension
-   of particular links, below `maxdim`. Used only when `noise > 0`. A link is truncated to
+   of particular links, below `maxdim`. Used only with noise. A link is truncated to
    `maxdim` whenever the orthogonality center moves over it, so a value above `maxdim` has
    no lasting effect.
- - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
-   every update.
- - `time_step::Union{Float64, ComplexF64, Nothing} = nothing`: Time step for single-site
-   TDVP, with `solver = exp_solver`: the sweep applies ``e^{2\\tau H}``, each half sweep
-   ``e^{\\tau H}`` (``\\tau`` = `time_step`). With a time step, the truncation and noise
-   options are not used (noise raises an error), and, with `reverse_step = true`, every node
-   of `sweeppath` after the first must be a neighbor of an earlier node.
- - `reverse_step::Bool = true`: Only with `time_step`: whether to evolve the bonds backward,
-   as TDVP needs.
 
 #### Named arguments of the solver and their default values:
-See the documentation of KrylovKit.jl.
+See [`eig_solver`](@ref) and [`exp_solver`](@ref).
  - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5` if `eig_solver`, `30` if `exp_solver`.
  - `solver_maxiter::Int = 2` if `eig_solver`, `100` if `exp_solver`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false` if `eig_solver`, `true` if `exp_solver`.
- - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`: Raise an
-   error if the solver has not converged.
- - `solver_which_eigenvalue::Symbol = :SR`: Only for `eig_solver`. Which eigenvalue to target
-   (see `which` in `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
+ - `solver_check_convergence::Bool = false` if `eig_solver`, `true` if `exp_solver`: Whether
+   to raise an error if the solver has not converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Only for `eig_solver`. Which eigenvalue to find:
+   `:SR` for the smallest real part, `:LR` for the largest.
 
 #### Return values:
- - `::NamedTuple`: `energy_change`, the change of the energy since the previous sweep (`NaN`
-   after the first sweep), complex if `ishermitian == false`; and `entropy_change`, always
-   `nothing` for a network, which has no middle bond (it is the change of the entropy of the
-   middle bond for an MPS). It can be unpacked as `dE, _ = ...`.
+ - `::NamedTuple`: `(energy_change, entropy_change)`, which can be unpacked as
+   `dE, _ = fullsweep!(...)`. `energy_change` is the change of the energy since the previous
+   sweep, complex if `ishermitian == false`. It is `NaN` for the first sweep recorded in
+   `swdata`. `entropy_change` is always `nothing`: unlike an MPS, a network has no middle
+   bond.
 
 #### Example:
     # ten sweeps of DMRG, the first six with noise, as dmrg! does with DMRGParams
     sysenv = StateEnvs(psi0, H)
     swdata = SweepData()
+
     for sweep = 1 : 10
-        fullsweep!(sysenv, eig_solver, swdata; maxdim = 64, cutoff = 1e-12,
-                   noise = sweep <= 6 ? 1e-4 : 0.0)
+        noise = sweep <= 6 ? 1e-4 : 0.0
+        dE, _ = fullsweep!(sysenv, eig_solver, swdata;
+                           maxdim = 64,
+                           cutoff = 1e-12,
+                           noise = noise)
     end
 """
 function fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData;

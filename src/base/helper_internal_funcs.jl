@@ -4,7 +4,7 @@
 """
     function gen_rand_id()
 
-Generates a random id.
+Returns a new random id of type `IDType`, such as the ids of the terms of a `CouplingModel`.
 """
 gen_rand_id() = rand(ITensors.index_id_rng(), IDType)
 
@@ -12,7 +12,7 @@ gen_rand_id() = rand(ITensors.index_id_rng(), IDType)
 
 # Objects with and without QNs cannot be mixed (only `measure` allows it). The checks of the
 # site indices do not see this, since `==` of `Index` ignores the QNs. `what` names the two
-# objects, e.g. "the MPS and the `MPO`".
+# objects, e.g., "the MPS and the `MPO`".
 function _check_qns(fname::String, qns1::Bool, qns2::Bool, what::String)::Nothing
     if qns1 != qns2
         error("`$fname()`: Only one of $what has QNs !!")
@@ -35,17 +35,13 @@ const _rule = "-" ^ 83
 const _heavy_rule = "#" ^ 83
 
 # A small number of the printed output (a noise, a cutoff, an error), with two decimals and an
-# exponent, e.g. `1.00E-04`
+# exponent, e.g., `1.00E-04`
 _sci(x::Real)::String = @sprintf("%.2E", x)
 
 #################################################################################
 
-"""
-    function _divide_by_chunksize(vec::Vector{T}, size::Int) where T
-
-Helper function to divide a vector by chunksize `size`. After the division,
-remaining elements are put in another vector. Returns a `Vector2{T}`.
-"""
+# Divides `vec` into chunks of `size` elements; the remaining elements form a last, shorter
+# chunk
 function _divide_by_chunksize(vec::Vector{T}, size::Int)::Vector2{T} where T
     n = length(vec)
     numchunks, leftover = divrem(n, size)
@@ -61,11 +57,8 @@ end
 
 #################################################################################
 
-"""
-    function _add_oplinks!(tensors::Vector{ITensor})
-
-Adds virtual links to the operator strings.
-"""
+# Joins the single-site tensors of an operator string by links of dimension one, tagged
+# "OpLink", in place. With QNs, each link carries the total flux of the tensors on its left.
 function _add_oplinks!(tensors::Vector{ITensor})::Nothing
 
     N = length(tensors)
@@ -92,12 +85,8 @@ end
 
 #################################################################################
 
-"""
-    function _directsum(ψ⃗::Vector2{ITensor})
-
-Internal function to perform directsum of vector of tensors (like summing MPS / MPO).
-Neighboring tensors must have one shared index. Copied from ITensor.jl.
-"""
+# The direct sum of the chains of tensors `ψ⃗`, as in the sum of MPS or MPOs: their links are
+# joined by direct sums. Neighboring tensors must share one index. Copied from ITensors.jl.
 function _directsum(ψ⃗::Vector2{ITensor})::Vector{ITensor}
 
     n = length(first(ψ⃗))
@@ -135,10 +124,10 @@ end
 
 #################################################################################
 
-# Shrinks the QN blocks so that their total dimension is at most `maxdim`: in proportion to
-# their dimensions, each kept block at least 1. With more blocks than `maxdim`, only `maxdim`
-# blocks are kept, with one state each: the block with the QN `keep` (if given and present)
-# and the largest others.
+# Shrinks the QN blocks in proportion to their dimensions, so that their total dimension is
+# at most `maxdim`. Each kept block keeps at least one state. With more blocks than `maxdim`,
+# only `maxdim` blocks are kept, with one state each: the block with the QN `keep`, if it is
+# given and present, and the largest others.
 function _cap_blockdims(blocks::QNBlocks, maxdim::Int,
                         keep::Union{Nothing, QN} = nothing)::QNBlocks
     blockdims = Int[x.second for x in blocks]
@@ -167,9 +156,17 @@ end
                          maxqnblocks::Union{Nothing, Int} = nothing,
                          kwargs...)
 
-Combines a vector of `Index` into one (like `combiner` of ITensors). `maxdim` is the maximum
-dimension of the output `Index`; `maxqnblocks` is the maximum number of QN blocks kept in
-it. The indices must be all dense (`Index{Int}`) or all with QNs.
+Returns a new `Index` for the product space of the indices `inds`, like the combined index
+of `combiner` of ITensors. With QNs, it has the QN blocks of the combined index. The indices
+must be all dense (`Index{Int}`) or all with QNs.
+
+#### Named arguments and their default values:
+ - `maxdim::Union{Nothing, Int} = nothing`: The largest dimension of the new `Index`. With
+   QNs, the blocks are shrunk in proportion to their dimensions, each to at least one state.
+   With more blocks than `maxdim`, the `maxdim` largest blocks are kept, with one state each.
+ - `maxqnblocks::Union{Nothing, Int} = nothing`: With QNs, the largest number of QN blocks.
+   The largest blocks are kept.
+ - Other named arguments, such as `tags`, are passed on to the new `Index`.
 """
 function combineinds(inds::Vector{Index{Int}};
                      maxdim::Union{Nothing, Int} = nothing,
@@ -210,11 +207,19 @@ end
                                maxqnblocks::Union{Nothing, Int} = nothing,
                                kwargs...)
 
-Performs set intersection of two vectors of `Index`: the QN blocks that the combined indices
-of `inds1` and `inds2` have in common, each with the smaller of its two dimensions. `maxdim`
-is the maximum dimension of the output `Index`; `maxqnblocks` is the maximum number of QN
-blocks kept in it. The indices must be all dense (`Index{Int}`) or all
-with QNs.
+Returns a new `Index` for the intersection of the product spaces of `inds1` and `inds2`.
+Without QNs, its dimension is the smaller of the two product dimensions. With QNs, it has
+the QN blocks that the combined indices of `inds1` and `inds2` have in common, each with the
+smaller of its two dimensions. If they have no block in common, an error is raised. The
+indices must be all dense (`Index{Int}`) or all with QNs.
+
+#### Named arguments and their default values:
+ - `maxdim::Union{Nothing, Int} = nothing`: The largest dimension of the new `Index`. With
+   QNs, the blocks are shrunk in proportion to their dimensions, each to at least one state.
+   With more blocks than `maxdim`, the `maxdim` largest blocks are kept, with one state each.
+ - `maxqnblocks::Union{Nothing, Int} = nothing`: With QNs, the largest number of QN blocks.
+   The largest blocks are kept.
+ - Other named arguments, such as `tags`, are passed on to the new `Index`.
 """
 function indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}};
                            maxdim::Union{Nothing, Int} = nothing,
@@ -266,9 +271,10 @@ end
 
 #################################################################################
 
-# Cutoff of Global Subspace Expansion at a bond with `numstates` candidate states: at least
-# the rounding errors of the projection out of the present basis, so that `cutoff = 0` does
-# not add directions made of rounding errors, which may lie in the present basis
+# The cutoff of Global Subspace Expansion at a bond with `numstates` candidate states. It is
+# at least the rounding error of the projection out of the present basis, so that
+# `cutoff = 0` does not add directions made of rounding errors, which may lie in the present
+# basis.
 _gse_cutoff(extension_cutoff::Float64, numstates::Int)::Float64 =
     max(extension_cutoff, numstates * Float64_threshold())
 
@@ -289,8 +295,8 @@ end
 
 #################################################################################
 
-# A vector of indices of abstract element type (e.g. `Vector{Index}`) as `Vector{Index{Int}}`
-# or `Vector{Index{QNBlocks}}`; the indices must all have QNs or all not
+# A vector of indices of abstract element type (e.g., `Vector{Index}`) as `Vector{Index{Int}}`
+# or `Vector{Index{QNBlocks}}`. Either all the indices have QNs or none has.
 function _concrete_inds(fname::String, inds::Vector{Index})::Vector{<:Index}
     qns = Bool[hasqns(x) for x in inds]
     if all(qns)

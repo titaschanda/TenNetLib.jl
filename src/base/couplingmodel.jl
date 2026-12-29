@@ -7,10 +7,13 @@
         terms::Vector{IDTensors}
     end
 
-A Hamiltonian stored as a list of terms, built from an `OpStrings` or from MPOs, on the site
-indices `sites::Vector{Index{T}}`.
- - `sites::Vector{Index{T}}`: Site indices.
- - `terms::Vector{IDTensors}`: Collection of Hamiltonian terms.
+A Hamiltonian stored as a list of separate terms, built from an `OpStrings` or from MPOs.
+The MPS algorithms take it in place of an `MPO`, and the algorithms of loop-free networks in
+place of an `LFTNO` or a `BTTNO`. They apply its terms one at a time, or in parallel threads
+(see [`using_threaded_loop`](@ref)).
+ - `sites::Vector{Index{T}}`: The site indices.
+ - `terms::Vector{IDTensors}`: The terms: `terms[n]` maps the id of each term to its tensor
+   on site `n`. The tensors with the same id on different sites form one term.
 """
 struct CouplingModel{T}
     sites::Vector{Index{T}}
@@ -22,7 +25,7 @@ end
 """
     function Base.length(model::CouplingModel)
 
-Number of sites in the system.
+Returns the number of sites of the `CouplingModel`.
 """
 Base.length(model::CouplingModel) = length(model.sites)
 
@@ -31,7 +34,7 @@ Base.length(model::CouplingModel) = length(model.sites)
 """
     function Base.copy(model::CouplingModel)
 
-Shallow copy of `CouplingModel`.
+Returns a shallow copy of the `CouplingModel`.
 """
 Base.copy(model::CouplingModel) = CouplingModel(Base.copy(model.sites), Base.copy(model.terms))
 
@@ -40,7 +43,8 @@ Base.copy(model::CouplingModel) = CouplingModel(Base.copy(model.sites), Base.cop
 """
     function Base.getindex(model::CouplingModel, n)
 
-Returns Hamiltonian terms for `n`th site(s) in the `CouplingModel`.
+Returns the terms on site `n`: an `IDTensors` that maps the id of each term to its tensor on
+that site. For a range or a vector of sites `n`, returns a vector of them.
 """
 Base.getindex(model::CouplingModel, n) = model.terms[n]
 
@@ -70,20 +74,12 @@ function Base.show(io::IO, model::CouplingModel)
 end
 
 #################################################################################
-"""
-    function _chunksum_cm_terms(cmterms::Vector2{ITensor},
-                                chunksize::Int,
-                                maxdim::Int,
-                                mindim::Int,
-                                cutoff::Float64,
-                                svd_alg::String;
-                                scales::Vector{Float64})
 
-Internal helper function to iteratively sum and compress CouplingModel terms.
-An empty vector represents a chunk whose terms cancel: the norm of their sum is at most
-`Float64_threshold()` times the sum of `scales`, the norms of the original terms (by default
-bounded by the products of the norms of their tensors).
-"""
+# Sums the terms `cmterms` of a `CouplingModel` on the same sites, and compresses the sum by
+# SVDs, in chunks of `chunksize` terms, recursively. An empty vector stands for terms that
+# cancel: the norm of their sum is at most `Float64_threshold()` times the sum of `scales`.
+# The `scales` stand for the norms of the original terms. By default, each is the product of
+# the norms of the tensors of its term, which bounds the norm of the term.
 function _chunksum_cm_terms(cmterms::Vector2{ITensor},
                             chunksize::Int,
                             maxdim::Int,
@@ -169,27 +165,8 @@ end
 
 #################################################################################
 
-"""
-    function _initCouplingModel(os::OpStrings{T1},
-                                sites::Vector{Index{T2}};
-                                merge::Bool = true,
-                                maxdim::Int = typemax(Int),
-                                mindim::Int = 1,
-                                cutoff::Float64 = Float64_threshold(),
-                                svd_alg::String = "divide_and_conquer",
-                                chunksize::Int = 12) where {T1 <: Number, T2}
-
-Internal helper function for the construction of `CouplingModel`.
-
-#### Named arguments and their default values:
- - `merge::Bool = true`.
- - `maxdim::Int = typemax(Int)`.
- - `mindim::Int = 1`.
- - `cutoff::Float64 = Float64_threshold()`.
- - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
- - `chunksize::Int = 12`: Terms on the same sites are summed and compressed in chunks of
-   this size (at least `2`).
-"""
+# The terms of the `CouplingModel` of `os` on the site indices `sites`, as one `IDTensors`
+# per site. The named arguments are those of `CouplingModel(os, sites)`.
 function _initCouplingModel(os::OpStrings{T1},
                             sites::Vector{Index{T2}};
                             merge::Bool = true,
@@ -312,29 +289,44 @@ end
                            svd_alg::String = "divide_and_conquer",
                            chunksize::Int = 12)
 
-Constructor of the `CouplingModel` from `os::OpStrings` and `sites::Vector{Index}`.
-Terms on the same sites whose sum is zero up to rounding (its norm at most
-`Float64_threshold()` times the sum of their norms) are dropped. If no terms remain, the
-constructor raises an error.
+Returns the `CouplingModel` of the operator `os` on the site indices `sites`. The
+Jordan-Wigner strings of fermionic operators are added. By default, the terms that act on
+the same sites are summed into one term, which is compressed by SVDs (see `merge`).
+
+Vanishing terms are dropped in two steps. First, the terms with the same operators on the
+same sites are merged into one term, whose coefficient is the sum of theirs, and a term
+whose coefficient is at most `Float64_threshold()` in absolute value is dropped. Second, the
+terms on the same sites are dropped if their sum is zero up to rounding, that is, if the
+norm of the sum is at most `Float64_threshold()` times the sum of their norms. With
+`merge = false`, this second step sums only the terms on one site. If no term remains, an
+error is raised.
 
 #### Named arguments and their default values:
  - `merge::Bool = true`: Whether to merge the terms that act on the same sites into one term
-   of larger bond dimension; with `false`, every term has bond dimension one.
- - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
- - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
+   of larger bond dimension. With `false`, the terms with different operators are kept
+   apart, each with bond dimension one, but the terms on one site are still summed.
+ - `maxdim::Int = typemax(Int)`: Maximum bond dimension of the merged terms.
+ - `mindim::Int = 1`: Minimum bond dimension of the merged terms.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff of the SVDs that compress the merged
+   terms.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `chunksize::Int = 12`: Terms on the same sites are summed and compressed in chunks of
-   this size (at least `2`).
+   this size, which must be at least `2`.
 
 #### Example:
+    sites = siteinds("S=1/2", N; conserve_qns = true)
+
     os = OpStrings()
     for j = 1 : N - 1
         os += 1.0, "Sz" => j, "Sz" => j + 1
         os += 0.5, "S+" => j, "S-" => j + 1
         os += 0.5, "S-" => j, "S+" => j + 1
     end
+
     H = CouplingModel(os, sites)
+
+    # used as an MPO would be
+    energy, psi = dmrg2(psi0, H, params)
 """
 function CouplingModel(os::OpStrings{T1},
                        sites::Vector{Index{T2}};
@@ -376,21 +368,26 @@ CouplingModel(os::OpStrings, sites::Vector{Index}; kwargs...)::CouplingModel =
                            svd_alg::String = "divide_and_conquer",
                            chunksize::Int = 12)
 
-Constructor of the `CouplingModel` from `os::OpStrings` and `mpo::MPO`. The resulting
-`CouplingModel` is the sum of `os` and `mpo`.
+Returns the `CouplingModel` of the sum of the operator `os` and the `MPO` `mpo`. The terms
+of `os` are built on the sites of `mpo`, as in `CouplingModel(os, sites)`. The MPO is kept
+as one more term.
 
 #### Named arguments and their default values:
+They apply to the terms of `os` only.
  - `merge::Bool = true`: Whether to merge the terms that act on the same sites into one term
-   of larger bond dimension; with `false`, every term has bond dimension one.
- - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
- - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
+   of larger bond dimension. With `false`, the terms with different operators are kept
+   apart, each with bond dimension one, but the terms on one site are still summed.
+ - `maxdim::Int = typemax(Int)`: Maximum bond dimension of the merged terms.
+ - `mindim::Int = 1`: Minimum bond dimension of the merged terms.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff of the SVDs that compress the merged
+   terms.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `chunksize::Int = 12`: Terms on the same sites are summed and compressed in chunks of
-   this size (at least `2`).
+   this size, which must be at least `2`.
 
 #### Example:
-    # os_flip: OpStrings of the spin-flip terms; H_zz: MPO of the Sz Sz terms
+    # os_zz, os_flip: OpStrings of the Sz Sz terms and of the spin-flip terms
+    H_zz = MPO(os_zz, sites)
     H = CouplingModel(os_flip, H_zz)
 """
 function CouplingModel(os::OpStrings{T1},
@@ -428,11 +425,15 @@ end
 """
     function CouplingModel(mpos::MPO...)
 
-Constructs `CouplingModel` from a collection of `MPO`s, each kept as one term. The terms can
-be contracted in parallel (see `using_threaded_loop`).
+Returns the `CouplingModel` of the sum of the MPOs `mpos`, each kept as one term. The MPOs
+must have the same sites, and either all of them or none have QNs. The terms can be applied
+in parallel threads (see [`using_threaded_loop`](@ref)).
 
 #### Example:
-    H = CouplingModel(H_zz, H_flip)   # the sum of two MPOs
+    # os_zz, os_flip: OpStrings of the Sz Sz terms and of the spin-flip terms
+    H_zz = MPO(os_zz, sites)
+    H_flip = MPO(os_flip, sites)
+    H = CouplingModel(H_zz, H_flip)
 """
 function CouplingModel(mpos::MPO...)::CouplingModel
 

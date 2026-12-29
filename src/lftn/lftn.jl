@@ -12,20 +12,22 @@
     function LFTN(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                   tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
 
-Loop-free tensor network (LFTN) on any graph without loops. Each tensor is indexed by a node
-`(ll, nn)::LFTNNode`.
-
- - `sites::Vector{Index}`: Physical site indices.
+Loop-free tensor network (LFTN): a tensor network on any graph without loops, with one tensor
+on each node `(ll, nn)::LFTNNode`.
+ - `sites::Vector{Index{T}}`: Physical site indices.
  - `graph::LFTNGraph{LFTNNode}`: Underlying structure of the network.
  - `tensors::Dict{LFTNNode, ITensor}`: Tensors in the network.
  - `orthocenter::LFTNNode`: Orthogonality center. `LFTNNode()` if there is none.
  - `nodesites::Dict{LFTNNode, Vector{Int}}`: The sites at each node.
 
-The constructor without `nodesites` finds the sites of each node from the tensors, and checks
-the structure: a connected graph without loops, whose leaves have sites; a tensor on each node
-and exactly one tensor for each site (an `Index` tagged `"Site"`). Each link index must
-join exactly two neighbors, with one index per edge. A network with QNs also has one
-index tagged `"QN"` to fix the symmetry sector.
+The constructor without `nodesites` finds the sites of each node from the tensors. It also
+checks the structure of the network:
+ - The graph is connected and has no loops, and each of its leaves holds sites.
+ - Each node has a tensor, and each site (an `Index` tagged `"Site"`) is on exactly one
+   tensor.
+ - The other indices are links: each joins two neighboring nodes, and two neighbors share
+   exactly one index.
+ - A network with QNs has one more index, tagged `"QN"`, which fixes the symmetry sector.
 """
 mutable struct LFTN{T} <: AbstractLFTN{T}
     sites::Vector{Index{T}}
@@ -85,7 +87,7 @@ end
 """
     function Base.copy(psi::LFTN)
 
-Shallow copy of `LFTN`.
+Returns a shallow copy of the `LFTN`.
 """
 Base.copy(psi::LFTN) = LFTN(Base.copy(psi.sites),
                             Base.copy(psi.graph),
@@ -170,7 +172,7 @@ Base.length(psi::AbstractLFTN) = numsites(psi)
 """
     function getgraph(psi::AbstractLFTN)
 
-Returns a shallow copy of the graph of the network.
+Returns a copy of the graph of the network. Changing the copy does not change the network.
 """
 getgraph(psi::AbstractLFTN) = copy(psi.graph)
 
@@ -180,7 +182,7 @@ getgraph(psi::AbstractLFTN) = copy(psi.graph)
     function Base.getindex(psi::AbstractLFTN, node::LFTNNode)
     function Base.getindex(psi::AbstractLFTN, ll::Int, nn::Int)
 
-Returns the tensor at the `node::LFTNNode` = `(ll, nn)`.
+Returns the tensor at `node`, or at the node `(ll, nn)`.
 """
 Base.getindex(psi::AbstractLFTN, node::LFTNNode) = Base.getindex(psi.tensors, node)
 Base.getindex(psi::AbstractLFTN, ll::Int, nn::Int) = Base.getindex(psi, (ll, nn))
@@ -191,8 +193,8 @@ Base.getindex(psi::AbstractLFTN, ll::Int, nn::Int) = Base.getindex(psi, (ll, nn)
     function Base.setindex!(psi::AbstractLFTN, tensor::ITensor, node::LFTNNode)
     function Base.setindex!(psi::AbstractLFTN, tensor::ITensor, ll::Int, nn::Int)
 
-Sets the tensor at the `node::LFTNNode` = `(ll, nn)`. If the `node` is not the orthogonality
-center, the orthogonality center is set to `LFTNNode()`.
+Sets the tensor at `node`, or at the node `(ll, nn)`. If `node` is not the orthogonality
+center, the network no longer has one: its orthogonality center is set to `LFTNNode()`.
 """
 function Base.setindex!(psi::AbstractLFTN, tensor::ITensor, node::LFTNNode)
     Base.setindex!(psi.tensors, tensor, node)
@@ -209,7 +211,7 @@ Base.setindex!(psi::AbstractLFTN, tensor::ITensor, ll::Int, nn::Int) =
 """
     function orthocenter(psi::AbstractLFTN)
 
-Returns the orthogonality center of the network.
+Returns the orthogonality center of the network, or `LFTNNode()` if there is none.
 """
 orthocenter(psi::AbstractLFTN) = psi.orthocenter
 
@@ -218,7 +220,7 @@ orthocenter(psi::AbstractLFTN) = psi.orthocenter
 """
     function hasnode(psi::AbstractLFTN, node::LFTNNode)
 
-Checks whether `node` is a node of the network.
+Returns whether `node` is a node of the network.
 """
 hasnode(psi::AbstractLFTN, node::LFTNNode)::Bool = hasnode(psi.graph, node)
 
@@ -227,7 +229,7 @@ hasnode(psi::AbstractLFTN, node::LFTNNode)::Bool = hasnode(psi.graph, node)
 """
     function isneighbor(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)
 
-Checks whether `node1` and `node2` are neighboring nodes in the network.
+Returns whether `node1` and `node2` are neighboring nodes in the network.
 """
 isneighbor(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode)::Bool =
     isneighbor(psi.graph, node1, node2)
@@ -255,8 +257,8 @@ ITensorMPS.findsites(psi::AbstractLFTN, is) = findall(hascommoninds(is), psi.sit
 """
     function findnode(psi::AbstractLFTN, is)
 
-Returns the first node whose tensor shares an index with `is` (an `Index`, an `ITensor`,
-or a collection of them).
+Returns one node whose tensor shares an index with `is` (an `Index`, an `ITensor`, or a
+collection of them). If several nodes do, any of them may be returned.
 """
 findnode(psi::AbstractLFTN, is) = findfirst(hascommoninds(is), psi.tensors)
 
@@ -390,7 +392,7 @@ end
 """
     function ITensors.hasqns(psi::AbstractLFTN)
 
-Checks whether the network has QNs.
+Returns whether the network has QNs.
 """
 ITensors.hasqns(psi::AbstractLFTN) = hasqns(psi.sites)
 
@@ -400,8 +402,7 @@ ITensors.hasqns(psi::AbstractLFTN) = hasqns(psi.sites)
     function qnnode(psi::AbstractLFTN)
 
 Returns the node that holds the QN index, the `Index` tagged `"QN"` that fixes the symmetry
-sector.
-Returns `nothing` if the network does not have QNs.
+sector. Returns `nothing` if the network does not have QNs.
 """
 qnnode(psi::AbstractLFTN{QNBlocks}) = findfirst(hastags("QN"), psi.tensors)
 
@@ -412,16 +413,18 @@ qnnode(psi::AbstractLFTN{Int}) = nothing
 """
     function move_qnnode!(psi::AbstractLFTN, node::LFTNNode)
 
-Moves the QN index (tagged `"QN"`), which fixes the symmetry sector of the network, to
-`node`, so that `qnnode(psi) == node` afterwards. On each link of the path, the QN index is
-merged into the link index on one side and split off on the other, so the state, the bond
-dimensions, the canonical form and the orthogonality center do not change; only the link
-indices of the path are replaced (with the same tags). Raises an error for a network without
-QNs.
+Moves the QN index of the network to `node`, so that `qnnode(psi) == node` afterwards. The
+QN index is the `Index` tagged `"QN"` that fixes the symmetry sector. Raises an error for a
+network without QNs.
 
-To move the QN index of the network inside a `StateEnvs`, use
-[`move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)`](@ref), which also
-discards the environments that change.
+The state, the bond dimensions, the canonical form and the orthogonality center do not
+change. Only the link indices on the path from the old node to `node` are replaced, with the
+same tags: on each link, the QN index is merged into the link index on one side and split off
+on the other.
+
+To move the QN index of the network inside a `StateEnvs`, call
+[`move_qnnode!`](@ref move_qnnode!(::StateEnvs{<:AbstractLFTNProjEnv}, ::LFTNNode)) on the
+`StateEnvs`, which also discards the environments that change.
 
 #### Example:
     move_qnnode!(psi, (2, 1))
@@ -456,26 +459,11 @@ end
 
 #################################################################################
 
-"""
-    function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode,
-                                   node2::LFTNNode;
-                                   kwargs...)
-
-Internal function that moves the orthogonality center from `node1` to the neighboring
-`node2`. `node1` must be the orthogonality center unless `ignore_orthocenter = true`.
-Does not normalize.
-
-#### Named arguments and their default values:
- - `ignore_orthocenter::Bool = false`: If `true`, `node1` need not be the orthogonality
-   center.
- - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
- - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
- - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
-
-A QR decomposition is used if `cutoff <= 0` and the bond is not larger than `maxdim`.
-Returns the truncation error, `0.0` with QR.
-"""
+# Moves the orthogonality center from `node1` to its neighbor `node2`, without normalizing.
+# `node1` must be the center, unless `ignore_orthocenter = true`. The bond is split by an SVD
+# truncated with `maxdim`, `mindim`, `cutoff` and `svd_alg` (defaults as in `orthogonalize!`),
+# or by a QR decomposition if `cutoff <= 0` and the bond is not larger than `maxdim`. Returns
+# the truncation error (`0.0` with QR).
 function _move_center_to_next!(psi::AbstractLFTN, node1::LFTNNode, node2::LFTNNode;
                                kwargs...)::Float64
 
@@ -538,11 +526,9 @@ orthogonality center, or if `full = true`, every tensor is orthogonalized from s
  - `normalize::Bool = false`: Whether to normalize afterwards.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
+ - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation. With `cutoff <= 0`,
+   a QR decomposition is used instead at each bond not larger than `maxdim`.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
-
-A QR decomposition is used at a bond if `cutoff <= 0` and the bond is not larger than
-`maxdim`.
 """
 function ITensorMPS.orthogonalize!(psi::AbstractLFTN, node::LFTNNode; kwargs...)
     _orthogonalize!(psi, node; kwargs...)
@@ -585,9 +571,9 @@ end
 """
     function Base.show(io::IO, psi::AbstractLFTN)
 
-Prints a summary of the network: its type, numbers of sites and nodes, largest bond
-dimension, orthogonality center and symmetry sector, and, in the REPL, the sites of each
-node when there are at most 20 nodes.
+Prints a one-line summary of the network: its type, its numbers of sites and nodes, and its
+largest bond dimension. The REPL also shows its orthogonality center, its symmetry sector
+and, for at most 20 nodes, the sites of each node.
 """
 function Base.show(io::IO, psi::AbstractLFTN)
     print(io, nameof(typeof(psi)), " with ", numsites(psi), " sites on ",

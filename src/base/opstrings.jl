@@ -22,7 +22,7 @@ end
 """
     function Base.copy(opstr::OpString)
 
-Shallow copy of `OpString`.
+Returns a shallow copy of the `OpString`.
 """
 Base.copy(opstr::OpString) = OpString(Base.copy(opstr.coeff), Base.copy(opstr.ops))
 
@@ -46,7 +46,8 @@ end
 """
     function coefficient(opstr::OpString)
 
-Returns the coefficient of the `OpString`.
+Returns the coefficient of the `OpString`. A complex coefficient whose imaginary part is
+below `Float64_threshold()` in absolute value is returned as a real number.
 """
 coefficient(opstr::OpString)::Number =
     abs(imag(opstr.coeff)) < Float64_threshold() ? real(opstr.coeff) : opstr.coeff
@@ -65,7 +66,7 @@ operators(opstr::OpString) = opstr.ops
 """
     function minsite(opstr::OpString)
 
-Returns the lowest site position in the operator string of the `OpString`.
+Returns the smallest site on which the `OpString` acts.
 """
 minsite(opstr::OpString) = minimum(x -> x.second, operators(opstr))
 
@@ -74,7 +75,7 @@ minsite(opstr::OpString) = minimum(x -> x.second, operators(opstr))
 """
     function maxsite(opstr::OpString)
 
-Returns the highest site position in the operator string of the `OpString`.
+Returns the largest site on which the `OpString` acts.
 """
 maxsite(opstr::OpString) = maximum(x -> x.second, operators(opstr))
 
@@ -83,7 +84,7 @@ maxsite(opstr::OpString) = maximum(x -> x.second, operators(opstr))
 """
     function Base.length(opstr::OpString)
 
-Returns the length of the operator string in the `OpString`.
+Returns the number of operators of the `OpString`.
 """
 Base.length(opstr::OpString) = Base.length(opstr.ops)
 
@@ -93,8 +94,8 @@ Base.length(opstr::OpString) = Base.length(opstr.ops)
     function Base.isless(opstr1::OpString{T1},
                          opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
 
-Orders `OpString`s by the site of their first operator, then by their number of operators;
-used by `mergeterms`.
+Returns whether `opstr1` comes before `opstr2`: `OpString`s are ordered by the site of their
+first operator, then by their number of operators. Used by `mergeterms`.
 """
 function Base.isless(opstr1::OpString{T1},
                      opstr2::OpString{T2}) where {T1 <: Number, T2 <: Number}
@@ -113,8 +114,8 @@ end
 """
     function removeIds(opstr::OpString{T}) where {T <: Number}
 
-Returns an `OpString` with all "Id" operators removed from the original. If the original
-has only "Id" operators (i.e., a constant term), the first one is kept.
+Returns the `OpString` without its `"Id"` operators. A constant term, made only of `"Id"`
+operators, keeps the first of them.
 """
 function removeIds(opstr::OpString{T})::OpString{T} where {T <: Number}
     coeff = opstr.coeff
@@ -136,9 +137,9 @@ end
     function bosonize(opstr::OpString{T1},
                       sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 
-Returns the `OpString` with the Jordan-Wigner strings of its fermionic operators added; see
+Returns the `OpString` with the Jordan-Wigner strings of its fermionic operators added, as by
 [`bosonize`](@ref bosonize(::Vector{Pair{String, Int}}, ::Vector{Index{T}}) where T) of
-operator pairs.
+operator pairs. The sign of the reordering multiplies the coefficient.
 """
 function bosonize(opstr::OpString{T1},
                   sites::Vector{Index{T2}}
@@ -154,9 +155,21 @@ end
 """
     const OpStrings{T} = Vector{OpString{T}}
 
-A vector of `OpString` terms, i.e., a sum of operator strings. `OpStrings()` returns an
-empty `OpStrings{ComplexF64}`. A term is added as `os += coeff, "Op1" => i, "Op2" => j, ...`;
-without `coeff`, the coefficient is 1.
+A sum of operator strings, such as a Hamiltonian. It is a vector of terms, each an
+`OpString`: a coefficient times a product of operators on sites. It is converted to the
+operator that an algorithm needs by
+[`MPO(os, sites)`](@ref ITensorMPS.MPO(::OpStrings{Float64}, ::Vector{Index{Int}})),
+[`CouplingModel`](@ref), [`LFTNO`](@ref), [`BTTNO`](@ref) or [`UnitCellMPO`](@ref). The
+functions of CAMPS take it as it is.
+ - `OpStrings()` returns an empty `OpStrings{ComplexF64}`, and `OpStrings{Float64}()` an
+   empty one with real coefficients. Either way, if every coefficient and every operator is
+   real, the tensors built from it are real.
+ - `os += coeff, "Op1" => i, "Op2" => j, ...` adds a term: the coefficient, then the
+   operators as pairs of an operator name and a site. Without `coeff`, the coefficient is
+   `1`. The sites can be in any order. For fermionic operators, the order sets the sign.
+ - `os += ...` copies `os`.
+   [`add!`](@ref ITensorMPS.add!(os::OpStrings{T}, coeff::Number, ops::Vector{Pair{String, Int}}) where T <: Number)
+   adds the term in place, which is faster for many terms.
 
 #### Example:
     os = OpStrings()
@@ -183,16 +196,19 @@ OpStrings() = Vector{OpString{ComplexF64}}()
     function ITensorMPS.add!(os::OpStrings, ops::Vector{Pair{String, Int}})
     function ITensorMPS.add!(os::OpStrings, term::Tuple)
 
-Adds a term to `os::OpStrings` in-place. If `coeff` is not given, it is set to `1`.
+Adds the term `coeff` times the operators `ops` to `os`, in place, and returns `os`. The
+operators are pairs of an operator name and a site. Without `coeff`, the coefficient is `1`.
+A `term` tuple is written as after `os +=`: `(coeff, "Op1" => i, "Op2" => j, ...)`.
 
-**Note**: `os += term` creates a new `OpStrings` by copying `os` every time. For a large number
-of terms, `add!` is much faster.
+`os += term` copies `os` every time, so for many terms `add!` is much faster.
 
 #### Example:
     os = OpStrings()
-    add!(os, 0.5, "S+" => 1, "S-" => 2)
-    add!(os, "Sz" => 1, "Sz" => 2)            # coefficient 1
-    add!(os, 0.5, ["S-" => 1, "S+" => 2])     # operators as a vector
+    for j = 1 : N - 1
+        add!(os, 1.0, "Sz" => j, "Sz" => j + 1)
+        add!(os, 0.5, "S+" => j, "S-" => j + 1)
+        add!(os, 0.5, "S-" => j, "S+" => j + 1)
+    end
 """
 function ITensorMPS.add!(os::OpStrings{T},
                          coeff::Number,
@@ -233,9 +249,9 @@ Base.:+(os::OpStrings, ops::Vector{Pair{String, Int}}) = add!(copy(os), ops)
 """
     function removeIdsZeros(os::OpStrings{T}) where {T <: Number}
 
-Returns an `OpStrings` with all "Id" operators removed from the original (except for
-constant terms, see [`removeIds`](@ref)), as well as any `OpString` term whose `coeff` has an
-absolute value not larger than `Float64_threshold()`.
+Returns the `OpStrings` without its `"Id"` operators and without the terms whose coefficient
+is at most `Float64_threshold()` in absolute value. The `"Id"` operators are removed as by
+[`removeIds`](@ref), which keeps one in a constant term.
 """
 function removeIdsZeros(os::OpStrings{T})::OpStrings{T} where T <: Number
     osnew = removeIds.(os)
@@ -249,9 +265,9 @@ end
                       sites::Vector{Index{T2}}) where {T1 <: Number, T2}
 
 Returns the `OpStrings` with the Jordan-Wigner strings of the fermionic operators added to
-every term; see
+every term, as by
 [`bosonize`](@ref bosonize(::Vector{Pair{String, Int}}, ::Vector{Index{T}}) where T) of
-operator pairs.
+operator pairs. The sign of each reordering multiplies the coefficient of its term.
 """
 function bosonize(os::OpStrings{T1},
                   sites::Vector{Index{T2}}
@@ -264,10 +280,10 @@ end
 """
     function mergeterms(os::OpStrings{T}) where T <: Number
 
-Returns an `OpStrings` where `OpString` elements with exactly the same operator
-strings have been merged by adding the coefficients. The terms are then sorted (see
-`Base.isless(::OpString, ::OpString)`): by the site of their first operator, then by their
-number of operators.
+Returns the `OpStrings` with the terms that have the same operators merged into one term,
+whose coefficient is the sum of theirs. Two terms have the same operators if they have the
+same names on the same sites, in the same order. The terms are sorted by the site of their
+first operator, then by their number of operators.
 """
 function mergeterms(os::OpStrings{T})::OpStrings{T} where T <: Number
     merged_dict = Dict{Vector{Pair{String, Int}}, T}()

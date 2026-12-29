@@ -40,7 +40,7 @@ settings = Dict(
             ]
             "Infinite MPS" => [
                 "Overview" => "ucmps/overview.md",
-                "Tutorial: the Heisenberg chain with VUMPS" => "ucmps/tutorial_vumps.md",
+                "Tutorial: ground states with VUMPS" => "ucmps/tutorial_vumps.md",
                 "Tutorial: iDMRG, then VUMPS" => "ucmps/tutorial_idmrg.md",
                 "How-to guides" => "ucmps/howto.md",
                 "How it works" => "ucmps/advanced.md"

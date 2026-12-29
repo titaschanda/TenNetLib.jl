@@ -4,45 +4,50 @@
     function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
                    kwargs...)
 
-Performs single-site DMRG of a loop-free tensor network. Without noise the bond dimensions
-cannot grow; with noise they grow by subspace expansion.
+Runs the DMRG stages of `params` on the loop-free network in `sysenv`, in place, with
+single-site updates, and returns the data of the sweeps.
+
+With noise, the links grow by subspace expansion, and they are truncated with `maxdim` and
+`cutoff`. Without noise, they cannot grow, and only `maxdim` truncates them. A stage that
+raises `maxdim` without noise prints a warning.
 
 #### Arguments:
  - `sysenv::StateEnvs`: Holds the network and its environments. Modified.
- - `params::DMRGParams`: The stages of the sweeps. `cutoff` is used only in sweeps with
-   noise; without noise, only `maxdim` truncates the bonds.
+ - `params::DMRGParams`: The stages of the sweeps. They set `maxdim`, `cutoff` and `noise`,
+   which cannot be given as named arguments.
 
 #### Named arguments and their default values:
  - `sweeppath::Vector{LFTNNode} = default_sweeppath(psi)`: The nodes in the order of the
-   first half sweep; the second half sweep follows the reverse order. Must contain every
-   node of the network once, and no other node.
- - `normalize::Bool = true`: Whether to normalize after update.
+   first half sweep. The second half sweep follows the reverse order. It must contain every
+   node of the network once and no other node.
+ - `normalize::Bool = true`: Whether to normalize after each update.
+ - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
  - `svd_alg::String = "divide_and_conquer"`: SVD algorithm, as in `svd` of ITensors.
  - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
    every update.
- - The options of the subspace expansion, see
+ - `expand_dim`, `max_expand_dim`, `expand_numiter` and `linkwise_maxdim`: The options of
+   the subspace expansion; see
    [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData)).
 
-`maxdim`, `cutoff` and `noise` are set by `params`; giving them as named arguments is an
-error.
-
 #### Convergence criteria:
+A sweep counts as without noise if its noise is below `100 * Float64_threshold()`. There is
+no `entropy_err_goal`, since a network has no middle bond.
  - `energy_err_goal::Union{Nothing, Float64} = nothing`: Ends the current stage when the
-   energy changes by less than this between two consecutive sweeps of the same stage,
-   both without noise (below `100 * Float64_threshold()`).
+   energy changes by less than this between two consecutive sweeps of the stage, both
+   without noise.
 
 #### Named arguments of the solver and their default values:
-See the documentation of KrylovKit.jl.
+See [`eig_solver`](@ref).
  - `ishermitian::Bool = true`.
  - `solver_tol::Float64 = 1e-12`.
  - `solver_krylovdim::Int = 5`.
  - `solver_maxiter::Int = 2`.
  - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
  - `solver_eager::Bool = false`.
- - `solver_check_convergence::Bool = false`: Raise an error if the solver has not
-   converged.
- - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to target (see `which` in
-   `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
+ - `solver_check_convergence::Bool = false`: Whether to raise an error if the solver has
+   not converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to find: `:SR` for the
+   smallest real part, `:LR` for the largest.
 
 #### Return values:
  - `::SweepData`: The data of all sweeps. Only `sweepcount`, `maxchi`, `energy` and
@@ -51,9 +56,16 @@ See the documentation of KrylovKit.jl.
 #### Example:
     # psi0: an LFTN or a BTTN; H: an LFTNO, a BTTNO or a CouplingModel
     sysenv = StateEnvs(psi0, H)
-    params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 5], cutoff = 1e-12,
-                        noise = [1e-3, 1e-5], disable_noise_after = [4, 4])
+
+    params = DMRGParams(; maxdim = [32, 64],
+                        nsweeps = [5, 5],
+                        cutoff = 1e-12,
+                        noise = [1e-3, 1e-5],
+                        disable_noise_after = [4, 4])
+
     swdata = dmrg!(sysenv, params)
+
+    energy = swdata.energy[end]
     psi = getpsi(sysenv)
 """
 function dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams;
@@ -110,26 +122,49 @@ end
     function dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO},
                    Ms::Vector{<:AbstractLFTN}, params::DMRGParams; kwargs...)
 
-Performs single-site DMRG of a loop-free tensor network. An `LFTNO` or `BTTNO` must have the
-structure of `psi0`. `Ms` are the penalty states for excited states; with QNs, they must be
-in the symmetry sector of `psi0`. All other details are the same as in
-[`dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)`](@ref).
+Finds the ground state of `H` by single-site DMRG, starting from the loop-free network
+`psi0`, and returns the energy and the state. With the penalty states `Ms`, it finds an
+excited state instead: the ground state of `H` plus `weight` times the projector onto each
+penalty state. It runs
+[`dmrg!`](@ref dmrg!(::StateEnvs{<:AbstractLFTNProjEnv}, ::DMRGParams)).
+
+The links grow only while the noise is on, by subspace expansion, so a stage that raises
+`maxdim` needs noise.
+
+#### Arguments:
+ - `psi0::AbstractLFTN`: The initial network, an `LFTN` or a `BTTN` (not changed). With QNs,
+   its symmetry sector is kept.
+ - `H::Union{CouplingModel, AbstractLFTNO}`: The Hamiltonian: a `CouplingModel`, or an
+   `LFTNO` or a `BTTNO` with the structure of `psi0`.
+ - `Ms::Vector{<:AbstractLFTN}`: The penalty states, for an excited state. With QNs, they
+   must be in the symmetry sector of `psi0`.
+ - `params::DMRGParams`: The stages of the sweeps. They set `maxdim`, `cutoff` and `noise`,
+   which cannot be given as named arguments.
 
 #### Named arguments and their default values:
- - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty states. It has no
+ - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors. It has no
    default, and without `Ms` it must not be given.
+ - The other named arguments, the convergence criterion and the options of the solver are
+   those of [`dmrg!`](@ref dmrg!(::StateEnvs{<:AbstractLFTNProjEnv}, ::DMRGParams)), with
+   the same defaults.
 
 #### Return values:
- - `::Union{Float64, ComplexF64}`: Energy. It is complex if `ishermitian == false`.
+ - `::Union{Float64, ComplexF64}`: The energy. It is complex if `ishermitian == false`.
  - `::AbstractLFTN`: The optimized state, of the same type as `psi0`.
 
 #### Example:
     sites = siteinds("S=1/2", N; conserve_qns = true)
     psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
     H = BTTNO(os, psi0)
-    params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 5], cutoff = 1e-12,
-                        noise = [1e-3, 1e-5], noisedecay = 2.0,
+
+    # noise in every stage: the links grow only with noise
+    params = DMRGParams(; maxdim = [32, 64],
+                        nsweeps = [5, 5],
+                        cutoff = 1e-12,
+                        noise = [1e-3, 1e-5],
+                        noisedecay = 2.0,
                         disable_noise_after = [4, 4])
+
     energy, psi = dmrg1(psi0, H, params)
 
     # first excited state

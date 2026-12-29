@@ -1,9 +1,10 @@
 # Sweeps of loop-free networks
 
-A sweep updates the nodes along a path, and then along the reversed path. The data of each
-sweep is recorded in a [`SweepData`](@ref), as for an MPS. With `exp_solver` and a
-`time_step`, a sweep is a single-site TDVP sweep (see
-[TDVP for loop-free networks](tdvp.md)).
+A full sweep updates the nodes along a path, and then along the reversed path. `dmrg!` and
+`tdvpsweep!` are built on the sweep below, which can also be called directly, for a schedule
+of your own. The data of each sweep is recorded in a [`SweepData`](@ref), as for an MPS.
+With `exp_solver` and a `time_step`, a sweep is a single-site TDVP sweep: see
+[TDVP for loop-free networks](tdvp.md).
 
 **On this page:** [`default_sweeppath`](@ref default_sweeppath), [`fullsweep!`](@ref fullsweep!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, solver, swdata::SweepData; kwargs...)), [`krylov_extend!`](@ref krylov_extend!(psi::AbstractLFTN, H; kwargs...)), [`applyH`](@ref applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)).
 

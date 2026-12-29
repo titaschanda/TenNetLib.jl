@@ -1,8 +1,11 @@
 # Local updates of loop-free networks
 
-This page documents the update of one node of a loop-free network, and the enlargement of one
-link by subspace expansion (P. Silvi et al., *The Tensor Networks Anthology*,
-[SciPost Phys. Lect. Notes 8 (2019)](https://scipost.org/10.21468/SciPostPhysLectNotes.8)).
+The update of one node of a loop-free network, and the enlargement of one link by subspace
+expansion: the steps that
+[`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData))
+repeats along the sweep path. The subspace expansion is that of P. Silvi et al., *The Tensor
+Networks Anthology*,
+[SciPost Phys. Lect. Notes **8** (2019)](https://scipost.org/10.21468/SciPostPhysLectNotes.8).
 
 **On this page:** [`update_position!`](@ref update_position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::LFTNNode)), [`subspace_expand!`](@ref subspace_expand!(psi::AbstractLFTN, node::LFTNNode, nextnode::LFTNNode, max_expand_dim::Int, noise::Float64)).
 

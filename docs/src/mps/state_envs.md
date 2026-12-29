@@ -1,10 +1,12 @@
 # StateEnvs for MPS
 
-A `StateEnvs` holds an MPS together with its environments, and is updated in place by the
-sweeps. See [Continuing a calculation with other parameters](howto.md#Continuing-a-calculation-with-other-parameters)
-and [Environments](advanced.md#Environments). Some functions add methods to functions of
-ITensors or ITensorMPS (such as `position!`, `nsite` and `product`); their headers show the
-module in which the function is defined.
+A `StateEnvs` holds an MPS together with its environments, and the sweeps update it in
+place. The how-to guide on
+[continuing a calculation with other parameters](howto.md#Continuing-a-calculation-with-other-parameters)
+shows it in use, and [Environments](advanced.md#Environments) explains how the environments
+work. Some functions add methods to functions of ITensors or ITensorMPS, such as
+`position!`, `nsite` and `product`. Their headers show the module in which the function is
+defined.
 
 **On this page:** [`StateEnvs`](@ref StateEnvs), [`getpsi`](@ref getpsi(sysenv::StateEnvs)), [`getenv`](@ref getenv(sysenv::StateEnvs)), [`updateH!`](@ref updateH!(sysenv::StateEnvs{<:ProjEnv}, H)), [`move_center!`](@ref move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalc_env::Bool = false)), [`nsite`](@ref nsite(sysenv::StateEnvs{<:ProjEnv})), [`set_nsite!`](@ref set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)), [`position!`](@ref position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)), [`product`](@ref TenNetLib.product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)), [`ProjPenalty`](@ref ProjPenalty), [`AbstractProjEnv`](@ref AbstractProjEnv), [`ProjEnv`](@ref ProjEnv), [`invalidate_env!`](@ref invalidate_env!(P::ITensorMPS.AbstractProjMPO, first::Int, last::Int)), [`ProjCouplingModel`](@ref ProjCouplingModel).
 
@@ -49,10 +51,10 @@ invalidate_env!(P::ITensorMPS.AbstractProjMPO, first::Int, last::Int)
 
 ## Built-in environments
 
-Besides `ProjMPO` of ITensorMPS, which is used for an `MPO`, the library defines the
-environment of a `CouplingModel`, `ProjCouplingModel`, below. The environments of a vector of
-MPOs (`ProjMPOSum2`) and of the projector onto one penalty state (`ProjMPS2`) are described in
-the [Developer notes](../developer/internals.md).
+Besides `ProjMPO` of ITensorMPS, which is used for an `MPO`, the library defines
+`ProjCouplingModel`, the environment of a `CouplingModel`, below. The environments of a vector
+of MPOs (`ProjMPOSum2`) and of the projector onto one penalty state (`ProjMPS2`) are described
+in the [Developer notes](../developer/internals.md).
 
 ```@docs
 ProjCouplingModel

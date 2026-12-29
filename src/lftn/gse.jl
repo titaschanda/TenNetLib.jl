@@ -3,11 +3,16 @@
 """
     function krylov_extend!(psi::AbstractLFTN, H; kwargs...)
 
-Performs Global Subspace Expansion (GSE) of the loop-free tensor network `psi`: enlarges the
-basis of every link with the states that carry the largest weight of the Krylov vectors
-``H|\\psi\\rangle, H^2|\\psi\\rangle, \\ldots`` outside the present basis. The state does
-not change; its orthogonality center ends at the first node of `default_sweeppath(psi)`. `H`
-can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment that defines `applyH`.
+Enlarges the links of the loop-free network `psi` in place by Global Subspace Expansion
+(GSE), without changing the state. The basis of every link gets the states that carry the
+largest weight of the Krylov vectors ``H|\\psi\\rangle, H^2|\\psi\\rangle, \\ldots`` outside
+the present basis. The orthogonality center ends at the first node of
+`default_sweeppath(psi)`. If ``H|\\psi\\rangle = 0``, there is no Krylov vector, and `psi`
+does not change at all.
+
+Use it before TDVP, whose sweeps cannot grow the links, or to leave a local minimum of DMRG.
+The main options are `extension_applyH_maxdim`, the bond dimension of the Krylov vectors, and
+`extension_maxdim`, the largest number of states added to each link.
 
 !!! warning "Bond dimension"
     Without `extension_maxdim`, a link can grow by up to about
@@ -16,27 +21,33 @@ can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment that defines
     the sweeps that follow can become far slower or run out of memory. Sweeps without noise
     do not reduce a bond dimension unless it is larger than their `maxdim`.
 
+#### Arguments:
+ - `psi::AbstractLFTN`: The network. Modified.
+ - `H`: The Hamiltonian: a `CouplingModel`, an `LFTNO` or a `BTTNO`, or any environment that
+   defines `applyH`.
+
 #### Named arguments and their default values:
- - `extension_krylovdim::Int = 3`: Number of Krylov vectors.
- - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond dimension of the Krylov
-   vectors.
- - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff for the Krylov vectors.
+ - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff of `applyH` for the
+   Krylov vectors.
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond dimension of the
+   Krylov vectors.
  - `extension_applyH_operator_cutoff::Float64 = Float64_threshold()`: Only for a
    `CouplingModel`: cutoff for the compression of the operator built from its terms (see
-   [`applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)`](@ref)).
+   [`applyH(H::CouplingModel, phi)`](@ref applyH(::CouplingModel, ::AbstractLFTN))).
  - `extension_applyH_cache_operator::Bool = true`: Only for the environment of a
    `CouplingModel`: whether the environment keeps that operator for the next expansions.
  - `extension_applyH_oversample::Int = 10`,
-   `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: Not used; accepted for
-   compatibility with MPS.
- - `extension_cutoff::Float64 = 1e-7`: The largest total weight of the Krylov vectors that may
-   be left out at each link. It is at least the rounding level, `Float64_threshold()` times
-   the number of candidate states.
- - `extension_maxdim::Int = typemax(Int)`: The largest number of states added to each link.
-   The states with the largest weights are kept, whatever their symmetry sector. With QNs,
-   states (nearly) degenerate with the last one kept are left out together with it, so that
-   a multiplet is never split. If this would leave out every state, the whole degenerate
-   group is added: a few states more than `extension_maxdim`.
+   `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: Not used, but accepted
+   for compatibility with MPS.
+ - `extension_cutoff::Float64 = 1e-7`: The largest total weight of the Krylov vectors that
+   may be left out at each link. It is at least the rounding level, `Float64_threshold()`
+   times the number of candidate states.
+ - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each link. The
+   states with the largest weights are kept, whatever their symmetry sector. With QNs, a
+   group of (nearly) degenerate states is never split: if the cut falls inside it, the whole
+   group is left out. If that would leave out every state, the whole group is added instead,
+   a few states more than `extension_maxdim`.
 
 #### Example:
     # psi: a network of small bond dimension; H: its Hamiltonian
@@ -85,23 +96,61 @@ end
 """
     function krylov_extend!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}; kwargs...)
 
-Performs Global Subspace Expansion of the network in `sysenv`, as
-[`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref), with the Hamiltonian of the
-environment, which must define `applyH` (all the built-in ones do), and recomputes all the
-environments. Always give `extension_maxdim`: see the warning there.
+Enlarges the links of the network of `sysenv` by Global Subspace Expansion (GSE) with the
+Hamiltonian of its environment, without changing the state, as
+[`krylov_extend!(psi, H)`](@ref krylov_extend!(psi::AbstractLFTN, H; kwargs...)) does. The
+environment must define `applyH`, as all the built-in ones do. All the environments are
+recomputed afterwards.
+
+Always give `extension_maxdim`. Without it, a link can grow by up to about
+`extension_krylovdim * extension_applyH_maxdim` states, and the sweeps that follow can
+become far slower or run out of memory.
 
 #### Named arguments and their default values:
-The options of [`krylov_extend!(psi::AbstractLFTN, H; kwargs...)`](@ref), and
- - `outputlevel::Int = 1`: `0` prints nothing, `1` prints a summary.
+ - `extension_krylovdim::Int = 3`: Number of Krylov vectors used for GSE.
+ - `extension_applyH_cutoff::Float64 = Float64_threshold()`: Cutoff of `applyH` for the
+   Krylov vectors.
+ - `extension_applyH_maxdim::Int = maxlinkdim(psi) + 2`: Maximum bond dimension of the
+   Krylov vectors.
+ - `extension_applyH_operator_cutoff::Float64 = Float64_threshold()`: Only for a
+   `CouplingModel`: cutoff for the compression of the operator built from its terms (see
+   [`applyH(H::CouplingModel, phi)`](@ref applyH(::CouplingModel, ::AbstractLFTN))).
+ - `extension_applyH_cache_operator::Bool = true`: Only for a `CouplingModel`: whether the
+   environment keeps that operator for the next expansions.
+ - `extension_applyH_oversample::Int = 10`,
+   `extension_applyH_sketch_cutoff::Float64 = Float64_threshold()`: Not used, but accepted
+   for compatibility with MPS.
+ - `extension_cutoff::Float64 = 1e-7`: The largest total weight of the Krylov vectors that
+   may be left out at each link. It is at least the rounding level, `Float64_threshold()`
+   times the number of candidate states.
+ - `extension_maxdim::Int = typemax(Int)`: Largest number of states added to each link by
+   GSE; see [`krylov_extend!(psi, H)`](@ref krylov_extend!(psi::AbstractLFTN, H; kwargs...)).
+ - `outputlevel::Int = 1`: `0` prints nothing, `1` prints the options, the largest bond
+   dimension after the expansion and its time.
 
 #### Example:
     sysenv = StateEnvs(psi0, H)
-    dmrg!(sysenv, DMRGParams(; maxdim = [16, 32], nsweeps = [4, 4], cutoff = 1e-12,
-                             noise = [1e-3, 1e-5], disable_noise_after = [3, 3]))
+
+    # DMRG at a small bond dimension
+    params_small = DMRGParams(; maxdim = [16, 32],
+                              nsweeps = [4, 4],
+                              cutoff = 1e-12,
+                              noise = [1e-3, 1e-5],
+                              disable_noise_after = [3, 3])
+
+    dmrg!(sysenv, params_small)
+
     # about 16 more states on each link
     krylov_extend!(sysenv; extension_applyH_maxdim = 32, extension_maxdim = 16)
-    dmrg!(sysenv, DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12,
-                             noise = [1e-5], disable_noise_after = [2]))
+
+    # DMRG at the final bond dimension
+    params_final = DMRGParams(; maxdim = [64],
+                              nsweeps = [4],
+                              cutoff = 1e-12,
+                              noise = [1e-5],
+                              disable_noise_after = [2])
+
+    dmrg!(sysenv, params_final)
 """
 function krylov_extend!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}; kwargs...)::Nothing
 
@@ -145,10 +194,10 @@ end
 
 #################################################################################
 
-# The operator that GSE applies, built once per call: an `AbstractLFTNO` when there is one
-# (from a `CouplingModel`, kept by its environment if `cache`), the inner operator and the
-# penalty states for `LFTNProjPenalty`, otherwise the environment itself, applied with
-# `applyH`
+# The operator that GSE applies, built once per call. It is an `AbstractLFTNO` when there is
+# one. One built from a `CouplingModel` is kept by its environment if `cache`. For an
+# `LFTNProjPenalty`, it is the inner operator with the penalty states. Otherwise, it is the
+# environment itself, applied with `applyH`.
 _gse_operator(psi::AbstractLFTN, H::CouplingModel, operator_cutoff::Float64, cache::Bool) =
     _operator_of("krylov_extend!", psi, H, operator_cutoff)
 
@@ -191,9 +240,9 @@ _gse_apply(op::NamedTuple{(:inner, :penalty)}, phi::AbstractLFTN; kwargs...)::Ab
 # The new states of a link: the leading left singular vectors of `A` on `rinds`, at most
 # `extension_maxdim` of them, leaving out a total weight of at most `extension_cutoff`.
 # Returns the tensor and its new index. With QNs, a cut through a group of (nearly)
-# degenerate weights leaves out the whole group; if that would leave out every state (the
-# largest weights are degenerate and more than `extension_maxdim`), the whole group is kept
-# instead, a few states more than `extension_maxdim`.
+# degenerate weights leaves out the whole group. If that would leave out every state, i.e.,
+# if the largest weights are degenerate and more than `extension_maxdim`, the whole group is
+# kept instead, a few states more than `extension_maxdim`.
 function _gse_new_states(A::ITensor, rinds, extension_cutoff::Float64,
                          extension_maxdim::Int, ltags)::Tuple{ITensor, Index}
     U, S, _ = svd(A, rinds;
@@ -230,8 +279,8 @@ end
 # with its orthogonality center at the node, gives `phi[node]`, which holds its reduced
 # density matrix rho on the same indices. The new states are the leading left singular
 # vectors of A = [P phi_1[node], P phi_2[node], ...] / sqrt(tr rho), P = 1 - B B^dagger, since
-# P rho P = A A^dagger. The link basis becomes B + Bphi; `psi` and the `phis` are projected
-# onto it (exact for `psi`), and the parent receives the rest.
+# P rho P = A A^dagger. The link basis becomes B + Bphi. `psi` and the `phis` are projected
+# onto it, and the parent receives the rest. The projection of `psi` is exact.
 function _krylov_addbasis!(psi::AbstractLFTN, phis::Vector{<:AbstractLFTN},
                            extension_cutoff::Float64,
                            extension_maxdim::Int = typemax(Int))::AbstractLFTN
@@ -294,7 +343,7 @@ function _krylov_addbasis!(psi::AbstractLFTN, phis::Vector{<:AbstractLFTN},
             A = length(pairs) == 1 ? first(pairs[1]) : first(directsum(pairs...))
             A /= sqrt(trrho)
 
-            # The new states with the largest weights, over all QN sectors together
+            # The new states with the largest weights, over all symmetry sectors together
             Bphi, bϕ = _gse_new_states(A, rinds, cutoff, extension_maxdim, ltags)
 
             # Direct sum of B and Bphi over their link indices, with the same arrow

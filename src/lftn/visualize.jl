@@ -6,7 +6,7 @@
     end
 
 Drawing of a loop-free network, made by `draw_network`, as an SVG image. Jupyter, Pluto and
-VS Code show it as an image; `write("network.svg", drawing)` saves it as an SVG file.
+VS Code show it as an image. `write("network.svg", drawing)` saves it as an SVG file.
 """
 struct NetworkDrawing
     svg::String
@@ -27,46 +27,61 @@ Base.write(io::IO, drawing::NetworkDrawing) = write(io, drawing.svg)
     function draw_network(graph::LFTNGraph{LFTNNode}, site_to_node::Dict{Int, LFTNNode};
                           kwargs...)
 
-Draws a loop-free network: its nodes with their labels, the links, and a leg with the site
-number for each site. For a network `psi`, the bond dimension is written on each link, the
-orthogonality center is red, and a dashed red leg marks the QN index, the index tagged
-`"QN"` that fixes the symmetry sector (on `qnnode(psi)`). With QNs, an arrowhead on each
-link and leg shows the direction of its index: it points away from the node in whose tensor
-the index is `Out` (`ITensors.dir`). An operator `H` is drawn with squares and double legs.
-The third form draws a graph before any network is built on it.
+Returns a drawing of a loop-free network, an operator or a graph, as an SVG image (a
+`NetworkDrawing`) that Jupyter, Pluto and VS Code show directly. The drawing shows the nodes
+with their labels, the links, and a leg with the site number for each site.
+
+ - A network `psi` has its bond dimension written on each link, and its orthogonality center
+   in red.
+ - A network with QNs also has a dashed red leg on `qnnode(psi)` for its QN index, the index
+   tagged `"QN"` that fixes the symmetry sector. An arrowhead on each link and leg shows the
+   direction of its index: it points away from the node in whose tensor the index is `Out`
+   (`ITensors.dir`).
+ - An operator `H` is drawn with squares and double legs, and its bond dimension on each
+   link.
+ - A graph is drawn before any network is built on it.
 
 The graphs made by `binary_tree_graph` (also with `topsites`), `chain_graph`, `fork_graph`
-and `star_graph` are recognized, even when they are built by hand, and drawn with the layouts
-of the figures in the documentation. A binary tree has its sites in one row below its layers,
-a chain is one row, a fork has its backbone as a column and one arm in each row, and a star
-has its arms around its center. Any other graph is drawn as a tree with `root` on top, each
-node one row below its neighbor toward `root`, and the sites in increasing order from left to
-right as far as the graph allows. The links and legs never cross.
+and `star_graph` are recognized, even when they are built by hand. They are drawn as in the
+figures of the documentation:
+
+ - A binary tree has its sites in one row below its layers.
+ - A chain is one row.
+ - A fork has its backbone as a column and one arm in each row.
+ - A star has its arms around its center.
+
+Any other graph is drawn in the tree layout: `root` on top, each node one row below its
+neighbor toward `root`, and the sites in increasing order from left to right as far as the
+graph allows. The links and legs never cross.
 
 #### Named arguments and their default values:
  - `layout::Symbol = :auto`: `:auto` uses the layout of the graph functions above when the
-   graph is one of theirs, and the tree layout otherwise; `:tree` always uses the tree
+   graph is one of theirs, and the tree layout otherwise. `:tree` always uses the tree
    layout.
  - `root::Union{LFTNNode, Nothing} = nothing`: Top node of the tree layout. By default, the
    central node of the graph, `find_eccentric_central_node(graph)`: the node whose largest
    distance to the other nodes is smallest. It is not related to the orthogonality center.
- - `nodelabels::Bool = true`: Whether to write the label `(ll, nn)` in each node (not for an
-   operator, whose squares are too small).
+ - `nodelabels::Bool = true`: Whether to write the label `(ll, nn)` in each node. Not for an
+   operator, whose squares are too small.
  - `sitelabels::Bool = true`: Whether to write the site number at the end of each leg.
- - `linkdims::Bool = true`: Whether to write the bond dimension on each link. A graph has no
-   bond dimensions, so it is ignored for a graph.
+ - `linkdims::Bool = true`: Whether to write the bond dimension on each link. Ignored for a
+   graph, which has no bond dimensions.
  - `arrows::Bool = true`: Whether to draw the directions of the indices of a QN-conserving
-   network. It is ignored for an operator and for a graph, which are drawn without arrows.
+   network. Ignored for an operator and for a graph, which are drawn without arrows.
  - `scale::Real = 1.0`: Size of the drawing.
 
 #### Return values:
- - `::NetworkDrawing`: The drawing, which Jupyter, Pluto and VS Code show as an image.
+ - `::NetworkDrawing`: The drawing. `write("network.svg", drawing)` saves it as a file.
 
 #### Example:
     sites = siteinds("S=1/2", 12; conserve_qns = true)
-    psi = random_lftn(sites, fork_graph([4, 4, 4])...; linkdims = 8, qn = QN("Sz", 0))
+    graph, site_to_node = fork_graph([4, 4, 4])
+    psi = random_lftn(sites, graph, site_to_node; linkdims = 8, qn = QN("Sz", 0))
+
     draw_network(psi)
-    write("fork.svg", draw_network(psi; scale = 0.8))
+
+    drawing = draw_network(psi; scale = 0.8)
+    write("fork.svg", drawing)
 """
 function draw_network(psi::AbstractLFTN; linkdims::Bool = true, arrows::Bool = true,
                       kwargs...)::NetworkDrawing
@@ -79,7 +94,7 @@ function draw_network(psi::AbstractLFTN; linkdims::Bool = true, arrows::Bool = t
 end
 
 # `arrows` is accepted for every input, so that the same call draws a network, an operator or
-# a graph; an operator is drawn without arrows
+# a graph. An operator is drawn without arrows.
 function draw_network(H::AbstractLFTNO; linkdims::Bool = true, arrows::Bool = true,
                       kwargs...)::NetworkDrawing
     dims = linkdims ?
@@ -383,7 +398,7 @@ end
 #################################################################################
 
 # A star: the arms as rays around the center, the first one up and to the left, the others
-# clockwise; the arms are far enough apart at the center for the legs to fit between them.
+# clockwise. The arms are far enough apart at the center for the legs to fit between them.
 # The legs point as close to down as the links allow.
 function _star_positions(graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                          numarms::Int)::Tuple{_NodePos, _SitePos}
@@ -412,9 +427,9 @@ end
 # column and each branch its own columns, so that no two branches overlap. Each node is at the
 # mean position of its columns and branches, one row below its neighbor toward `root`. A row
 # is lower than the default when a link would pass too close to a node of the next row. The
-# legs of a node without branches go to its columns; those of the other nodes point as close
+# legs of a node without branches go to its columns. Those of the other nodes point as close
 # to down as the links allow, away from the links of the node and from the other links that
-# pass close to it; a leg that has no room to keep away from such a link is shortened.
+# pass close to it. A leg that has no room to keep away from such a link is shortened.
 function _tree_positions(graph::LFTNGraph{LFTNNode}, nodesites::Dict{LFTNNode, Vector{Int}},
                          root::LFTNNode)::Tuple{_NodePos, _SitePos}
     lowest = Dict{LFTNNode, Int}()

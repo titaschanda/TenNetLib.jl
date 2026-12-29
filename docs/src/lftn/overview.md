@@ -1,67 +1,77 @@
 # Loop-free networks
 
-A loop-free tensor network is a tensor network on a graph without loops, a tree. A matrix
-product state is the simplest one, a chain; a binary tree tensor network and a fork tensor
-network are others. The sites sit on the nodes of the graph, and the links of the graph join
-the tensors of the nodes. Cutting any link splits the network into two parts, so, as an MPS,
-the network has a canonical form with an orthogonality center, and the algorithms of MPS carry
-over: DMRG and TDVP update one node at a time.
+A loop-free tensor network is a tensor network on a graph without loops, a tree. The sites
+are on the nodes of the graph, and the links of the graph join the tensors of the nodes. The
+simplest one is a matrix product state, on a chain. Binary tree tensor networks and fork
+tensor networks are two others. In a balanced tree of $N$ sites, any two sites are connected
+through at most about $2\log_2 N$ tensors. In an MPS, this number grows linearly with the
+distance between the sites.
 
 ![Loop-free tensor networks](../assets/figures/lftn_kinds.svg)
 *Loop-free tensor networks: a matrix product state, a binary tree tensor network and a fork
 tensor network; the sites point down.*
 
-TenNetLib.jl builds such networks on any loop-free graph: binary trees, as a [`BTTN`](@ref BTTN),
-and any other graph, as an [`LFTN`](@ref LFTN), from graphs that it generates (binary trees,
-forks, stars and chains) or that you give node by node. It has DMRG with single-site updates
-and subspace expansion, excited states, single-site TDVP with the Global Subspace Expansion,
-operators built from an `OpStrings` and applied to a network, gates, sums of networks,
-measurements and drawings.
+Cutting any link splits the network into two parts. The network therefore has a canonical
+form with an orthogonality center, as an MPS has. The algorithms of MPS carry over: DMRG and
+TDVP update one node at a time.
+
+TenNetLib.jl has two types of loop-free networks: a [`BTTN`](@ref BTTN) on a binary tree, and
+an [`LFTN`](@ref LFTN) on any loop-free graph. The library generates binary trees, forks,
+stars and chains. Any other graph can be given node by node. On these networks, TenNetLib.jl
+runs DMRG and TDVP, applies gates and operators, adds networks, measures them and draws them.
 
 ## What you can do
 
 | Task | Function |
 |:--|:--|
-| Build a network | [`random_bttn`](@ref random_bttn), [`random_lftn`](@ref random_lftn), on a graph from [`binary_tree_graph`](@ref binary_tree_graph(numsites::Int; topsites::Int = 0)), [`fork_graph`](@ref fork_graph(armlengths::Vector{Int})), [`star_graph`](@ref star_graph(armlengths::Vector{Int}; centersites::Int = 0)), [`chain_graph`](@ref chain_graph(numsites::Int)) or of your own |
-| Build its Hamiltonian | [`BTTNO`](@ref BTTNO), [`LFTNO`](@ref LFTNO), [`CouplingModel`](@ref CouplingModel) |
+| Describe the graph of a network | [`binary_tree_graph`](@ref binary_tree_graph(numsites::Int; topsites::Int = 0)), [`fork_graph`](@ref fork_graph(armlengths::Vector{Int})), [`star_graph`](@ref star_graph(armlengths::Vector{Int}; centersites::Int = 0)), [`chain_graph`](@ref chain_graph(numsites::Int)), or node by node with [`addedge!`](@ref addedge!(graph::LFTNGraph{T}, node1::T, node2::T) where T) |
+| Build a random network | [`random_bttn`](@ref random_bttn) on a binary tree, [`random_lftn`](@ref random_lftn) on any graph |
+| Build its Hamiltonian | [`BTTNO`](@ref BTTNO), [`LFTNO`](@ref LFTNO), [`CouplingModel`](@ref) |
 | Find a ground state | [`dmrg1`](@ref dmrg1(psi0::AbstractLFTN, H::Union{CouplingModel, AbstractLFTNO}, params::DMRGParams; kwargs...)) |
 | Find excited states | `dmrg1` with the states to project out and a `weight` |
 | Continue a calculation with other parameters | [`StateEnvs`](@ref StateEnvs) and [`dmrg!`](@ref dmrg!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, params::DMRGParams; kwargs...)) |
-| Enlarge the links | noise in [`DMRGParams`](@ref DMRGParams), [`krylov_extend!`](@ref krylov_extend!(psi::AbstractLFTN, H; kwargs...)) |
+| Leave a local minimum, enlarge the links | noise in [`DMRGParams`](@ref DMRGParams), [`krylov_extend!`](@ref krylov_extend!(psi::AbstractLFTN, H; kwargs...)) |
 | Evolve in real or imaginary time | [`TDVPEngine`](@ref TDVPEngine(psi::AbstractLFTN, H)) and [`tdvpsweep!`](@ref tdvpsweep!(engine::TDVPEngine{<:AbstractLFTNProjEnv}, time_step::Union{Float64, ComplexF64})), single-site |
 | Apply gates and operators | [`apply`](@ref ITensors.product(o::ITensor, psi::AbstractLFTN)), [`applyH`](@ref applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)) |
 | Measure | [`measure`](@ref measure(::Type{T}, psi::AbstractLFTN, opstr::String; kwargs...) where T <: Union{ComplexF64, Float64}), [`entanglement_entropy`](@ref entanglement_entropy(psi::AbstractLFTN, link::LFTNLink)), [`bond_spectrum`](@ref bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)) |
 | Draw a network, an operator or a graph | [`draw_network`](@ref draw_network(psi::AbstractLFTN)) |
+| Write sweeps and local updates by hand | [`fullsweep!`](@ref fullsweep!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::SweepData)), [`update_position!`](@ref update_position!(::StateEnvs{<:AbstractLFTNProjEnv}, ::Any, ::LFTNNode)) |
+| Use an environment or a solver of your own | see [Extending the library](../developer/extending.md) |
 
 ## Things to know before you start
 
-**Nodes and links.** A node is labeled by a pair `(ll, nn)`; in a binary tree, `ll` is the
-layer counted from the bottom. A link joins two nodes, given in either order:
+**Nodes and links.** A node is labeled by a pair `(ll, nn)`. In a binary tree, `ll` is the
+layer, counted from the bottom. A link joins two nodes `a` and `b`, given in either order:
 `LFTNLink(a, b)`.
 
-**One node at a time.** DMRG and TDVP update one node at a time, which cannot change the bond
-dimension of a link. DMRG enlarges the links by subspace expansion while the noise is on, so
-every stage that raises `maxdim` needs noise. TDVP never changes them; the Global Subspace
-Expansion enlarges them between time steps.
+**The symmetry sector.** With QNs, every tensor of a network has zero flux. The symmetry
+sector of the state is fixed by an extra index, tagged `"QN"`, on one node: the
+[`qnnode`](@ref qnnode(psi::AbstractLFTN{ITensors.QNBlocks})). See
+[Random networks](tutorial_networks.md#Random-networks).
 
-**Always give `extension_maxdim`.** An update at a node with $k$ links of dimension $m$ costs
-$m^{k+1}$, $m^4$ in a binary tree. A Global Subspace Expansion without `extension_maxdim` can
-make the links, and with them the next sweeps, far larger than intended; see
+**One node at a time.** DMRG and TDVP update one node at a time, and such an update cannot
+enlarge a link. In DMRG, the links grow by
+[subspace expansion](advanced.md#How-the-links-grow-during-DMRG), and only while the noise is
+on. Every stage that raises `maxdim` therefore needs noise. TDVP never changes the bond
+dimensions. Between time steps, the Global Subspace Expansion, `krylov_extend!`, enlarges
+them.
+
+**Always give `extension_maxdim`.** Without it, a Global Subspace Expansion can make the links
+far larger than intended, and the next sweeps far slower. An update at a node with $k$ links
+of bond dimension $m$ costs $m^{k+1}$: $m^4$ in a binary tree. See
 [the Global Subspace Expansion](../start/parameters.md#Global-Subspace-Expansion).
 
-**The symmetry sector.** With QNs, every tensor of a network has zero flux, and the sector of
-the state is fixed by an extra index tagged `"QN"` on one node, the [`qnnode`](@ref qnnode(psi::AbstractLFTN{ITensors.QNBlocks})).
-
-**Measurements move the orthogonality center**, as for an MPS: measure a copy of the state of
-a `StateEnvs`, taken with `getpsi(sysenv)`, if the sweeps will continue.
+**Measurements move the orthogonality center.** `measure`, `entanglement_entropy` and
+`bond_spectrum` move the orthogonality center of the network they are given. If the sweeps of
+a `StateEnvs` will continue, measure the copy returned by `getpsi(sysenv)`, as for an MPS.
 
 ## If you know the MPS functions
 
-The same tasks for a matrix product state and for a loop-free tensor network. Functions marked
-"ITensorMPS" come from ITensorMPS.jl; all others are functions of TenNetLib.jl. The loop-free
-column works for both `LFTN` and `BTTN`. Arguments are named as in the tutorials, e.g., `psi0`
-for an initial state, `sysenv` for a `StateEnvs` and `engine` for a `TDVPEngine`; `graph` and
-`site_to_node` describe the structure of a network (see
+The tables below list the same tasks for a matrix product state and for a loop-free tensor
+network. Functions marked "ITensorMPS" come from ITensorMPS.jl. All others are functions of
+TenNetLib.jl. The loop-free column works for both `LFTN` and `BTTN`. Arguments are named as in
+the tutorials, e.g., `psi0` for an initial state, `sysenv` for a `StateEnvs` and `engine` for
+a `TDVPEngine`. `graph` and `site_to_node` describe the structure of a network (see
 [building networks](tutorial_networks.md)).
 
 ### States and operators
@@ -71,7 +81,7 @@ for an initial state, `sysenv` for a `StateEnvs` and `engine` for a `TDVPEngine`
 | Random initial state | `random_mps(sites, states; linkdims)` (ITensorMPS) | `random_bttn(sites; linkdims, qn)`, `random_lftn(sites, graph, site_to_node; linkdims, qn)` |
 | Product state | `MPS(sites, states)` (ITensorMPS) | not available |
 | Hamiltonian | `MPO(os, sites)`, `CouplingModel(os, sites)` | `BTTNO(os, psi)`, `LFTNO(os, psi)`, `CouplingModel(os, sites)` |
-| Largest bond dimension | `maxlinkdim(psi)` | `maxlinkdim(psi)` |
+| Largest bond dimension | `maxlinkdim(psi)` (ITensorMPS) | `maxlinkdim(psi)` |
 
 ### Ground and excited states
 
@@ -126,25 +136,31 @@ for an initial state, `sysenv` for a `StateEnvs` and `engine` for a `TDVPEngine`
  - **[Tutorial: time evolution on a binary tree](tutorial_tdvp.md)** follows a quench with
    single-site TDVP and the Global Subspace Expansion.
  - **[How-to guides](howto.md)** show single tasks: other graphs, excited states, the Global
-   Subspace Expansion, gates and Trotter steps, measurements, sums, drawings, and fermions on
-   a tree.
+   Subspace Expansion, gates and Trotter steps, measurements, sums and drawings, and end with
+   the Hubbard chain on a binary tree.
  - **[How it works](advanced.md)** explains the environments of the links, the operators, the
-   sweep path, the growth of the links and the TDVP sweep, and writes sweeps by hand.
+   sweep path, the growth of the links and the TDVP sweep, and writes sweeps and local updates
+   by hand.
  - The **API reference** has its own section for loop-free networks, from
    [`LFTN` and `BTTN`](lftn_struct.md) to [measurements](measure.md).
 
 ## References
 
- - C. Hubig et al.,
+ - C. Hubig, I. P. McCulloch, U. Schollwöck and F. A. Wolf, *Strictly single-site DMRG
+   algorithm with subspace expansion*,
    [Phys. Rev. B **91**, 155115 (2015)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.91.155115).
    Single-site DMRG with subspace expansion.
- - P. Silvi et al., *The Tensor Networks Anthology*,
-   [SciPost Phys. Lect. Notes 8 (2019)](https://scipost.org/10.21468/SciPostPhysLectNotes.8).
+ - P. Silvi, F. Tschirsich, M. Gerster, J. Jünemann, D. Jaschke, M. Rizzi and S. Montangero,
+   *The Tensor Networks Anthology: Simulation techniques for many-body quantum lattice
+   systems*,
+   [SciPost Phys. Lect. Notes **8** (2019)](https://scipost.org/10.21468/SciPostPhysLectNotes.8).
    Tree tensor networks.
- - D. Bauernfeind and M. Aichhorn,
+ - D. Bauernfeind and M. Aichhorn, *Time dependent variational principle for tree Tensor
+   Networks*,
    [SciPost Phys. **8**, 024 (2020)](https://scipost.org/10.21468/SciPostPhys.8.2.024).
    TDVP for tree tensor networks.
- - M. Yang and S. R. White,
+ - M. Yang and S. R. White, *Time-dependent variational principle with ancillary Krylov
+   subspace*,
    [Phys. Rev. B **102**, 094315 (2020)](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.094315).
    The Global Subspace Expansion.
 

@@ -4,11 +4,12 @@
 """
     function measure(::Type{T} = ComplexF64, psi::AbstractLFTN, opten::ITensor)
 
-Returns the expectation value of the single-site operator `opten` in the network `psi`, as a
-`ComplexF64`, or as a `Float64` if `T = Float64`.
+Returns the expectation value of the single-site operator `opten` in the network `psi`,
+which need not be normalized. Moves the orthogonality center of `psi` to the node of the site
+of `opten`.
 
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The value is a `ComplexF64`. With `T = Float64`, its real part is returned, with a warning
+if the imaginary part is larger than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::AbstractLFTN,
                  opten::ITensor)::T where T <: Union{ComplexF64, Float64}
@@ -52,10 +53,11 @@ measure(psi::AbstractLFTN, opten::ITensor) = measure(ComplexF64, psi, opten)
                      pos::Int)
 
 Returns the expectation value of the operator named `opstr` on the site `pos` of the
-network `psi`, as a `ComplexF64`, or as a `Float64` if `T = Float64`.
+network `psi`, which need not be normalized. Moves the orthogonality center of `psi` to the
+node of the site `pos`.
 
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The value is a `ComplexF64`. With `T = Float64`, its real part is returned, with a warning
+if the imaginary part is larger than `100 * Float64_threshold()`.
 """
 measure(::Type{T}, psi::AbstractLFTN, opstr::String,
         pos::Int) where T <: Union{ComplexF64, Float64} =
@@ -71,11 +73,11 @@ measure(psi::AbstractLFTN, opstr::String, pos::Int) =
                      sites = 1 : numsites(psi))
 
 Returns the expectation values of the operator named `opstr` on every site of the network
-`psi`, or on the sites `sites`, e.g., `sites = [1, 2, 3]`, as a `Vector{ComplexF64}`, or as a
-`Vector{Float64}` if `T = Float64`.
+`psi`, or on the given `sites`, e.g., `sites = [1, 2, 3]`. The network need not be
+normalized. Moves the orthogonality center of `psi`.
 
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The values are `ComplexF64`. With `T = Float64`, their real parts are returned, with a
+warning if an imaginary part is larger than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::AbstractLFTN, opstr::String;
                  kwargs...) where T <: Union{ComplexF64, Float64}
@@ -93,14 +95,14 @@ measure(psi::AbstractLFTN, opstr::String; kwargs...) =
     function measure(::Type{T} = ComplexF64, psi::AbstractLFTN,
                      optens::Vector{ITensor})
 
-Returns the expectation value ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle`` of a product of
-single-site operators `optens` in the network `psi`, as a `ComplexF64`, or as a `Float64` if
-`T = Float64`. Operators on the
-same site are multiplied in the given order. No Jordan-Wigner strings are added: for
-fermionic operators, use the method with `oppairs`.
+Returns the expectation value ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle`` of the product
+of the single-site operators `optens` in the network `psi`, which need not be normalized.
+Moves the orthogonality center of `psi`. Operators on the same site are multiplied in the
+given order. No Jordan-Wigner strings are added: for fermionic operators, use the method
+with `oppairs`.
 
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The value is a `ComplexF64`. With `T = Float64`, its real part is returned, with a warning
+if the imaginary part is larger than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::AbstractLFTN,
                  optens::Vector{ITensor})::T where T <: Union{ComplexF64, Float64}
@@ -144,22 +146,22 @@ measure(psi::AbstractLFTN, optens::Vector{ITensor}) = measure(ComplexF64, psi, o
                      oppairs::Vector{Pair{String, Int}};
                      isfermions::Bool = true)
 
-Returns the expectation value of a product of operators in the network `psi`, as a
-`ComplexF64`, or as a `Float64` if `T = Float64`. `oppairs` contains pairs of operator names
-and sites.
-For example, ``\\langle\\psi| O_i O_j O_k \\cdots |\\psi\\rangle`` is given by
-`oppairs = ["O" => i, "O" => j, "O" => k, ...]`.
+Returns the expectation value of a product of operators in the network `psi`, which need not
+be normalized. Moves the orthogonality center of `psi`. `oppairs` holds the operators as
+pairs of an operator name and a site: for example,
+``\\langle\\psi| O_i O_j O_k \\cdots |\\psi\\rangle`` is given by
+`oppairs = ["O" => i, "O" => j, "O" => k, ...]`. With `isfermions = true` (the default),
+the Jordan-Wigner strings of the fermionic operators are added.
 
-With `isfermions = true` (the default), the Jordan-Wigner strings of the fermionic operators
-are added.
-
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The value is a `ComplexF64`. With `T = Float64`, its real part is returned, with a warning
+if the imaginary part is larger than `100 * Float64_threshold()`.
 
 #### Example:
-    measure(psi, ["Sz" => 1, "Sz" => 7])
-    measure(psi, ["Cdagup" => 2, "Cup" => 9])            # Jordan-Wigner strings added
-    measure(Float64, psi, ["Cdagup" => 2, "Cup" => 9])   # real part
+    # spins 1/2 (sites "S=1/2")
+    zz = measure(Float64, psi, ["Sz" => 1, "Sz" => 7])
+
+    # electrons (sites "Electron"): the Jordan-Wigner strings are added
+    hop = measure(psi, ["Cdagup" => 2, "Cup" => 9])
 """
 function measure(::Type{T}, psi::AbstractLFTN, oppairs::Vector{Pair{String, Int}};
                  isfermions::Bool = true)::T where T <: Union{ComplexF64, Float64}
@@ -214,7 +216,7 @@ function _bond_spectrum(psi::AbstractLFTN, link::LFTNLink,
     _check_link(fname, psi, link)
     node, nextnode = link.first, link.second
 
-    # No truncation: zero weights, e.g. the states added by GSE, are kept
+    # No truncation: zero weights, e.g., the states added by GSE, are kept
     orthogonalize!(psi, node; normalize = false, cutoff = 0.0)
     _, _, _, spec = svd(psi[node], uniqueinds(psi[node], psi[nextnode]))
 
@@ -230,7 +232,7 @@ function _bond_spectrum_by_charge(psi::AbstractLFTN,
     end
     node, nextnode = link.first, link.second
 
-    # No truncation: zero weights, e.g. the states added by GSE, are kept
+    # No truncation: zero weights, e.g., the states added by GSE, are kept
     orthogonalize!(psi, node; normalize = false, cutoff = 0.0)
     U, S, _ = svd(psi[node], uniqueinds(psi[node], psi[nextnode]))
     # The index between U and S, as it appears in U
@@ -261,32 +263,41 @@ end
 """
     function entanglement_entropy(psi::AbstractLFTN, link::LFTNLink)
 
-Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natural logarithm) of
-the network `psi` at `link`, where ``\\lambda_k`` are the eigenvalues of the reduced density
-matrix of either side of the link. Moves the orthogonality center of `psi` to `link.first`.
+Returns the von Neumann entropy ``S = -\\sum_k \\lambda_k \\ln \\lambda_k`` of the network
+`psi` at `link`. The ``\\lambda_k`` are the eigenvalues of the reduced density matrix of
+either side of the link, and the logarithm is natural. If `psi` is not normalized, the
+eigenvalues are normalized, with a warning. Moves the orthogonality center of `psi` to
+`link.first`.
 
-`link = LFTNLink(node1, node2)` must join two neighboring nodes of the network (the
-neighbors of `node1` are `getgraph(psi)[node1]`); their order does not matter. Cutting the
-link splits the sites into two parts. The node of site `n` is `sitenode(psi, n)`; the label
-`(0, n)` is not a node and raises an error.
+Cutting the link splits the sites into two parts. `link = LFTNLink(node1, node2)` must join
+two neighboring nodes of the network, in either order. The neighbors of `node1`
+are `getgraph(psi)[node1]`, and the node of site `n` is `sitenode(psi, n)`. The label
+`(0, n)` of a site is not a node: giving it raises an error.
 
 #### Example:
-    # psi: a BTTN of 16 sites (binary_tree_graph(16)). The node (1, 1) holds
-    # the sites 1 and 2, and its parent is (2, 1). The two top nodes (3, 1)
-    # and (3, 2) are linked.
-    S = entanglement_entropy(psi, LFTNLink((1, 1), (2, 1)))   # sites 1 and 2 against the rest
-    S = entanglement_entropy(psi, LFTNLink((3, 1), (3, 2)))   # sites 1 to 8 against 9 to 16
+    # psi: a BTTN on binary_tree_graph(16). The node (1, 1) holds the sites 1 and 2,
+    # and its parent is (2, 1). The two top nodes are (3, 1) and (3, 2).
+
+    # sites 1 and 2 against the rest
+    link = LFTNLink((1, 1), (2, 1))
+    S = entanglement_entropy(psi, link)
+
+    # sites 1 to 8 against 9 to 16
+    link = LFTNLink((3, 1), (3, 2))
+    S = entanglement_entropy(psi, link)
 
     # the link from the node of site 5 toward the node of site 12
+    graph = getgraph(psi)
     node = sitenode(psi, 5)
-    toward = nextnode_in_path(getgraph(psi), node, sitenode(psi, 12))
-    S = entanglement_entropy(psi, LFTNLink(node, toward))
+    target = sitenode(psi, 12)
+    toward = nextnode_in_path(graph, node, target)
+    link = LFTNLink(node, toward)
+    S = entanglement_entropy(psi, link)
 
-    # psi: an LFTN on chain_graph(N), the same network as an MPS: the node
-    # (1, j) holds site j + 1 (and (1, 1) also site 1), so this is the bond
-    # j + 1 of an MPS
-    S = entanglement_entropy(psi, LFTNLink((1, j), (1, j + 1)))
-
+    # psi: an LFTN on chain_graph(N). The node (1, j) holds the site j + 1, so this
+    # link is the bond between the sites j + 1 and j + 2, as in an MPS
+    link = LFTNLink((1, j), (1, j + 1))
+    S = entanglement_entropy(psi, link)
 """
 function entanglement_entropy(psi::AbstractLFTN, link::LFTNLink)::Float64
     eigs = _bond_spectrum(psi, link, "entanglement_entropy")
@@ -299,18 +310,21 @@ end
     function entanglement_entropy(psi::AbstractLFTN;
                                   links::Union{Nothing, Vector{LFTNLink}} = nothing)
 
-Computes the von Neumann entropies (natural logarithm) of the network `psi` at all the links,
-or at the links given by `links`. Moves the orthogonality center of `psi`.
+Returns the von Neumann entropies of the network `psi` at all the links, or at the given
+`links`. Each entropy is as in
+[`entanglement_entropy(psi, link)`](@ref entanglement_entropy(::AbstractLFTN, ::LFTNLink)).
+Moves the orthogonality center of `psi`.
 
 #### Return values:
- - `::Dict{LFTNLink, Float64}`: The entropy of each link. A link can be looked up with its
+ - `::Dict{LFTNLink, Float64}`: The entropy at each link. A link can be looked up with its
    nodes in either order.
 
 #### Example:
-    S = entanglement_entropy(psi)            # every link of the network
-    S[LFTNLink((3, 2), (3, 1))]              # the same as S[LFTNLink((3, 1), (3, 2))]
-    S = entanglement_entropy(psi; links = [LFTNLink((1, 1), (2, 1)),
-                                           LFTNLink((3, 1), (3, 2))])
+    S = entanglement_entropy(psi)        # every link of the network
+    S_top = S[LFTNLink((3, 2), (3, 1))]  # the same as S[LFTNLink((3, 1), (3, 2))]
+
+    links = [LFTNLink((1, 1), (2, 1)), LFTNLink((3, 1), (3, 2))]
+    S = entanglement_entropy(psi; links = links)
 """
 function entanglement_entropy(psi::AbstractLFTN;
                               links::Union{Nothing, Vector{LFTNLink}} = nothing
@@ -325,28 +339,29 @@ end
 """
     function bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)
 
-Computes the eigenvalue spectrum ``\\{ \\lambda_k \\}`` of the reduced density matrix
-obtained by cutting the network `psi` at `link`. Moves the orthogonality center of `psi` to
-`link.first`.
+Returns the eigenvalues ``\\lambda_k`` of the reduced density matrix of the network `psi` cut
+at `link`. Moves the orthogonality center of `psi` to `link.first`. `link` must join two
+neighboring nodes, as in
+[`entanglement_entropy(psi, link)`](@ref entanglement_entropy(::AbstractLFTN, ::LFTNLink)).
 
-If `by_charge == false`, the function returns the full spectrum as a `Vector{Float64}`.
-
-If `by_charge == true`, the spectrum is grouped into different symmetry sectors, and the
-result is returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN
-label and its associated eigenvalue spectrum. The QN label is the total QN of the sites on
-the side of `link.first`, so the order of the two nodes matters here.
-
-`link` must join two neighboring nodes, as in
-[`entanglement_entropy(psi::AbstractLFTN, link::LFTNLink)`](@ref).
+With `by_charge = false`, the eigenvalues are returned as a `Vector{Float64}`. With
+`by_charge = true`, they are grouped by symmetry sector, as a
+`Vector{Pair{QN, Vector{Float64}}}`: each pair holds the total QN of the sites on the side of
+`link.first` and the eigenvalues of that sector. So the order of the two nodes matters here.
+`by_charge = true` needs a network with QNs.
 
 #### Example:
-    # psi: a BTTN of 16 sites (binary_tree_graph(16)), where the link between
-    # the two top nodes (3, 1) and (3, 2) cuts the system in halves
-    spec = bond_spectrum(psi, LFTNLink((3, 1), (3, 2)))
+    # psi: a BTTN on binary_tree_graph(16). The link between the two top nodes
+    # (3, 1) and (3, 2) cuts it in halves.
+    link = LFTNLink((3, 1), (3, 2))
+    spec = bond_spectrum(psi, link)
+
     # the same spectrum by symmetry sector, labeled by the QN of the sites 1 to 8 ...
-    spec = bond_spectrum(psi, LFTNLink((3, 1), (3, 2)); by_charge = true)
-    # ... or by the QN of the sites 9 to 16
-    spec = bond_spectrum(psi, LFTNLink((3, 2), (3, 1)); by_charge = true)
+    spec = bond_spectrum(psi, link; by_charge = true)
+
+    # ... or by the QN of the sites 9 to 16: the same link, with its nodes swapped
+    link_swapped = LFTNLink((3, 2), (3, 1))
+    spec = bond_spectrum(psi, link_swapped; by_charge = true)
 """
 function bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)
     if by_charge == false
@@ -363,20 +378,20 @@ end
                            links::Union{Nothing, Vector{LFTNLink}} = nothing,
                            by_charge::Bool = false)
 
-Computes the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices
-obtained by cutting the network `psi` at all the links, or at the links given by `links`.
+Returns the spectra of the reduced density matrices of the network `psi` cut at all the
+links, or at the given `links`, as a `Dict` keyed by the link. Each spectrum is as returned by
+[`bond_spectrum(psi, link; by_charge)`](@ref bond_spectrum(::AbstractLFTN, ::LFTNLink)).
 Moves the orthogonality center of `psi`.
 
-Returns a `Dict` with the spectrum of each link. The type of the spectra depends on
-`by_charge`, as in
-[`bond_spectrum(psi::AbstractLFTN, link::LFTNLink; by_charge::Bool = false)`](@ref).
 Without `links`, each link is `LFTNLink(node1, node2)` with `node1 < node2`, so the QN labels
 are those of the sites on the side of the smaller node. Give `links` to choose the sides.
 
 #### Example:
-    spec = bond_spectrum(psi)                  # every link of the network
-    spec[LFTNLink((3, 1), (3, 2))]
-    spec = bond_spectrum(psi; links = [LFTNLink((3, 2), (3, 1))], by_charge = true)
+    spec = bond_spectrum(psi)  # every link of the network
+    spec_top = spec[LFTNLink((3, 1), (3, 2))]
+
+    links = [LFTNLink((3, 2), (3, 1))]
+    spec = bond_spectrum(psi; links = links, by_charge = true)
 """
 function bond_spectrum(psi::AbstractLFTN;
                        links::Union{Nothing, Vector{LFTNLink}} = nothing,

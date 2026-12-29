@@ -35,8 +35,8 @@ end
                           node::LFTNNode, parent::LFTNNode;
                           sites::Vector{Int} = Int[])
 
-Adds the new `node` to `graph`, joined by a link to the existing node `parent`, and puts the
-`sites` on it, i.e., sets `site_to_node[n] = node` for every `n` in `sites`.
+Adds the new `node` to `graph`, linked to the existing node `parent`, and puts the `sites` on
+it: sets `site_to_node[n] = node` for every `n` in `sites`.
 
 #### Arguments:
  - `graph::LFTNGraph{LFTNNode}`: Graph of the network. Modified.
@@ -49,6 +49,7 @@ Adds the new `node` to `graph`, joined by a link to the existing node `parent`, 
 
 #### Example:
     graph, site_to_node = binary_tree_graph(8)
+
     # a new leaf (1, 5) below the node (2, 2), holding the sites 9 and 10
     attach_node!(graph, site_to_node, (1, 5), (2, 2); sites = [9, 10])
 """
@@ -76,7 +77,7 @@ end
 
 Puts the new `node` on the link between the neighboring nodes `node1` and `node2`: the link
 `node1`–`node2` is replaced by the links `node1`–`node` and `node`–`node2`. The `sites` are put
-on the new node, i.e., `site_to_node[n] = node` for every `n` in `sites`.
+on the new node: `site_to_node[n] = node` for every `n` in `sites`.
 
 #### Arguments:
  - `graph::LFTNGraph{LFTNNode}`: Graph of the network. Modified.
@@ -89,6 +90,7 @@ on the new node, i.e., `site_to_node[n] = node` for every `n` in `sites`.
 
 #### Example:
     graph, site_to_node = binary_tree_graph(8)
+
     # a new node (3, 1) on the link between the two top nodes, holding the site 9
     insert_node!(graph, site_to_node, (3, 1), (2, 1), (2, 2); sites = [9])
 """
@@ -116,19 +118,20 @@ end
                            parent::LFTNNode, sites::Vector{Int}; layer::Int)
 
 Hangs a chain of new nodes (an "arm") from the existing node `parent`, and puts the `sites`
-on it in order: one site on each node, and the last two sites on the last node, which would
-otherwise have only two legs. The new nodes are `(layer, nn + 1)`, `(layer, nn + 2)`, ...,
-from `parent` outwards, where `nn` is the largest position already used in `layer` (`0` if
-none).
+on it in order, from `parent` outward.
 
-A single site gives a single node with two legs, which is redundant: put the site on `parent`
-instead.
+Each node holds one site, except the last one: it holds the last two sites, since it would
+otherwise have only two legs. So `k >= 2` sites give `k - 1` nodes. A single site gives a
+single node with two legs, which is redundant: put the site on `parent` instead.
+
+The new nodes are `(layer, nn + 1)`, `(layer, nn + 2)`, ..., from `parent` outward, where
+`nn` is the largest position already used in `layer` (`0` if none).
 
 #### Arguments:
  - `graph::LFTNGraph{LFTNNode}`: Graph of the network. Modified.
  - `site_to_node::Dict{Int, LFTNNode}`: Maps each site to its node. Modified.
  - `parent::LFTNNode`: The node of `graph` to hang the chain from.
- - `sites::Vector{Int}`: Sites on the chain, from `parent` outwards. They must not be on any
+ - `sites::Vector{Int}`: Sites on the chain, from `parent` outward. They must not be on any
    node yet.
 
 #### Named arguments and their default values:
@@ -136,10 +139,11 @@ instead.
    `0`.
 
 #### Return values:
- - `::Vector{LFTNNode}`: The new nodes, from `parent` outwards.
+ - `::Vector{LFTNNode}`: The new nodes, from `parent` outward.
 
 #### Example:
     graph, site_to_node = binary_tree_graph(8)
+
     # new nodes in layer 4, hanging from (2, 1), holding the sites 9 to 12
     newnodes = attach_chain!(graph, site_to_node, (2, 1), [9, 10, 11, 12]; layer = 4)
 """
@@ -174,13 +178,20 @@ end
 """
     function chain_graph(numsites::Int)
 
-Graph of a chain of nodes `(1, 1)`, `(1, 2)`, ..., `(1, numsites - 2)`, each with one site,
-except the two end nodes that have two sites each. An `LFTN` on this graph is the same
-network as an `MPS`. For 2 or 3 sites, there is a single node that holds all the sites.
+Returns the graph of a chain of nodes `(1, 1)`, `(1, 2)`, ..., `(1, numsites - 2)`, and a
+`Dict` that maps each site to its node, for [`random_lftn`](@ref) and [`LFTNO`](@ref). An
+`LFTN` on this graph is the same network as an `MPS`.
+
+Each node holds one site, except the two end nodes, which hold two sites each. For 2 or 3
+sites, a single node holds all the sites.
 
 #### Return values:
  - `::LFTNGraph{LFTNNode}`: The graph.
  - `::Dict{Int, LFTNNode}`: Maps each site to its node.
+
+#### Example:
+    # 12 sites on 10 nodes, the same network as an MPS
+    graph, site_to_node = chain_graph(12)
 """
 function chain_graph(numsites::Int)::Tuple{LFTNGraph{LFTNNode}, Dict{Int, LFTNNode}}
     if numsites < 2
@@ -205,12 +216,18 @@ end
 """
     function fork_graph(armlengths::Vector{Int})
 
-Graph of a fork tensor network: a backbone of nodes `(1, 1)`, `(2, 1)`, ..., `(A, 1)`, with
-`A = length(armlengths)`, and an arm hanging from each backbone node. The arm `a` holds
-`armlengths[a]` sites: the first on the backbone node `(a, 1)` (e.g., an impurity orbital),
-the others on the arm nodes `(a, 2)`, `(a, 3)`, ... (e.g., its bath), one site on each node,
-and the last two sites on the last node. The sites are numbered arm by arm, from the backbone
-outwards. An arm of one or two sites has no arm nodes: its sites are on the backbone node.
+Returns the graph of a fork tensor network, and a `Dict` that maps each site to its node,
+for [`random_lftn`](@ref) and [`LFTNO`](@ref). The graph has a backbone of nodes `(1, 1)`,
+`(2, 1)`, ..., `(A, 1)`, one for each of the `A = length(armlengths)` arms.
+
+The sites are numbered arm by arm. Arm `a` holds `armlengths[a]` sites, from the backbone
+outward:
+ - The first site is on the backbone node `(a, 1)`, e.g., an impurity orbital.
+ - The other sites are on the arm nodes `(a, 2)`, `(a, 3)`, ..., e.g., its bath. Each arm
+   node holds one site, except the last one, which holds the last two sites.
+
+So an arm of `k >= 3` sites has `k - 2` arm nodes. An arm of one or two sites has none: all
+its sites are on the backbone node.
 
 #### Return values:
  - `::LFTNGraph{LFTNNode}`: The graph.
@@ -249,10 +266,20 @@ end
 """
     function star_graph(armlengths::Vector{Int}; centersites::Int = 0)
 
-Graph of a star: a center node `(A + 1, 1)`, with `A = length(armlengths)`, and `A` arms
-hanging from it. The arm `a` holds `armlengths[a]` sites on the nodes `(a, 1)`, `(a, 2)`, ...,
-from the center outwards: one site on each node, and the last two sites on the last node. The
-center holds the first `centersites` sites; the arms then hold the next sites, arm by arm.
+Returns the graph of a star, and a `Dict` that maps each site to its node, for
+[`random_lftn`](@ref) and [`LFTNO`](@ref). The graph has a center node `(A + 1, 1)`, with
+`A = length(armlengths)`, and `A` arms hanging from it.
+
+The center holds the first `centersites` sites, and the arms hold the next sites, arm by
+arm. Arm `a` holds `armlengths[a]` sites on the nodes `(a, 1)`, `(a, 2)`, ..., from the
+center outward.
+
+Each node of an arm holds one site, except the last one, which holds the last two sites. So
+an arm of `k >= 2` sites has `k - 1` nodes. An arm of one site has a single node, which
+holds that site.
+
+#### Named arguments and their default values:
+ - `centersites::Int = 0`: Number of sites on the center node.
 
 #### Return values:
  - `::LFTNGraph{LFTNNode}`: The graph.

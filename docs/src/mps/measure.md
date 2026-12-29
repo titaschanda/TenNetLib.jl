@@ -1,7 +1,8 @@
 # Measurements of MPS
 
 Expectation values and entanglement of an MPS. These functions move the orthogonality center
-of the state they are given.
+of the state they are given. During a calculation, measure the copy of the state returned by
+`getpsi(sysenv)` or `getpsi(engine)`, not the state inside.
 
 **On this page:** [`entanglement_entropy`](@ref entanglement_entropy(::MPS, ::Int)), [`bond_spectrum`](@ref bond_spectrum(::MPS, ::Int)), [`measure`](@ref measure(::Type{T}, psi::MPS, opstr::String; kwargs...) where T <: Union{ComplexF64, Float64}).
 

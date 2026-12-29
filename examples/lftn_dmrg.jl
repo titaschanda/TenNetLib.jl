@@ -1,5 +1,6 @@
 # Ground state of the Heisenberg chain on a binary tree tensor network.
-# The code of the tutorial docs/src/tutorials/lftn_dmrg.md; run it with `julia lftn_dmrg.jl`.
+# The code of the tutorial docs/src/lftn/tutorial_dmrg.md.
+# Run it with `julia lftn_dmrg.jl`.
 
 using ITensors, ITensorMPS, TenNetLib
 
@@ -15,6 +16,7 @@ let
     end
 
     psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+
     H = BTTNO(os, psi0)
 
     params = DMRGParams(; maxdim = [16, 32, 64],

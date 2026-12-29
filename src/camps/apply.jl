@@ -76,19 +76,24 @@ end
     function apply(gates::Vector{ITensor}, circuit::CliffordCircuit, phi::MPS;
                    kwargs...)::MPS
 
-Applies an operator to the state `|Ψ> = C^† |φ>`, where `phi` is the MPS part and `circuit`
-the Clifford circuit `C` (e.g. from `clifford_dmrg`), and returns the new MPS part:
-`O |Ψ> = C^† (C O C^†) |φ>`, so the circuit stays the same and the result is
-`(C O C^†) |φ>`. `phi` is not changed, and the result is not normalized.
+Applies an operator ``O`` to the state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``, and
+returns the new MPS part ``(C O C^\\dagger) |\\phi\\rangle``. `phi` is the MPS part and
+`circuit` the Clifford circuit ``C`` (e.g., from `clifford_dmrg` or `clifford_disentangle`).
+The circuit stays the same, since
+``O |\\Psi\\rangle = C^\\dagger (C O C^\\dagger) |\\phi\\rangle``. `phi` is not changed, and
+the result is not normalized.
 
-The operator is given as `OpStrings`, or as a gate: an ITensor with the indices `(s', s)`
-of one or more sites (e.g. `op("Sx", sites[3])`), or a list of gates applied one after the
-other (the first one first). A gate on `n` sites is expanded in the `4^n` Pauli strings.
+The operator is given as one of:
+ - `OpStrings`.
+ - A gate: an ITensor with the indices `(s', s)` of one or more sites, e.g.,
+   `op("Sx", sites[3])`. A gate on ``n`` sites is expanded in the ``4^n`` Pauli strings.
+ - A list of gates, applied one after the other, the first one first.
+
 The operator is rotated through the circuit into Pauli strings (see
-`clifford_rotate_opstrings`). If it is one Pauli string (e.g. a Pauli or spin operator on
-one site), it is applied site by site: exactly, without changing the bond dimensions or
+`clifford_rotate_opstrings`). If the result is one Pauli string (e.g., for `"Sx"` or `"Sz"`
+on one site), it is applied site by site: exactly, without changing the bond dimensions or
 the orthogonality center. Otherwise its MPO is applied (`apply(::MPO, ::MPS)` of
-ITensorMPS) with `cutoff` and `maxdim`.
+ITensorMPS), with `cutoff` and `maxdim`.
 
 Works with `"S=1/2"` and `"Qubit"` sites, without QNs or conserving Sz or its parity. With
 QNs, the operator must change them by a definite amount: with Sz conserved, `"S+"` and
@@ -99,13 +104,19 @@ QNs, the operator must change them by a definite amount: with Sz conserved, `"S+
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension of the MPO-MPS product.
 
 #### Example:
-    E0, phi0, C = clifford_dmrg(psi0, os, params)
-    # the state S^x_j |Ψ_0>
-    osx = add!(OpStrings(), 1.0, "Sx" => j)
-    phi = apply(osx, C, phi0)
-    # or with a gate
-    phi = apply(op("Sx", sites[j]), C, phi0)
-    engine = CliffordTDVPEngine(phi, C, os)
+    energy, phi, circuit = clifford_dmrg(psi0, os, params)
+
+    # the MPS part of S^x_j |Ψ_0>, with the same circuit
+    osx = OpStrings()
+    osx += 1.0, "Sx" => j
+    phix = apply(osx, circuit, phi)
+
+    # the same, with a gate
+    gate = op("Sx", sites[j])
+    phig = apply(gate, circuit, phi)
+
+    # its time evolution, in the same frame
+    engine = CliffordTDVPEngine(phix, circuit, os)
 """
 function ITensors.apply(os::OpStrings, circuit::CliffordCircuit, phi::MPS; kwargs...)::MPS
     _camps_check_options("apply", kwargs, (:cutoff, :maxdim))
@@ -149,12 +160,16 @@ _clifford_isprefix(c1::CliffordCircuit, c2::CliffordCircuit)::Bool =
     function inner(phi_a::MPS, circuit_a::CliffordCircuit, phi_b::MPS,
                    circuit_b::CliffordCircuit; kwargs...)
 
-Returns the overlap `<Ψ_a|Ψ_b>` of the states `|Ψ_a> = C_a^† |φ_a>` and
-`|Ψ_b> = C_b^† |φ_b>`, where one circuit is the start of the other, as for a ground state
-of `clifford_dmrg` and a state of a `CliffordTDVPEngine` built from it, or for the
-results of `clifford_disentangle(phi, circuit)`. If `C_b = U C_a`, the overlap is
-`<U φ_a|φ_b>`: only the extra gates `U` are applied (to `φ_a`, or to `φ_b` if `C_a` is
-the longer circuit), with `cutoff` and `maxdim`. The states are not changed.
+Returns the overlap ``\\langle\\Psi_a|\\Psi_b\\rangle`` of the states
+``|\\Psi_a\\rangle = C_a^\\dagger |\\phi_a\\rangle`` and
+``|\\Psi_b\\rangle = C_b^\\dagger |\\phi_b\\rangle``. One circuit must be the start of the
+other, as for a ground state of `clifford_dmrg` and a state of a `CliffordTDVPEngine` built
+from it, or for the input and the result of `clifford_disentangle(phi, circuit)`. The states
+are not changed.
+
+If ``C_b = U C_a``, the overlap is ``\\langle U \\phi_a|\\phi_b\\rangle``: only the extra
+gates ``U`` are applied to ``|\\phi_a\\rangle``, with `cutoff` and `maxdim`. If ``C_a`` is
+the longer circuit, its extra gates are applied to ``|\\phi_b\\rangle``.
 
 Works with `"S=1/2"` and `"Qubit"` sites, without QNs or conserving Sz or its parity.
 
@@ -164,12 +179,19 @@ Works with `"S=1/2"` and `"Qubit"` sites, without QNs or conserving Sz or its pa
    gates.
 
 #### Example:
-    E0, phi0, C0 = clifford_dmrg(psi0, os, params)
-    engine = CliffordTDVPEngine(apply(osx, C0, phi0), C0, os)
+    energy, phi, circuit = clifford_dmrg(psi0, os, params)
+
+    # S^x_j |Ψ_0>, evolved in time
+    phix = apply(osx, circuit, phi)
+    engine = CliffordTDVPEngine(phix, circuit, os)
+
     # ... `tdvpsweep!` and `clifford_disentangle!` ...
-    # <Ψ_0| S^x_j(t) S^x_j |Ψ_0>, up to the phase e^{i E_0 t}
-    phit = apply(osx, getcircuit(engine), getpsi(engine))
-    corr = inner(phi0, C0, phit, getcircuit(engine))
+
+    # the overlap of S^x_j |Ψ_0> and the evolved state, written with different
+    # circuits: <Ψ_0| S^x_j(t) S^x_j |Ψ_0> = e^{i E_0 t} norm(phix) ovl
+    phit = getpsi(engine)
+    Ct = getcircuit(engine)
+    ovl = inner(phix, circuit, phit, Ct)
 """
 function ITensors.inner(phi_a::MPS, circuit_a::CliffordCircuit, phi_b::MPS,
                         circuit_b::CliffordCircuit; kwargs...)

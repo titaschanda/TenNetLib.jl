@@ -1,6 +1,6 @@
 # StateEnvs for loop-free networks
 
-As for an MPS, a `StateEnvs` holds a loop-free tensor network together with its environments.
+As for an MPS, a `StateEnvs` holds a loop-free network together with its environments.
 [`getpsi`](@ref getpsi(::StateEnvs)) and [`getenv`](@ref getenv(::StateEnvs)) work in the same
 way as for an MPS. See [Environments](advanced.md#Environments).
 
@@ -41,7 +41,8 @@ AbstractLFTNProjEnv
 ## Built-in environments
 
 `StateEnvs` uses `LFTNProjCouplingModel` for a `CouplingModel` and `ProjLFTNO` for an `LFTNO`
-or a `BTTNO`. They also define [`applyH`](@ref applyH(P::ProjLFTNO, phi::AbstractLFTN; kwargs...)).
+or a `BTTNO`. They also define
+[`applyH`](@ref applyH(P::ProjLFTNO, phi::AbstractLFTN; kwargs...)).
 Their methods are described in the [Developer notes](../developer/internals.md).
 
 ```@docs

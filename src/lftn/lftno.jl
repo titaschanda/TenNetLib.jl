@@ -3,8 +3,8 @@
 """
     abstract type AbstractLFTNO{T}
 
-Supertype of the loop-free tensor network operators `LFTNO` (any loop-free graph) and
-`BTTNO` (binary tree). `T` is the storage type of the site indices: `Int` for dense and
+Supertype of the operators on loop-free networks: `LFTNO` on any loop-free graph and `BTTNO`
+on a binary tree. `T` is the storage type of the site indices: `Int` for dense and
 `QNBlocks` for QN-conserving ones.
 
 Every subtype has the fields of `LFTNO`: `sites`, `graph`, `tensors`, `nodesites` and `root`.
@@ -31,29 +31,41 @@ abstract type AbstractLFTNO{T} end
                    cutoff::Float64 = Float64_threshold(),
                    maxdim::Int = typemax(Int))
 
-Loop-free tensor network operator (LFTNO): the operator `os` as a tensor network on any
-loop-free `graph`, with each site `n` on the node `site_to_node[n]`, as in `random_lftn`. The
-second form uses the structure of the network `psi`.
+Loop-free tensor network operator (LFTNO): the operator `os`, e.g., a Hamiltonian, as a
+tensor network on a loop-free graph. The first form takes a `graph` and the map
+`site_to_node`, as [`random_lftn`](@ref) does: site `n` is on the node `site_to_node[n]`.
+The second form takes the structure of the network `psi`. The Jordan-Wigner strings of
+fermionic operators are added. With QNs, every term must have zero flux.
 
 Each node holds one tensor, with the site indices `s'` and `s` of its sites and an index
-tagged `"Link"` for each link. Taking the central node of the graph as the `root`, each link
-carries three kinds of channels: the identity below the link, one channel for the terms
-completed below the link, and one for each distinct part of a term that crosses the link.
-The coefficient of a term is applied at the node where all its parts meet. The channels of
-the parts are compressed by an SVD of the coefficient matrix of each link, as in
-`MPO(::OpSum, sites)` of ITensorMPS. With QNs, every term must conserve the QNs.
+tagged `"Link"` for each link. The `root` is the central node of the graph. Each link
+carries three kinds of channels for its side away from the root:
+ - The identity.
+ - One channel for the terms completed on that side.
+ - One channel for each distinct part of a term that crosses the link.
+
+The coefficient of a term is applied at the node where all its parts meet. As in
+`MPO(os, sites)`, the channels of the parts are compressed by one SVD of their coefficient
+matrix per link and symmetry sector, truncated over all the sectors of the link together.
 
 #### Named arguments and their default values:
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient
-   matrix of each link: the discarded singular values ``\\sigma_k`` satisfy
+ - `cutoff::Float64 = Float64_threshold()`: Relative cutoff of the SVD of the coefficient
+   matrix of each link. The smallest singular values ``\\sigma_k`` are discarded as long as
    ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff} \\sum_k \\sigma_k^2``.
- - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each link.
+   Singular values up to ``n \\epsilon \\sigma_{\\max}`` are discarded in any case, even
+   with `cutoff = 0`. Here ``n`` is the number of singular values of the link,
+   ``\\sigma_{\\max}`` the largest of them, and ``\\epsilon`` = `Float64_threshold()`.
+ - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each link. The
+   identity channel and the channel of the completed terms come in addition.
 
 #### Example:
+    # os: the Heisenberg chain of 12 sites, as an OpStrings
+    sites = siteinds("S=1/2", 12; conserve_qns = true)
     graph, site_to_node = fork_graph([4, 4, 4])
     H = LFTNO(os, sites, graph, site_to_node)
-    # or with the graph and the sites of a network
-    H = LFTNO(os, psi)
+
+    # the same, with the graph and the sites of a network psi0
+    H = LFTNO(os, psi0)
 """
 struct LFTNO{T} <: AbstractLFTNO{T}
     sites::Vector{Index{T}}
@@ -112,7 +124,7 @@ end
 """
     function Base.copy(H::LFTNO)
 
-Shallow copy of `LFTNO`.
+Returns a shallow copy of the `LFTNO`.
 """
 Base.copy(H::LFTNO) = LFTNO(Base.copy(H.sites),
                             Base.copy(H.graph),
@@ -129,8 +141,12 @@ Base.copy(H::LFTNO) = LFTNO(Base.copy(H.sites),
     function nodesites(H::AbstractLFTNO, node::LFTNNode)
     function ITensors.hasqns(H::AbstractLFTNO)
 
-Returns the site indices, the number of sites, the graph, the sites of `node`, and whether the
-operator has QNs, as the functions of the same names for `AbstractLFTN`.
+These functions work as those of the same names for an `AbstractLFTN`:
+ - `siteinds(H)`: Returns the site indices.
+ - `numsites(H)`: Returns the number of sites.
+ - `getgraph(H)`: Returns a copy of the graph, which can be changed without changing `H`.
+ - `nodesites(H, node)`: Returns the sites held by `node`.
+ - `hasqns(H)`: Returns whether the operator has QNs.
 """
 ITensorMPS.siteinds(H::AbstractLFTNO) = H.sites
 
@@ -154,8 +170,8 @@ Base.getindex(H::AbstractLFTNO, ll::Int, nn::Int) = Base.getindex(H, (ll, nn))
     function ITensorMPS.linkind(H::AbstractLFTNO, node1::LFTNNode, node2::LFTNNode)
     function ITensorMPS.maxlinkdim(H::AbstractLFTNO)
 
-Returns the link `Index` between the neighboring nodes `node1` and `node2`, and the largest
-bond dimension of the operator.
+`linkind` returns the link `Index` between the neighboring nodes `node1` and `node2`, and
+`maxlinkdim` the largest bond dimension of the operator.
 """
 function ITensorMPS.linkind(H::AbstractLFTNO, node1::LFTNNode, node2::LFTNNode)
     if !isneighbor(H.graph, node1, node2)
@@ -187,7 +203,7 @@ end
     function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)
 
 Returns ``\\langle y|H|x\\rangle``. The networks and `H` must have the same structure and
-site indices.
+site indices. Networks in different symmetry sectors give zero.
 """
 function ITensors.inner(y::AbstractLFTN, H::AbstractLFTNO, x::AbstractLFTN)::Number
 

@@ -60,8 +60,9 @@ end
 
 #################################################################################
 
-# The squared singular values `S` of an SVD grouped by the QN of the left half of the system:
-# the QN of each block of `u`, the index between `U` and `S` (an MPS and a unit-cell MPS)
+# The squared singular values `S` of an SVD, grouped by the QN of the left half of the
+# system. That QN is the QN of each block of `u`, the index between `U` and `S`. Used for an
+# MPS and for a unit-cell MPS.
 function _spectrum_by_charge(S::ITensor, u::Index)::Vector{Pair{QN, Vector{Float64}}}
     ret::Vector{Pair{QN, Vector{Float64}}} = []
     for b in nzblocks(S)
@@ -78,9 +79,15 @@ end
 """
     function entanglement_entropy(psi::MPS, bond::Int)
 
-Computes the von Neumann entropy ``-\\sum_k \\lambda_k \\ln \\lambda_k`` (natural logarithm)
-of the MPS `psi` at `bond`, where ``\\lambda_k`` are the eigenvalues of the reduced density
-matrix.
+Returns the von Neumann entropy ``S = -\\sum_k \\lambda_k \\ln \\lambda_k`` of the MPS `psi`
+at `bond`, the bond between the sites `bond` and `bond + 1`. The ``\\lambda_k`` are the
+eigenvalues of the reduced density matrix, and the logarithm is natural. If `psi` is not
+normalized, the eigenvalues are normalized, with a warning. Moves the orthogonality center
+of `psi` to `bond`.
+
+#### Example:
+    # the middle bond
+    S = entanglement_entropy(psi, N ÷ 2)
 """
 function entanglement_entropy(psi::MPS, bond::Int)::Float64
     eigs = _bond_spectrum(psi, bond, "entanglement_entropy")
@@ -92,11 +99,17 @@ end
 """
     function entanglement_entropy(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing)
 
-Computes the von Neumann entropies (natural logarithm) of the MPS `psi` at all the bonds,
-or at the bonds `bonds`, e.g., `bonds = [1, 2, 3]`.
+Returns the von Neumann entropies of the MPS `psi` at all the bonds, or at the given
+`bonds`, e.g., `bonds = [1, 2, 3]`. Each entropy is as in
+[`entanglement_entropy(psi, bond)`](@ref entanglement_entropy(::MPS, ::Int)).
+Moves the orthogonality center of `psi`.
 
 #### Return values:
  - `::Vector{Float64}`: The entropy at each bond.
+
+#### Example:
+    S = entanglement_entropy(psi)
+    S123 = entanglement_entropy(psi; bonds = [1, 2, 3])
 """
 function entanglement_entropy(psi::MPS;
                               bonds::Union{Nothing, Vector{Int}} = nothing)::Vector{Float64}
@@ -110,15 +123,20 @@ end
 """
     function bond_spectrum(psi::MPS, bond::Int; by_charge = false)
 
-Computes the eigenvalue spectrum ``\\{ \\lambda_k \\}`` of the reduced density matrix
-obtained by cutting the MPS `psi` at the specified `bond`.
+Returns the eigenvalues ``\\lambda_k`` of the reduced density matrix of the MPS `psi` cut at
+`bond`, the bond between the sites `bond` and `bond + 1`. Moves the orthogonality center of
+`psi` to `bond`.
 
-If `by_charge == false`, the function returns the full spectrum as a `Vector{Float64}`.
+With `by_charge = false`, the eigenvalues are returned as a `Vector{Float64}`. With
+`by_charge = true`, they are grouped by symmetry sector, as a
+`Vector{Pair{QN, Vector{Float64}}}`: each pair holds the total QN of the sites `1 : bond`
+and the eigenvalues of that sector. `by_charge = true` needs an MPS with QNs.
 
-If `by_charge == true`, the spectrum is grouped into different symmetry sectors, and the
-result is returned as a `Vector{Pair{QN, Vector{Float64}}}`, where each pair contains a QN
-label and its associated eigenvalue spectrum. The QN label is the total QN of the left half
-of the system, i.e., of the sites `1:bond`.
+#### Example:
+    lambdas = bond_spectrum(psi, N ÷ 2)
+
+    # grouped by the QN of the sites 1 : N ÷ 2 (an MPS with QNs)
+    spectra = bond_spectrum(psi, N ÷ 2; by_charge = true)
 """
 function bond_spectrum(psi::MPS, bond::Int; by_charge = false)
     if by_charge == false
@@ -134,18 +152,14 @@ end
     function bond_spectrum(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing,
                            by_charge::Bool = false)
 
-Computes the eigenvalue spectra ``\\{ \\lambda_k \\}`` of the reduced density matrices
-obtained by cutting the MPS `psi` at all the bonds, or at the bonds `bonds`, e.g.,
-`bonds = [1, 2, 3]`.
+Returns the spectra of the reduced density matrices of the MPS `psi` cut at all the bonds,
+or at the given `bonds`, e.g., `bonds = [1, 2, 3]`. The result is a vector with one entry per
+bond, each as returned by
+[`bond_spectrum(psi, bond; by_charge)`](@ref bond_spectrum(::MPS, ::Int)).
+Moves the orthogonality center of `psi`.
 
-Returns a vector of spectra, one for each bond. The type depends on `by_charge`.
-
-If `by_charge == false`, the function returns the full spectrum as a `Vector{Vector{Float64}}`.
-
-If `by_charge == true`, the spectrum is grouped into different symmetry sectors, and the
-result is returned as a `Vector{Vector{Pair{QN, Vector{Float64}}}}`, where each pair
-contains a QN label and its associated eigenvalue spectrum. The QN label is the total QN of
-the left half of the system, i.e., of the sites `1:bond`.
+#### Example:
+    spectra = bond_spectrum(psi; bonds = [1, 2, 3])
 """
 function bond_spectrum(psi::MPS; bonds::Union{Nothing, Vector{Int}} = nothing,
                        by_charge = false)
@@ -159,11 +173,15 @@ end
 """
     function measure(::Type{T} = ComplexF64, psi::MPS, opten::ITensor)
 
-Returns the expectation value of the single-site operator `opten` in the MPS `psi`, as a
-`ComplexF64`, or as a `Float64` if `T = Float64`.
+Returns the expectation value of the single-site operator `opten` in the MPS `psi`. The state
+need not be normalized. Moves the orthogonality center of `psi` to the site of `opten`.
 
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The value is a `ComplexF64`. With `T = Float64`, its real part is returned, with a warning
+if the imaginary part is larger than `100 * Float64_threshold()`.
+
+#### Example:
+    o = op("Sz", sites[3])
+    sz3 = measure(Float64, psi, o)
 """
 function measure(::Type{T}, psi::MPS,
                  opten::ITensor)::T where T <: Union{ComplexF64, Float64}
@@ -205,10 +223,13 @@ measure(psi::MPS, opten::ITensor) = measure(ComplexF64, psi, opten)
     function measure(::Type{T} = ComplexF64, psi::MPS, opstr::String, pos::Int)
 
 Returns the expectation value of the operator named `opstr` on the site `pos` of the MPS
-`psi`, as a `ComplexF64`, or as a `Float64` if `T = Float64`.
+`psi`. The state need not be normalized. Moves the orthogonality center of `psi` to `pos`.
 
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The value is a `ComplexF64`. With `T = Float64`, its real part is returned, with a warning
+if the imaginary part is larger than `100 * Float64_threshold()`.
+
+#### Example:
+    sz = measure(Float64, psi, "Sz", N ÷ 2)
 """
 measure(::Type{T}, psi::MPS, opstr::String,
         pos::Int) where T <: Union{ComplexF64, Float64} =
@@ -224,11 +245,15 @@ measure(psi::MPS, opstr::String, pos::Int) =
                      sites = 1 : length(psi))
 
 Returns the expectation values of the operator named `opstr` on every site of the MPS `psi`,
-or on the sites `sites`, e.g., `sites = [1, 2, 3]`, as a `Vector{ComplexF64}`, or as a
-`Vector{Float64}` if `T = Float64`.
+or on the given `sites`, e.g., `sites = [1, 2, 3]`. The state need not be normalized. Moves
+the orthogonality center of `psi`.
 
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The values are `ComplexF64`. With `T = Float64`, their real parts are returned, with a
+warning if an imaginary part is larger than `100 * Float64_threshold()`.
+
+#### Example:
+    sz = measure(Float64, psi, "Sz")
+    sz123 = measure(Float64, psi, "Sz"; sites = [1, 2, 3])
 """
 function measure(::Type{T}, psi::MPS, opstr::String;
                  kwargs...) where T <: Union{ComplexF64, Float64}
@@ -245,14 +270,19 @@ measure(psi::MPS, opstr::String; kwargs...) =
 """
     function measure(::Type{T} = ComplexF64, psi::MPS, optens::Vector{ITensor})
 
-Returns the expectation value ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle`` of a product of
-single-site operators `optens` in the MPS `psi`, as a `ComplexF64`, or as a `Float64` if
-`T = Float64`. Operators on the
-same site are multiplied in the given order. No Jordan-Wigner strings are added: for
-fermionic operators, use the method with `oppairs`.
+Returns the expectation value ``\\langle\\psi|O_1 O_2 \\cdots|\\psi\\rangle`` of the product
+of the single-site operators `optens` in the MPS `psi`. Operators on the same site are
+multiplied in the given order. No Jordan-Wigner strings are added: for fermionic operators,
+use the method with `oppairs`. The state need not be normalized. Moves the orthogonality
+center of `psi`.
 
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The value is a `ComplexF64`. With `T = Float64`, its real part is returned, with a warning
+if the imaginary part is larger than `100 * Float64_threshold()`.
+
+#### Example:
+    o1 = op("Sz", sites[1])
+    o7 = op("Sz", sites[7])
+    zz = measure(Float64, psi, [o1, o7])
 """
 function measure(::Type{T}, psi::MPS,
                  optens::Vector{ITensor})::T where T <: Union{ComplexF64, Float64}
@@ -343,22 +373,22 @@ measure(psi::MPS, optens::Vector{ITensor}) =
                      oppairs::Vector{Pair{String, Int}};
                      isfermions::Bool = true)
 
-Returns the expectation value of a product of operators in the MPS `psi`, as a
-`ComplexF64`, or as a `Float64` if `T = Float64`. `oppairs` contains pairs of operator names
-and sites.
-For example, ``\\langle\\psi| O_i O_j O_k \\cdots |\\psi\\rangle`` is given by
-`oppairs = ["O" => i, "O" => j, "O" => k, ...]`.
+Returns the expectation value of a product of operators in the MPS `psi`, e.g., a
+correlation function. `oppairs` holds the operators as pairs of an operator name and a site:
+for example, ``\\langle\\psi| O_i O_j O_k \\cdots |\\psi\\rangle`` is given by
+`oppairs = ["O" => i, "O" => j, "O" => k, ...]`. With `isfermions = true` (the default),
+the Jordan-Wigner strings of the fermionic operators are added. The state need not be
+normalized. Moves the orthogonality center of `psi`.
 
-With `isfermions = true` (the default), the Jordan-Wigner strings of the fermionic operators
-are added.
-
-With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
-than `100 * Float64_threshold()`.
+The value is a `ComplexF64`. With `T = Float64`, its real part is returned, with a warning
+if the imaginary part is larger than `100 * Float64_threshold()`.
 
 #### Example:
-    measure(psi, ["Sz" => 1, "Sz" => 7])
-    measure(psi, ["Cdagup" => 2, "Cup" => 9])            # Jordan-Wigner strings added
-    measure(Float64, psi, ["Cdagup" => 2, "Cup" => 9])   # real part
+    # spins 1/2 (sites "S=1/2")
+    zz = measure(Float64, psi, ["Sz" => 1, "Sz" => 7])
+
+    # electrons (sites "Electron"): the Jordan-Wigner strings are added
+    hop = measure(psi, ["Cdagup" => 2, "Cup" => 9])
 """
 function measure(::Type{T}, psi::MPS, oppairs::Vector{Pair{String, Int}};
                  isfermions::Bool = true)::T where T <: Union{ComplexF64, Float64}

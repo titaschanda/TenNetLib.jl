@@ -4,7 +4,7 @@
 """
     const Vector2{T} = Vector{Vector{T}}
 
-`Vector` of `Vector`s.
+A vector of vectors.
 """
 const Vector2{T} = Vector{Vector{T}}
 
@@ -13,7 +13,8 @@ const Vector2{T} = Vector{Vector{T}}
 """
     const IDType = ITensors.IDType
 
-Type of randomly generated id. It is usually `UInt64`.
+The type of the random ids made by [`gen_rand_id`](@ref TenNetLib.gen_rand_id), usually
+`UInt64`.
 """
 const IDType = ITensors.IDType
 
@@ -22,18 +23,15 @@ const IDType = ITensors.IDType
 """
     const IDTensors = Dict{IDType, ITensor}
 
-Dictionary from randomly generated ids to `ITensor`s.
+A dictionary from random ids to `ITensor`s, such as the terms of a `CouplingModel` on one
+site.
 """
 const IDTensors = Dict{IDType, ITensor}
 
 #################################################################################
 
-"""
-    function _scalartype(idt::IDTensors)
-
-Internal helper function that returns the element type (e.g., `Float64` or `ComplexF64`) of
-the `IDTensors`.
-"""
+# The element type (e.g., `Float64` or `ComplexF64`) of the tensors of `idt`; `Bool` if it is
+# empty
 function _scalartype(idt::IDTensors)
     if length(idt) == 0
         return Bool

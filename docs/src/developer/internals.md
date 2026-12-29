@@ -1,8 +1,8 @@
 # Developer notes
 
 This page lists types and functions that are used inside the library. They are public, so
-that new environments, operators and networks can be built from them, but they are not needed
-to run the algorithms.
+that new environments, operators and networks can be built from them. They are not needed to
+run the algorithms.
 
 **On this page:** [`ProjMPOSum2`](@ref ProjMPOSum2), [`ProjMPS2`](@ref ProjMPS2), [methods of the built-in environments of MPS](#Matrix-product-states) and [of loop-free networks](#Loop-free-tensor-networks), [`Vector2`](@ref TenNetLib.Vector2), [`IDType`](@ref TenNetLib.IDType), [`IDTensors`](@ref TenNetLib.IDTensors), [`gen_rand_id`](@ref TenNetLib.gen_rand_id), [`combineinds`](@ref TenNetLib.combineinds(inds::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)), [`indexintersection`](@ref TenNetLib.indexintersection(inds1::Vector{Index{Int}}, inds2::Vector{Index{Int}}; maxdim::Union{Nothing, Int} = nothing, kwargs...)).
 
@@ -21,9 +21,12 @@ ProjMPS2(M::MPS)
 
 ## Methods of the built-in environments
 
-These are the methods through which `StateEnvs` uses its built-in environments. They implement
-the interfaces of [`AbstractProjEnv`](@ref) (matrix product states) and
-[`AbstractLFTNProjEnv`](@ref) (loop-free networks).
+These are the methods through which `StateEnvs` uses its built-in environments. They
+implement three interfaces:
+ - that of [`AbstractProjEnv`](@ref), for `ProjMPOSum2`, `ProjCouplingModel` and
+   `ProjPenalty`;
+ - that of `AbstractProjMPO` of ITensorMPS, for `ProjMPS2`;
+ - that of [`AbstractLFTNProjEnv`](@ref), for the environments of loop-free networks.
 
 ### Matrix product states
 
@@ -92,7 +95,7 @@ Base.copy(env::LFTNProjPenalty)
 
 ## Building blocks of the operators and networks
 
-These names are not exported: write them with the module, e.g. `TenNetLib.combineinds`.
+These names are not exported: write them with the module, e.g., `TenNetLib.combineinds`.
 
 ```@docs
 TenNetLib.Vector2

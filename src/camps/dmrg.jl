@@ -27,9 +27,9 @@ const _clifford_dmrg_options = (:criterion, :nscreen, :entanglement_tol, :entang
 
 #################################################################################
 
-# Solver of `clifford_dmrg` for `fullsweep!` (two-site updates of a `ProjMPO` only): the
-# ground state of the two-site tensor by `eig_solver`, then, if `active`, the best Clifford
-# gate on it, which is also applied to the MPO and added to `circuit`.
+# The solver of `clifford_dmrg` for `fullsweep!`, for two-site updates of a `ProjMPO` only.
+# It finds the ground state of the two-site tensor by `eig_solver`. Then, if `active`, it
+# applies the best Clifford gate to that tensor and to the MPO, and adds it to `circuit`.
 mutable struct _CliffordDMRGSolver{I <: Index}
     circuit::CliffordCircuit
     sites::Vector{I}
@@ -101,110 +101,130 @@ end
 #################################################################################
 
 """
-    function clifford_dmrg(psi0::MPS, os::OpStrings, params::DMRGParams;
-                           kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS, CliffordCircuit}
+    function clifford_dmrg(psi0::MPS, os::OpStrings, params::DMRGParams; kwargs...
+                           )::Tuple{Union{Float64, ComplexF64}, MPS, CliffordCircuit}
     function clifford_dmrg(phi0::MPS, circuit::CliffordCircuit, os::OpStrings,
-                           params::DMRGParams;
-                           kwargs...)::Tuple{Union{Float64, ComplexF64}, MPS, CliffordCircuit}
+                           params::DMRGParams; kwargs...
+                           )::Tuple{Union{Float64, ComplexF64}, MPS, CliffordCircuit}
 
-Clifford-augmented DMRG (CA-DMRG, X. Qian et al.,
-[Phys. Rev. Lett. 133, 190402 (2024)](https://doi.org/10.1103/PhysRevLett.133.190402)) of
-the ground state of the Hamiltonian `os` (experimental). The ground state is written as
-`|Ψ> = C^† |φ>`, with `φ` an MPS (the MPS part) and `C` a `CliffordCircuit`, and found by
-two-site DMRG of `φ` with the Hamiltonian `H_C = C H C^†`. At each two-site update, after
-the eigensolver, the two-site Clifford gate `U` that lowers the entanglement of the
-two-site tensor the most is applied to it before the SVD, and `H_C` becomes `U H_C U^†` and
-`C` becomes `U C`. The gates are chosen as in `clifford_disentangle` (20 classes of gates,
-compared through the Gram matrix of the two-site tensor).
+Finds the ground state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle`` of the Hamiltonian `os`
+by Clifford-augmented DMRG (CA-DMRG, experimental), and returns the energy, the MPS part
+``|\\phi\\rangle`` and the Clifford circuit ``C``.
 
-Only the two MPO tensors of the bond are rotated, so the environments are kept. The bond
-dimension of the MPO grows with the gates; when its largest value exceeds that of
-`MPO(os)`, `D`, by more than `max(mpo_growth_abs, ⌈mpo_growth_rel * D⌉)` after a sweep, the
-MPO is rebuilt from the Pauli strings of `os` rotated through the circuit (see
-`clifford_rotate`), and all the environments are recalculated. It is rebuilt only if gates
-were added since it was last built; once the exact rotated MPO itself exceeds the limit,
-every sweep that adds gates rebuilds it.
+CA-DMRG is two-site DMRG of ``|\\phi\\rangle`` with the rotated Hamiltonian
+``H_C = C H C^\\dagger``, run through the stages of `params` as by
+[`dmrg2`](@ref dmrg2(::MPS, ::MPO, ::DMRGParams)). After each update, it applies the two-site
+Clifford gate that lowers the entanglement of ``|\\phi\\rangle`` the most, and adds it to
+``C``. The method is that of X. Qian et al.,
+[Phys. Rev. Lett. 133, 190402 (2024)](https://doi.org/10.1103/PhysRevLett.133.190402).
 
-The second form continues from the state `|Ψ> = C^† |φ_0>`: the Hamiltonian is rotated
-through the given `circuit` first, and the new gates are appended to a copy of it.
+The first form starts from the MPS `psi0`, with an empty circuit. The second form continues
+from the state ``C^\\dagger |\\phi_0\\rangle`` given by `phi0` and `circuit`: the Hamiltonian
+is first rotated through `circuit`, and the new gates are appended to a copy of it.
 
-Only the ground state: no penalty states. Excited states are found by the usual DMRG with
-the rotated Hamiltonian and the ground state as penalty state, in the same frame (see the
-example). Once the gates no longer change (the search pauses), `φ` can also be converged
-further with one-site DMRG (`dmrg1`) of the rotated Hamiltonian at a fixed circuit, which
-is cheaper than the two-site sweeps (see the example). Expectation values of `|Ψ>` are
-given by `measure(circuit, phi, ...)`, and operators are applied to it by
-`apply(op, circuit, phi)`.
-
-Works with `"S=1/2"` and `"Qubit"` sites, without QNs or conserving Sz (`conserve_sz`, or
-`conserve_number` for `"Qubit"`) or only its parity (`conserve_szparity`, or
+Works with `"S=1/2"` and `"Qubit"` sites, without QNs, conserving Sz (`conserve_sz`, or
+`conserve_number` for `"Qubit"`) or conserving only its parity (`conserve_szparity`, or
 `conserve_parity`).
 
-**Warning: with QNs, the gain is smaller.** Only the gates that conserve the QNs are tried:
-4 of the 20 classes when Sz is conserved, 12 when its parity is (see `clifford_disentangle`).
-In tests, no Sz-conserving gate was applied in Heisenberg chains, so CA-DMRG with Sz
-conserved was plain DMRG; the parity-conserving gates helped in some models and not in
-others. Compare with a run without QNs, and with plain DMRG with QNs, before relying on it.
+!!! warning "With QNs, the gain is smaller"
+    Only the gates that conserve the QNs are tried: 4 of the 20 classes when Sz is
+    conserved, 12 when its parity is (see `clifford_disentangle`). In tests, no
+    Sz-conserving gate was applied in Heisenberg chains, so CA-DMRG with Sz conserved was
+    plain DMRG. The parity-conserving gates helped in some models and not in others.
+    Compare with a run without QNs, and with plain DMRG with QNs, before relying on it.
+
+With the results:
+ - Expectation values of ``|\\Psi\\rangle`` are given by
+   [`measure`](@ref measure(::Type{T}, circuit::CliffordCircuit, phi::MPS, opstr::String, pos::Int) where T <: Union{ComplexF64, Float64})
+   with the circuit and the MPS part, and operators are applied to ``|\\Psi\\rangle`` by
+   [`apply`](@ref ITensors.apply(os::OpStrings, circuit::CliffordCircuit, phi::MPS)).
+ - Excited states are found by the usual DMRG with the rotated Hamiltonian and the ground
+   state as a penalty state, in the same frame (see the example). CA-DMRG itself finds only
+   the ground state: it takes no penalty states.
+ - Once the gates no longer change (the search pauses), ``|\\phi\\rangle`` can be converged
+   further with single-site DMRG (`dmrg1`) of the rotated Hamiltonian at a fixed circuit,
+   which is cheaper than the two-site sweeps (see the example).
+
+**How it works.** At each two-site update, after the eigensolver, the two-site Clifford gate
+``U`` that lowers the entanglement of the two-site tensor the most is applied to it before
+the SVD. The gate is chosen as in
+[`clifford_disentangle`](@ref clifford_disentangle(psi::MPS; kwargs...)). Then ``H_C``
+becomes ``U H_C U^\\dagger``, and ``C`` becomes ``U C``. The gates with complex entries are
+tried too: if one is applied, ``H_C`` and ``|\\phi\\rangle`` become complex. After a full
+sweep that applies no gate, the search pauses until the next stage of `params`, whose
+`maxdim` usually allows new gates.
+
+Only the two MPO tensors of the bond are rotated, so the environments are kept. The bond
+dimension of the MPO grows with the gates. When it has grown too much after a sweep (see
+`mpo_growth_abs`), the MPO is rebuilt from the Pauli strings of `os` rotated through the
+circuit (see [`clifford_rotate`](@ref)), and all the environments are recalculated. It is
+rebuilt only if gates were added since it was last built. Once the exact rotated MPO itself
+exceeds the limit, every sweep that adds gates rebuilds it.
 
 #### Arguments:
  - `psi0::MPS`: The initial state (with an empty circuit).
- - `phi0::MPS`, `circuit::CliffordCircuit`: The initial state `C^† |φ_0>`. Not changed.
+ - `phi0::MPS`, `circuit::CliffordCircuit`: The initial state
+   ``C^\\dagger |\\phi_0\\rangle``. Not changed.
  - `os::OpStrings`: The Hamiltonian, in the original frame.
- - `params::DMRGParams`: The sweeps, as in `dmrg2`.
+ - `params::DMRGParams`: The stages of the sweeps. They set `maxdim`, `cutoff` and `noise`,
+   which cannot be given as named arguments.
 
 #### Named arguments and their default values:
+ - `clifford_startdim::Int = 0`: The search for gates starts at the first sweep that begins
+   with `maxlinkdim(phi) >= clifford_startdim`. With `0`, it starts at the very first sweep.
+   Gates found in the first sweeps fit a poor approximation of the ground state, such as a
+   random MPS or a strongly truncated one. They lengthen the Pauli strings of ``H_C`` and
+   enlarge its MPO, and the later sweeps only add gates to them. Starting at a moderate bond
+   dimension costs a few cheap sweeps without gates, and gives better gates.
  - `criterion::String = "screened_entropy"`, `nscreen::Int = 4`: The entanglement that the
    gates lower, as in `clifford_disentangle`.
- - `entanglement_tol::Float64 = 1e-10`,
-   `entanglement_rtol::Float64 = 0.005`: A gate is applied only if it lowers the
-   entropy `S` of `criterion` at its bond by more than `max(entanglement_tol,
-   entanglement_rtol * S)`. Gates with a marginal gain lengthen the Pauli strings of `H_C`,
-   and so enlarge its MPO and slow down the eigensolver, for little gain in the
-   truncation.
- - `clifford_startdim::Int = 0`: The gates are searched from the first sweep that starts
-   with a largest bond dimension of `φ` of at least `clifford_startdim`. With the default
-   `0`, from the first sweep. After a full sweep that applies no gate, the search pauses
-   until the next level of `params` (whose `maxdim` usually allows new gates). Gates found
-   in the first sweeps disentangle a poor approximation of the ground state (e.g. a random
-   MPS, or a strongly truncated one): they fit that state, lengthen the Pauli strings of
-   `H_C` and enlarge its MPO, and the later sweeps only add gates to them. Starting at a
-   moderate bond dimension costs a few cheap sweeps without gates and gives better gates.
+ - `entanglement_tol::Float64 = 1e-10`, `entanglement_rtol::Float64 = 0.005`: A gate is
+   applied only if it lowers the entropy `S` of `criterion` at its bond by more than
+   `max(entanglement_tol, entanglement_rtol * S)`. Gates with a marginal gain lengthen the
+   Pauli strings of ``H_C``, and so enlarge its MPO and slow down the eigensolver, for
+   little gain in the truncation.
  - `mpo_cutoff::Float64 = Float64_threshold()`, `mpo_maxdim::Int = typemax(Int)`: Cutoff
-   and maximum bond dimension of the SVDs of the MPO (in the rotation of its tensors and
-   when it is built). A finite `mpo_maxdim` makes `H_C`, and the energy, approximate.
+   and maximum bond dimension of the SVDs of the MPO, in the rotation of its tensors and
+   when it is built. A finite `mpo_maxdim` makes ``H_C``, and the energy, approximate.
  - `mpo_growth_abs::Int = 8`, `mpo_growth_rel::Float64 = 0.2`: The MPO is rebuilt after a
-   sweep when its largest bond dimension exceeds `D + max(mpo_growth_abs,
-   ⌈mpo_growth_rel * D⌉)`, with `D` that of `MPO(os)` (also with a given `circuit`), and
-   gates were added since it was last built.
- - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep (as `dmrg2`,
-   followed by the state of the search, `on`, `off` before `clifford_startdim` or `paused`,
-   the number of gates and the bond dimension of the MPO), `2` after every update.
- - `energy_err_goal`, `normalize`, `mindim`, `svd_alg` and the options of the solver, as in
-   `dmrg2`. `maxdim`, `cutoff` and `noise` are given in `params`. `entropy_err_goal` is not
-   accepted: the gates lower the entropy from sweep to sweep.
+   sweep when its largest bond dimension exceeds `D`, the largest bond dimension of
+   `MPO(os)`, by more than `max(mpo_growth_abs, ceil(Int, mpo_growth_rel * D))`. With a
+   given `circuit`, `D` is still that of the unrotated `MPO(os)`.
+ - `outputlevel::Int = 1`: `0` prints nothing, `1` prints after every sweep, and `2` after
+   every update. After every sweep, the output of `dmrg2` is followed by the state of the
+   search (`on`, `paused`, or `off` before `clifford_startdim`), the number of gates and
+   the bond dimension of the MPO.
+ - `energy_err_goal`, `normalize`, `mindim`, `svd_alg` and the options of the solver: As in
+   `dmrg2`. `entropy_err_goal` is not accepted: the gates lower the entropy from sweep to
+   sweep.
 
 #### Return values:
  - `::Union{Float64, ComplexF64}`: The energy.
- - `::MPS`: The MPS part `φ`.
- - `::CliffordCircuit`: The circuit `C`.
-
-All the gates are used, including those with complex entries: if one is applied, `H_C` and
-`φ` become complex.
+ - `::MPS`: The MPS part ``|\\phi\\rangle``.
+ - `::CliffordCircuit`: The circuit ``C``.
 
 #### Example:
     sites = siteinds("S=1/2", N)
-    params = DMRGParams(; maxdim = [16, 32, 64], nsweeps = [5, 5, 10],
-                        cutoff = 1e-12, noise = 1e-3, noisedecay = 2,
-                        disable_noise_after = 3)
-    E0, phi0, C = clifford_dmrg(random_mps(sites), os, params; clifford_startdim = 32)
-    sz = measure(Float64, C, phi0, "Sz")
+    psi0 = random_mps(sites)
 
-    # converge further at the fixed circuit with one-site sweeps (cheaper)
-    HC = clifford_rotate(C, os, sites)
-    E0, phi0 = dmrg1(phi0, HC, DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12))
+    params = DMRGParams(; maxdim = [16, 32, 64],
+                        nsweeps = [5, 5, 10],
+                        cutoff = 1e-12,
+                        noise = 1e-3,
+                        noisedecay = 2.0,
+                        disable_noise_after = 3)
+
+    energy, phi, circuit = clifford_dmrg(psi0, os, params; clifford_startdim = 32)
+
+    sz = measure(Float64, circuit, phi, "Sz")
+
+    # converge further at the fixed circuit, with single-site sweeps (cheaper)
+    HC = clifford_rotate(circuit, os, sites)
+    params1 = DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12)
+    energy, phi = dmrg1(phi, HC, params1)
 
     # the first excited state, in the same frame
-    E1, phi1 = dmrg2(random_mps(sites), HC, [phi0], params; weight = 10.0)
+    energy1, phi1 = dmrg2(psi0, HC, [phi], params; weight = 10.0)
 """
 clifford_dmrg(psi0::MPS, os::OpStrings, params::DMRGParams; kwargs...) =
     clifford_dmrg(psi0, CliffordCircuit(), os, params; kwargs...)

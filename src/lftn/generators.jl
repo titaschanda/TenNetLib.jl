@@ -1,13 +1,14 @@
 
 #################################################################################
 
-# A reference QN sector for every link, consistent at every node: from `center_node` to the
-# leaves, each node splits its target charge (`qn` at the center, the chosen charge of the
-# link to its parent elsewhere) among its legs (sites and links to its children), one random
-# leg at a time, such that the rest stays reachable. The link indices, built from the leaves
-# with all their sectors, already hold the charges that each subtree can form, so only the
-# legs of one node are combined at a time (as the construction of the links did). Returns,
-# for each link, its child node and the charge of the subtree below the link.
+# A reference symmetry sector for every link, consistent at every node. From `center_node`
+# to the leaves, each node splits its target charge among its legs (its sites and the links
+# to its children), one random leg at a time, such that the rest stays reachable. The target
+# charge is `qn` at the center, and elsewhere the charge chosen for the link to the parent.
+# The link indices, built from the leaves with all their sectors, already hold the charges
+# that each subtree can form. So only the legs of one node are combined at a time, as in the
+# construction of the links. Returns, for each link, its child node and the charge of the
+# subtree below the link.
 function _reference_charges(fname::String, graph::LFTNGraph{LFTNNode},
                             inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
                             center_node::LFTNNode, qn::QN)::Dict{LFTNLink, Tuple{LFTNNode, QN}}
@@ -53,10 +54,11 @@ end
 #################################################################################
 
 # Largest dimension of the link between `node1` and `node2` before the reduction to
-# `linkdims`. A combiner multiplies the dimensions of the blocks of the legs it combines: the
-# links of a node but one (all of them if the node has sites, one of which can be left out
-# instead) and its sites. The cap of a link is that of the node, of the two, where these
-# products are largest, so that they stay within an `Int` at every node. At most 2^30.
+# `linkdims`, at most 2^30. A combiner multiplies the dimensions of the blocks of the legs it
+# combines: the sites of a node and all its links but one. If the node has sites, all its
+# links can be combined instead, with one of the sites left out. The cap of a link is the
+# smaller of the caps of its two nodes, i.e., that of the node where these products are
+# largest, so that they stay within an `Int` at every node.
 _qn_link_cap(sites::Vector{<:Index}, graph::LFTNGraph{LFTNNode},
              site_to_node::Dict{Int, LFTNNode}, node1::LFTNNode, node2::LFTNNode)::Int =
     min(_qn_node_cap(sites, graph, site_to_node, node1),
@@ -285,18 +287,24 @@ end
                          site_to_node::Dict{Int, LFTNNode};
                          linkdims::Int, qn::QN = QN(), numclean::Int = 100) where T
 
-Returns an `LFTN` with random elements on any loop-free `graph`, from the site indices
-`sites`, `site_to_node::Dict{Int, LFTNNode}` that maps each site to its node, the initial bond
-dimension `linkdims` and (optional) symmetry sector `qn`.
+Returns a random loop-free tensor network (`LFTN`) on the site indices `sites` and any
+loop-free `graph`, with bond dimension `linkdims`. With QNs, the network is in the symmetry
+sector `qn`. The graph and the map `site_to_node` come from a graph function, such as
+[`fork_graph`](@ref) or [`binary_tree_graph`](@ref), or are built by hand.
+
+#### Arguments:
+ - `sites::Vector{Index{T}}`: The site indices.
+ - `graph::LFTNGraph{LFTNNode}`: The graph, e.g., from `fork_graph` or `binary_tree_graph`.
+ - `site_to_node::Dict{Int, LFTNNode}`: Maps each site to its node.
 
 #### Named arguments and their default values:
- - `linkdims::Int` (required): Initial bond dimension.
- - `qn::QN = QN()`: Symmetry sector.
+ - `linkdims::Int` (required): Initial bond dimension, the largest one. A link has fewer
+   states if the sites on its side away from the orthogonality center form fewer. With QNs,
+   the sites on both sides limit it, and it keeps only the symmetry sectors that they can
+   form.
+ - `qn::QN = QN()`: The symmetry sector of the network (only with QNs).
  - `numclean::Int = 100`: Number of passes that bring the bond dimensions of a QN-conserving
    network close to `linkdims`. Not used without QNs.
-
-**Note**: For QN-conserving networks, the bond dimension can be smaller than `linkdims`:
-the symmetry sectors of each link are limited to those that the sites can form.
 
 #### Return values:
  - `::LFTN`: The network, normalized, with its orthogonality center on the central node of
@@ -305,8 +313,9 @@ the symmetry sectors of each link are limited to those that the sites can form.
 #### Example:
     graph, site_to_node = fork_graph([4, 4, 4])
     sites = siteinds("Electron", 12; conserve_qns = true)
-    psi = random_lftn(sites, graph, site_to_node; linkdims = 16,
-                      qn = QN(("Nf", 12, -1), ("Sz", 0)))
+
+    qn = QN(("Nf", 12, -1), ("Sz", 0))
+    psi = random_lftn(sites, graph, site_to_node; linkdims = 16, qn = qn)
 """
 function random_lftn(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                      site_to_node::Dict{Int, LFTNNode};

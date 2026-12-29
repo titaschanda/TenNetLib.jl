@@ -3,9 +3,10 @@
 """
     const LFTNNode = Tuple{Int, Int}
 
-Node of a loop-free tensor network, a tuple of two `Int`s `(ll, nn)`. In a `BTTN`, `ll` is
-the layer and `nn` the position in the layer. Physical site `n` is treated as the node
-`(0, n)` in links. `LFTNNode()` returns `(typemin(Int), typemin(Int))`, which means "no node".
+Node of a loop-free network: a tuple of two `Int`s `(ll, nn)`. In a `BTTN`, `ll` is the
+layer and `nn` the position in the layer. In links, the label `(0, n)` stands for the site
+`n`, so it is never a node. `LFTNNode()` returns `(typemin(Int), typemin(Int))`, which means
+"no node".
 """
 const LFTNNode = Tuple{Int, Int}
 LFTNNode() = (typemin(Int), typemin(Int))
@@ -19,7 +20,7 @@ LFTNNode() = (typemin(Int), typemin(Int))
     end
 
 A link (bond) between the nodes `first` and `second`. Their order does not matter for
-comparison and as a `Dict` key; `bond_spectrum` with `by_charge = true` labels the sectors by
+comparison and as a `Dict` key. `bond_spectrum` with `by_charge = true` labels the sectors by
 the side of `first`.
 """
 struct LFTNLink
@@ -37,8 +38,8 @@ Base.:(==)(obj1::LFTNLink, obj2::LFTNLink) =
 """
     abstract type AbstractLFTN{T}
 
-Supertype of the loop-free tensor networks `LFTN` (any loop-free graph) and `BTTN` (binary
-tree). `T` is the storage type of the site indices: `Int` for dense and `QNBlocks` for
+Supertype of the loop-free networks: `LFTN` on any loop-free graph and `BTTN` on a binary
+tree. `T` is the storage type of the site indices: `Int` for dense and `QNBlocks` for
 QN-conserving ones.
 
 Every subtype has the fields of `LFTN`: `sites`, `graph`, `tensors`, `orthocenter` and

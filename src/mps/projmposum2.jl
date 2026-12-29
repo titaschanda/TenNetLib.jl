@@ -6,7 +6,8 @@
         PHs::Vector{ProjMPO}
     end
 
-Holds the environments of a sum of MPOs.
+The environment of a sum of MPOs, which `StateEnvs` builds for a `Vector{MPO}`.
+ - `PHs::Vector{ProjMPO}`: The environment of each MPO.
 """
 mutable struct ProjMPOSum2 <: AbstractProjEnv
     PHs::Vector{ProjMPO}
@@ -17,7 +18,8 @@ end
 """
     function ProjMPOSum2(Hs::Vector{MPO})
 
-Constructor of the `ProjMPOSum2`.
+Returns the `ProjMPOSum2` of the sum of the MPOs `Hs`. Either all of them or none must have
+QNs.
 """
 function ProjMPOSum2(Hs::Vector{MPO})
     if !all(H -> hasqns(H) == hasqns(first(Hs)), Hs)
@@ -31,7 +33,7 @@ end
 """
     function Base.length(P::ProjMPOSum2)
 
-Returns the length of the underlying Environment.
+Returns the number of sites.
 """
 Base.length(P::ProjMPOSum2) = Base.length(P.PHs[begin])
 
@@ -40,7 +42,7 @@ Base.length(P::ProjMPOSum2) = Base.length(P.PHs[begin])
 """
     function Base.copy(P::ProjMPOSum2)
 
-Shallow copy of `ProjMPOSum2`.
+Returns a shallow copy of the `ProjMPOSum2`.
 """
 Base.copy(P::ProjMPOSum2) = ProjMPOSum2(Base.copy.(P.PHs))
 
@@ -49,7 +51,7 @@ Base.copy(P::ProjMPOSum2) = ProjMPOSum2(Base.copy.(P.PHs))
 """
     function nsite(P::ProjMPOSum2)
 
-Returns `nsite` of the `ProjMPOSum2`.
+Returns the number of sites of the effective Hamiltonian (`nsite`).
 """
 nsite(P::ProjMPOSum2) = nsite(P.PHs[begin])
 
@@ -58,7 +60,8 @@ nsite(P::ProjMPOSum2) = nsite(P.PHs[begin])
 """
     function set_nsite!(P::ProjMPOSum2, nsite::Int)::ProjMPOSum2
 
-Sets `nsite` of the `ProjMPOSum2`.
+Sets the number of sites of the effective Hamiltonian (`nsite`) in the environment of
+every MPO.
 """
 function set_nsite!(Ps::ProjMPOSum2, nsite::Int)::ProjMPOSum2
     for P in Ps.PHs
@@ -72,7 +75,7 @@ end
 """
     function Base.eltype(Ps::ProjMPOSum2)
 
-Returns the element type (e.g., `Float64` or `ComplexF64`) of `ProjMPOSum2`.
+Returns the element type (e.g., `Float64` or `ComplexF64`) of the `ProjMPOSum2`.
 """
 function Base.eltype(Ps::ProjMPOSum2)
     elts = eltype.(Ps.PHs)
@@ -84,7 +87,8 @@ end
 """
     function product(P::ProjMPOSum2, v::ITensor)::ITensor
 
-Returns the effective Hamiltonian at the current position applied to `v`.
+Returns the sum of the effective Hamiltonians of the MPOs, at the current position, applied
+to `v`. With `using_threaded_loop(true)`, the MPOs are applied in parallel threads.
 """
 function product(P::ProjMPOSum2, v::ITensor)::ITensor
 
@@ -115,9 +119,9 @@ end
 #################################################################################
 
 """
-    function position!(P::ProjMPOSum2, psi::MPS, k::Int)::ProjMPOSum2
+    function position!(P::ProjMPOSum2, psi::MPS, pos::Int)::ProjMPOSum2
 
-Computes the left and right environments of `psi` at position `k`.
+Computes the left and right environments of `psi` at position `pos`, for every MPO.
 """
 function position!(P::ProjMPOSum2, psi::MPS, pos::Int)::ProjMPOSum2
     @threaded_loop for p in P.PHs

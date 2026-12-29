@@ -4,18 +4,22 @@
     function applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)
 
 Returns ``H|\\phi\\rangle`` as a network of the type of `phi`, directly from the terms of the
-`CouplingModel`. The terms are joined into an operator network with the structure of `phi`,
-with the channels of an `LFTNO` on each link. This operator is compressed by SVDs with
-`operator_cutoff`, as `MPO(os, sites)` compresses an MPO, and applied by `apply` (zip-up).
+`CouplingModel`, in three steps:
+ 1. The terms are joined into an operator with the structure of `phi`, with the channels of
+    an `LFTNO` on each link.
+ 2. This operator is compressed as a network whose physical indices are the site indices
+    `s'` and `s`: it is brought to the canonical form toward its root, the central node of
+    the graph, and every link is truncated by an SVD with `operator_cutoff`.
+ 3. The compressed operator is applied with `apply` (`alg = "zipup"`).
 
 #### Named arguments and their default values:
  - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond dimension of the resulting network.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
  - `operator_cutoff::Float64 = Float64_threshold()`: Cutoff for the compression of the
-   operator: at each link, the discarded singular values ``\\sigma_k`` satisfy
+   operator: at each link, the discarded singular values ``\\sigma_k`` of the operator split
+   at that link satisfy
    ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\epsilon \\sum_k \\sigma_k^2``, with
-   ``\\epsilon`` = `operator_cutoff`.
-   No compression if `operator_cutoff <= 0`.
+   ``\\epsilon`` = `operator_cutoff`. No compression if `operator_cutoff <= 0`.
  - `oversample::Int = 10`, `sketch_cutoff::Float64 = Float64_threshold()`: Not used; accepted
    for compatibility with the MPS method.
 
@@ -38,22 +42,28 @@ end
 """
     function applyH(P, phi::AbstractLFTN; kwargs...)
 
-Returns ``H|\\phi\\rangle`` as a network of the type of `phi`, where `P` is an environment:
-`ProjLFTNO`, `LFTNProjCouplingModel`, `LFTNProjPenalty`, or a user-defined one that defines
-`applyH`. Needed only for Global Subspace Expansion, so it is optional for user-defined
-environments. GSE calls a user-defined method with `maxdim` and `cutoff` only.
+Returns ``H|\\phi\\rangle`` as a network of the type of `phi`, where ``H`` is the
+Hamiltonian of the environment `P`. For an `LFTNProjPenalty`, ``H`` includes the penalty
+terms.
+
+`P` can be a `ProjLFTNO`, an `LFTNProjCouplingModel`, an `LFTNProjPenalty`, or a
+user-defined environment that defines `applyH`. Only Global Subspace Expansion (GSE) needs
+`applyH`, so it is optional for a user-defined environment. GSE calls a user-defined method
+with `maxdim` and `cutoff` only.
 
 #### Named arguments and their default values:
  - `maxdim::Int = maxlinkdim(phi) + 2`: Maximum bond dimension of the resulting network.
  - `cutoff::Float64 = Float64_threshold()`: Cutoff of the final truncation.
- - `operator_cutoff::Float64 = Float64_threshold()`: Only for `LFTNProjCouplingModel`; see
-   [`applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)`](@ref).
- - `cache_operator::Bool = true`: Only for `LFTNProjCouplingModel`: whether the environment
-   keeps the operator network built from its terms, so that the next calls (e.g., the next
-   GSE) do not build it again. It costs the memory of the operator for as long as the
-   environment lives; `false` does not keep it, and drops one already kept.
+ - `operator_cutoff::Float64 = Float64_threshold()`: Only for an `LFTNProjCouplingModel`,
+   also inside an `LFTNProjPenalty`; see
+   [`applyH(H::CouplingModel, phi)`](@ref applyH(::CouplingModel, ::AbstractLFTN)).
+ - `cache_operator::Bool = true`: Only for an `LFTNProjCouplingModel`, also inside an
+   `LFTNProjPenalty`: whether the environment keeps the operator built from its terms, so
+   that the next calls, e.g., the next GSE, do not build it again. The kept operator takes
+   memory for as long as the environment lives. With `false`, the operator is not kept, and
+   one already kept is dropped.
  - `oversample::Int = 10`, `sketch_cutoff::Float64 = Float64_threshold()`: Not used; see
-   [`applyH(H::CouplingModel, phi::AbstractLFTN; kwargs...)`](@ref).
+   [`applyH(H::CouplingModel, phi)`](@ref applyH(::CouplingModel, ::AbstractLFTN)).
 """
 function applyH(P::ProjLFTNO, phi::AbstractLFTN; kwargs...)::AbstractLFTN
     maxdim::Int = get(kwargs, :maxdim, maxlinkdim(phi) + 2)
@@ -91,8 +101,8 @@ function _add_penalty(P::LFTNProjPenalty, phi::AbstractLFTN, Hphi::AbstractLFTN,
 end
 
 # Passes `operator_cutoff`, `cache_operator` and `oversample` only to the built-in
-# environments. A user-defined
-# `applyH` gets `maxdim` and `cutoff` only, so it can pass them on to, e.g., `apply`.
+# environments. A user-defined `applyH` gets `maxdim` and `cutoff` only, so it can pass them
+# on to, e.g., `apply`.
 function _applyH(P::AbstractLFTNProjEnv, phi::AbstractLFTN; kwargs...)::AbstractLFTN
     res = applyH(P, phi; maxdim = get(kwargs, :maxdim, maxlinkdim(phi) + 2),
                  cutoff = get(kwargs, :cutoff, Float64_threshold()))
@@ -135,8 +145,8 @@ end
 
 # The terms of each site are kept on the links of the sites, which are never invalidated.
 # They already have the QNs of the network. With `cache_operator = true`, the operator is
-# kept in the environment (`P.opcache`) and reused while the cutoff and
-# the structure of the network are the same; with `false`, a kept operator is dropped.
+# kept in the environment (`P.opcache`) and reused while the cutoff and the structure of the
+# network are the same. With `false`, a kept operator is dropped.
 function _operator_of(fname::String, phi::AbstractLFTN, P::LFTNProjCouplingModel{T},
                       operator_cutoff::Float64; cache_operator::Bool = true)::LFTNO where T
     if cache_operator && !isnothing(P.opcache) && first(P.opcache) == operator_cutoff
@@ -180,11 +190,11 @@ end
 
 #################################################################################
 
-# The terms `terms[n]` of each site `n` (tensors with the same id on different sites form one
-# term, joined by "OpLink" indices) as an LFTNO with the structure of `psi`, rooted at the
-# central node. Each link (from a node to its parent) carries the channels: 1 = identity
-# below the link, 2 = one complete term below the link, then, for every term that crosses the
-# link, its OpLink indices that cross, combined into one block. Not compressed.
+# The terms `terms[n]` of each site `n` as an LFTNO with the structure of `psi`, rooted at
+# the central node. Tensors with the same id on different sites form one term, joined by
+# "OpLink" indices. Each link, from a node to its parent, carries the channels: 1 = identity
+# below the link, 2 = one complete term below the link, then one block for every term that
+# crosses the link: its OpLink indices that cross the link, combined. Not compressed.
 function _lftno_from_terms(psi::AbstractLFTN, terms::Vector{IDTensors})::LFTNO
 
     graph = psi.graph

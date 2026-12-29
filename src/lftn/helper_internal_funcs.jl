@@ -1,12 +1,7 @@
 
 #################################################################################
 
-"""
-    function _minimum_power2_greater_than(n::Int)
-
-Internal function to find the smallest power of 2 that is greater than or equal to the
-input number.
-"""
+# The smallest power of 2 that is greater than or equal to the positive integer `n`
 function _minimum_power2_greater_than(n::Int)
     if n <= 0
         error("`_minimum_power2_greater_than()`: Input must be a positive integer !!")
@@ -21,12 +16,8 @@ end
 
 #################################################################################
 
-"""
-    function _setdir_keep_flux(ind::Index, d::ITensors.Arrow)
-
-Internal function that returns an `Index` with the arrow `d` and the same flux as `ind`
-(the QNs are negated when the arrow is flipped). Dense indices are returned unchanged.
-"""
+# `ind` with the arrow `d` and the same flux: the QNs are negated when the arrow is flipped.
+# A dense index is returned unchanged.
 function _setdir_keep_flux(ind::Index{QNBlocks}, d::ITensors.Arrow)::Index{QNBlocks}
     dir(ind) == d && return ind
     return Index([(-x.first) => x.second for x in space(ind)]; dir = d, tags = tags(ind))
@@ -65,8 +56,8 @@ end
 # Returns the order to contract a few tensors, as a nested sequence for
 # `ITensors.contract(tensors; sequence)`. The cost of a pairwise contraction is the product
 # of the dimensions of all the indices involved. Up to `_MAX_EXHAUSTIVE` tensors, the
-# cheapest order is found by an exhaustive search over subsets, whose cost grows as 3^n;
-# above, the cheapest pair is contracted first (greedy).
+# cheapest order is found by an exhaustive search over subsets, whose cost grows as 3^n.
+# Above, the cheapest pair is contracted first (greedy).
 const _MAX_EXHAUSTIVE = 8
 
 function _contraction_sequence(tensors::Vector{ITensor})

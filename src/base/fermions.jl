@@ -16,9 +16,10 @@ end
     function bosonize(oppair::Vector{Pair{String, Int}},
                       sites::Vector{Index{T}}) where T
 
-Puts the Jordan-Wigner string `"F"` between the fermionic operators of `oppair`, sorts the
-operators by site and joins the operators on the same site into one product (e.g.,
-`"Cdagup * F"`). Raises an error for an odd number of fermionic operators.
+Returns the operators of `oppair` with the Jordan-Wigner strings `"F"` added between the
+fermionic operators, together with the sign of their reordering. The operators are sorted by
+site, and those on the same site are joined into one product, such as `"Cdagup * F"`.
+Raises an error for an odd number of fermionic operators.
 
 #### Arguments:
  - `oppair::Vector{Pair{String, Int}}`: The operators, as pairs of an operator name and a

@@ -3,9 +3,9 @@
 # Environments of a unit-cell MPS with a unit-cell MPO (fixed points of the transfer matrix).
 #
 # `GL[i]` is the left environment on the bond right of site `i`: the contraction of all the
-# sites up to `i` with `AL`, `W`, `dag(AL)'`; indices: the link of `AL` (ket), its primed
-# dual (bra) and the link of `W`. `GR[i]` is the right environment on the same bond, from all
-# the sites after `i` with `AR`. Channel by channel:
+# sites up to `i` with `AL`, `W`, `dag(AL)'`. Its indices are the link of `AL` (ket), its
+# primed dual (bra) and the link of `W`. `GR[i]` is the right environment on the same bond,
+# from all the sites after `i` with `AR`. Channel by channel:
 #  - left: identity channel = identity matrix (`AL` is left-canonical); channels of the parts
 #    iterated to their fixed point (exact after a finite number of cell transfers for an MPO
 #    compressed without loss: a part never returns to itself); complete channel from a linear
@@ -30,14 +30,19 @@
         midsweep::Bool
     end
 
-A unit-cell MPS with the environments of a unit-cell MPO on every bond of the cell.
+A unit-cell MPS together with the environments of a unit-cell MPO on every bond of the cell.
+VUMPS and iDMRG update it in place, as the sweeps of DMRG update a `StateEnvs` for a finite
+MPS.
 
  - `psi::UnitCellMPS{I}`: The state.
  - `H::UnitCellMPO{I}`: The Hamiltonian.
- - `GL`, `GR`: The left and right environments on the bond right of each site.
- - `energy::Float64`: The energy per cell, from the left environments.
- - `ageL`, `ageR`: For each bond, the number of sites the iDMRG sweeps have added to its
-   left and right environments since they were last computed as fixed points (`0`).
+ - `GL::CellVector`, `GR::CellVector`: The left and right environments on the bond right of
+   each site.
+ - `energy::Float64`: The energy per cell, from the left environments computed as fixed
+   points. iDMRG sweeps by hand (`fullsweep!`, `update_position!`) do not update it.
+ - `ageL::Vector{Int}`, `ageR::Vector{Int}`: For each bond, the number of sites the iDMRG
+   sweeps have added to its left and right environments since they were last computed as
+   fixed points (`0` for fixed points).
  - `midsweep::Bool`: Whether an iDMRG sweep (`update_position!`) has started and not ended.
 """
 mutable struct UnitCellEnvs{I <: Index}
@@ -54,21 +59,23 @@ end
 #################################################################################
 
 """
-    function UnitCellEnvs(psi::UnitCellMPS{I}, H::UnitCellMPO{I}; kwargs...) where I <: Index
+    function UnitCellEnvs(psi::UnitCellMPS{I}, H::UnitCellMPO{I};
+                          kwargs...) where I <: Index
 
-Computes the environments of `H` for the state `psi`.
+Returns the `UnitCellEnvs` of an infinite MPS: a copy of the state `psi` together with the
+environments of the Hamiltonian `H`, computed as fixed points of the transfer matrix.
 
 #### Arguments:
- - `psi::UnitCellMPS{I}`: The state.
+ - `psi::UnitCellMPS{I}`: The state, of which a copy is stored.
  - `H::UnitCellMPO{I}`: The Hamiltonian, with the same site indices.
 
 #### Named arguments and their default values:
- - `envs_tol::Float64 = 1e-12`: Tolerance of the linear solve, relative to the norm of its
-   right-hand side.
+ - `envs_tol::Float64 = 1e-12`: Tolerance of the linear solve of the environments, relative
+   to the norm of its right-hand side.
 
 #### Example:
     sysenv = UnitCellEnvs(psi, H)
-    sysenv.energy / length(psi)        # energy per site
+    energy = sysenv.energy / length(psi)  # energy per site
 """
 function UnitCellEnvs(psi::UnitCellMPS{I}, H::UnitCellMPO{I};
                       kwargs...)::UnitCellEnvs{I} where I <: Index
@@ -84,8 +91,8 @@ end
 
 #################################################################################
 
-# The state of `sysenv` replaced by `psi`, with its environments; the linear solves start from
-# the environments of `sysenv` where the links are the same
+# The state of `sysenv` replaced by `psi`, with its environments. The linear solves start from
+# the environments of `sysenv` where the links are the same.
 function _set_state!(sysenv::UnitCellEnvs, psi::UnitCellMPS; envs_tol::Float64)::Nothing
     L = length(psi)
     GL, e = _left_environments(psi, sysenv.H, sysenv.GL[L]; tol = envs_tol)
@@ -102,9 +109,9 @@ end
 
 #################################################################################
 
-# Whether the state is in the mixed canonical form with the fixed-point environments: not
-# after iDMRG sweeps (`fullsweep!` without `idmrg!`: grown environments, the state in the form
-# of the sweeps), which serves only further sweeps
+# Whether the state is in the mixed canonical form with the fixed-point environments. It is
+# not after iDMRG sweeps (`fullsweep!` without `idmrg!`): they grow the environments and leave
+# the state in the form of the sweeps, which serves only further sweeps.
 _settled(sysenv::UnitCellEnvs)::Bool = all(iszero, sysenv.ageL) && all(iszero, sysenv.ageR)
 
 function _check_settled(fname::String, sysenv::UnitCellEnvs)::Nothing
@@ -123,11 +130,11 @@ end
 
 #################################################################################
 
-# The state after whole iDMRG sweeps in the mixed canonical form, from the right-canonical
-# tensors of the last sweep. The last of them is `C[L-1]^-1 AL[L] C[L]` in the
-# sweeps, far from an isometry when the sweeps have not converged and `C[L-1]` has small
-# singular values; with `regauge_alg = "qr"` or `"polar"` it is replaced by the right isometry
-# from `AL[L] C[L]` and `C[L-1]` (the regauge of VUMPS), with `"inverse"` (default) it is kept.
+# The state after whole iDMRG sweeps, in the mixed canonical form, from the right-canonical
+# tensors of the last sweep. In the sweeps, the last of them is `C[L-1]^-1 AL[L] C[L]`, far
+# from an isometry when the sweeps have not converged and `C[L-1]` has small singular values.
+# With `regauge_alg = "qr"` or `"polar"`, it is replaced by the right isometry from
+# `AL[L] C[L]` and `C[L-1]` (the regauge of VUMPS). With `"inverse"` (default), it is kept.
 function _swept_state(fname::String, sysenv::UnitCellEnvs;
                       regauge_alg::String = "inverse")::UnitCellMPS
     _check_between_sweeps(fname, sysenv)
@@ -144,19 +151,27 @@ end
 """
     function getpsi(sysenv::UnitCellEnvs)
 
-Returns a copy of the state of `sysenv` in the mixed canonical form, as `getpsi` of a finite
-MPS. After iDMRG sweeps by hand (`fullsweep!` without `idmrg!`), the state is brought to that
-form from the right-canonical tensors of the last sweep, as at the end of `idmrg!` (`sysenv`
-is not changed, so this is done at every call); this is not possible in the middle of a sweep.
-The last tensor of the cell is the one made in the sweeps with the inverse of the bond tensor
-on its left (the default `regauge_alg = "inverse"` of `idmrg!`), and the gauge fixing has the
-default tolerance of `mixed_gauge!`, `10 * Float64_threshold()`.
+Returns a copy of the state of `sysenv` in the mixed canonical form, as `getpsi` does for a
+finite MPS. `sysenv` is not changed.
+
+After iDMRG sweeps by hand (`fullsweep!` without `idmrg!`), the state is first brought to that
+form from the right-canonical tensors of the last sweep, as at the end of `idmrg!`. Since
+`sysenv` is not changed, this is done at every call. In the middle of a sweep, it raises an
+error.
+
+The last tensor of the cell is then the one made in the sweeps, with the inverse of the bond
+tensor on its left, as with the default `regauge_alg = "inverse"` of `idmrg!`. The gauge
+fixing has the default tolerance of `mixed_gauge!`, `10 * Float64_threshold()`.
 
 #### Arguments:
- - `sysenv::UnitCellEnvs`: The state and its environments. Not changed.
+ - `sysenv::UnitCellEnvs`: Holds the state and its environments. Not changed.
 
 #### Return values:
  - `::UnitCellMPS`: A copy of the state, in the mixed canonical form.
+
+#### Example:
+    data = vumps!(sysenv, params)
+    psi = getpsi(sysenv)
 """
 getpsi(sysenv::UnitCellEnvs)::UnitCellMPS =
     _settled(sysenv) ? copy(sysenv.psi) : _swept_state("getpsi", sysenv)
@@ -166,11 +181,13 @@ getpsi(sysenv::UnitCellEnvs)::UnitCellMPS =
 """
     function ITensorMPS.truncate!(sysenv::UnitCellEnvs; kwargs...)
 
-Truncates every bond of the state of `sysenv` (see `truncate!(::UnitCellMPS)`, also for the
-tolerance of the gauge fixing) and recomputes the environments, to continue with `vumps!`.
+Truncates every bond of the state of `sysenv` as `truncate!(psi)` does, with the same
+tolerance of the gauge fixing, and returns the largest discarded weight. If states were
+removed, it then recomputes the environments. Use it to continue with `vumps!` at a smaller
+bond dimension.
 
 #### Arguments:
- - `sysenv::UnitCellEnvs`: The state and its environments.
+ - `sysenv::UnitCellEnvs`: Holds the state and its environments. Modified.
 
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: On each bond, the discarded singular values
@@ -182,9 +199,13 @@ tolerance of the gauge fixing) and recomputes the environments, to continue with
  - `::Float64`: The largest discarded weight over the bonds.
 
 #### Example:
-    vumps!(sysenv, VUMPSParams(; maxdim = 64, niter = 100))
-    truncate!(sysenv; cutoff = 1e-10)
-    vumps!(sysenv, VUMPSParams(; maxdim = 32, niter = 40))
+    params64 = VUMPSParams(; maxdim = 64, niter = 100, galerkin_tol = 1e-6)
+    vumps!(sysenv, params64)
+
+    truncate!(sysenv; maxdim = 32)
+
+    params32 = VUMPSParams(; maxdim = 32, niter = 40, galerkin_tol = 1e-6)
+    vumps!(sysenv, params32)
 """
 function ITensorMPS.truncate!(sysenv::UnitCellEnvs; kwargs...)::Float64
     fname = "truncate!"
@@ -216,17 +237,18 @@ end
 #################################################################################
 
 # The environment `G` moved across one site with the tensor `A` of the state and `W` of the
-# MPO (left environments with `AL`, from bond i - 1 to i; right ones with `AR`, from i to i -
-# 1)
+# MPO: a left environment with `AL`, from bond i - 1 to i, or a right one with `AR`, from
+# bond i to i - 1
 _env_site(G::ITensor, A::ITensor, W::ITensor)::ITensor = ((G * A) * W) * prime(dag(A))
 
 #################################################################################
 
-# One cell of the transfer matrix applied to `x` on the bond at the cell edge (in cell 1):
-# `left`: with `AL`, from the edge of cell 0 to that of cell 1; otherwise with `AR`, from the
-# edge of cell 1 to that of cell 0, then moved to cell 1. With the MPO `W`, `x` is an
-# environment; with `W = nothing`, a matrix on the ket and primed bra links (identity on the
-# sites), with the tensors `B` of the same sites in the bra (by default `A`: one state).
+# One cell of the transfer matrix applied to `x` on the bond at the cell edge, in cell 1. With
+# `left`, it uses `AL`, from the edge of cell 0 to that of cell 1. Otherwise it uses `AR`, from
+# the edge of cell 1 to that of cell 0, and the result is moved to cell 1. With the MPO `W`,
+# `x` is an environment. With `W = nothing`, `x` is a matrix on the ket and primed bra links
+# (identity on the sites), and the bra has the tensors `B` of the same sites (by default `A`:
+# one state).
 function _transfer_cell(x::ITensor, A::CellVector, W::Union{Nothing, CellVector},
                         sites::Vector{<:Index}, left::Bool, B::CellVector = A)::ITensor
     L = length(A)
@@ -256,14 +278,13 @@ end
 
 #################################################################################
 
-# The part channels of an environment at the cell edge: the fixed point of
-# `G = G0 + project(transfer(G))`, where `G0` holds the fixed channel and `project` keeps the
-# part channels only; and `transfer(G)` of that fixed point, from which the caller takes the
-# solved channel. For an MPO compressed without loss the parts never return to themselves, so
-# at most `nexact` transfers give them exactly: the transfer that leaves `G` unchanged is that
-# of the fixed point, and is not computed again. An MPO compressed with a cutoff has a
-# geometric tail; then the fixed point comes from a linear solve, started from the
-# transfers.
+# The part channels of an environment at the cell edge. Returns the fixed point `G` of
+# `G = G0 + project(transfer(G))` and its transfer `transfer(G)`, from which the caller takes
+# the solved channel. `G0` holds the fixed channel, and `project` keeps only the part
+# channels. For an MPO compressed without loss, the parts never return to themselves, so at
+# most `nexact` transfers give them exactly. The transfer that leaves `G` unchanged is that of
+# the fixed point, and is not computed again. An MPO compressed with a cutoff has a geometric
+# tail. Then the fixed point comes from a linear solve, started from the transfers.
 function _iterate_parts(fname::String, G0::ITensor, transfer, project, nexact::Int,
                         tol::Float64)::Tuple{ITensor, ITensor}
     G = G0

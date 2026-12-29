@@ -171,7 +171,7 @@ end
 
 #################################################################################
 
-# Environment of a product of one-site operators, used by `measure`. The operators and the
+# Environment of a product of single-site operators, used by `measure`. The operators and the
 # network must both have QNs or both be dense.
 function _LinkTensors(psi::AbstractLFTN, optens::Vector{ITensor})::_LinkTensors
 

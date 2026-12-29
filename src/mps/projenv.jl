@@ -4,21 +4,24 @@
 """
     abstract type AbstractProjEnv end
 
-Parent type of the environments that can be used in `StateEnvs`, in addition to the
-subtypes of `AbstractProjMPO` from ITensorMPS.
+The parent type of user-defined MPS environments, and of some built-in ones such as
+`ProjCouplingModel`. `StateEnvs`, and so DMRG and TDVP, accept its subtypes as well as the
+subtypes of `AbstractProjMPO` of ITensorMPS.
 
-A new environment `P::MyEnv`, where `MyEnv <: AbstractProjEnv`, must define the following
-methods:
+A new environment `P::MyEnv`, where `MyEnv <: AbstractProjEnv`, must define these methods:
  - `Base.length(P)`, `Base.copy(P)`.
- - `nsite(P)`, `set_nsite!(P, nsite::Int)`: for `nsite = 1` and `2`, and also `0` for
-   single-site and dynamic TDVP, whose backward step acts on the bond between two sites.
+ - `nsite(P)`, `set_nsite!(P, nsite::Int)`: The number of sites of the effective
+   Hamiltonian: `1` and `2`, and also `0` for single-site and dynamic TDVP, whose backward
+   step acts on the bond between two sites.
  - `position!(P, psi::MPS, pos::Int)`: Computes the environments at `pos`.
  - `product(P, v::ITensor)`: Returns the effective Hamiltonian applied to `v`.
  - `invalidate_env!(P, first::Int, last::Int)`: Discards the environments that contain any of
    the sites `first:last`.
- - `ITensorMPS.noiseterm(P, phi::ITensor, ortho::String)`: Optional, only to use `noise`.
- - `applyH(P, phi::MPS; kwargs...)`: Optional, only for Global Subspace Expansion
-   (`krylov_extend!`); returns ``H|\\phi\\rangle`` as an MPS.
+
+Two more methods are optional:
+ - `ITensorMPS.noiseterm(P, phi::ITensor, ortho::String)`: Needed only for `noise`.
+ - `applyH(P, phi::MPS; kwargs...)`: Needed only for Global Subspace Expansion
+   (`krylov_extend!`). Returns ``H|\\phi\\rangle`` as an MPS.
 
 #### Example:
     import ITensorMPS: nsite, set_nsite!, position!
@@ -30,6 +33,7 @@ methods:
         PH::T
         shift::Float64
     end
+
     Base.length(P::ShiftedEnv) = length(P.PH)
     Base.copy(P::ShiftedEnv) = ShiftedEnv(copy(P.PH), P.shift)
     nsite(P::ShiftedEnv) = nsite(P.PH)
@@ -39,15 +43,18 @@ methods:
         (invalidate_env!(P.PH, first, last); P)
     product(P::ShiftedEnv, v::ITensor) = product(P.PH, v) + P.shift * v
 
-    sysenv = StateEnvs(psi0, ShiftedEnv(ProjMPO(H), 1.0))
+    # the environment of the MPO H, shifted by 1
+    PH = ProjMPO(H)
+    P = ShiftedEnv(PH, 1.0)
+    sysenv = StateEnvs(psi0, P)
 """
 abstract type AbstractProjEnv end
 
 """
     const ProjEnv = Union{AbstractProjMPO, AbstractProjEnv}
 
-Any environment of an MPS: those of ITensorMPS (`ProjMPO`, ...) and those of TenNetLib.jl
-(subtypes of `AbstractProjEnv`).
+Any environment of an MPS: those of ITensorMPS (subtypes of `AbstractProjMPO`, such as
+`ProjMPO`) and the others (subtypes of `AbstractProjEnv`), user-defined ones included.
 """
 const ProjEnv = Union{AbstractProjMPO, AbstractProjEnv}
 
@@ -58,8 +65,8 @@ const ProjEnv = Union{AbstractProjMPO, AbstractProjEnv}
 """
     function invalidate_env!(P, first::Int, last::Int)
 
-Discards the environments in `P` that contain any of the sites `first:last`, such that
-the next `position!` recomputes them.
+Discards the environments in `P` that contain any of the sites `first:last`, so that the
+next `position!` recomputes them.
 """
 function invalidate_env!(P::AbstractProjMPO, first::Int, last::Int)
     P.lpos = min(P.lpos, first - 1)

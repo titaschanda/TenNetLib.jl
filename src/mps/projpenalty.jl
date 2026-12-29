@@ -8,8 +8,11 @@
         weight::Float64
     end
 
-Holds the environment `PH` of any kind, plus `weight` times the projectors onto given MPS.
-Used for excited states.
+The environment of an excited-state search: the environment of the Hamiltonian, plus
+`weight` times the projector onto each penalty state.
+ - `PH::T`: The environment of the Hamiltonian, of any kind.
+ - `pm::Vector{ProjMPS2}`: The projectors onto the penalty states.
+ - `weight::Float64`: Their weight.
 """
 mutable struct ProjPenalty{T <: ProjEnv} <: AbstractProjEnv
     PH::T
@@ -22,12 +25,13 @@ end
 """
     function ProjPenalty(H, mpsv::Vector{MPS}; weight::Real)
 
-Constructor of the `ProjPenalty`. `H` can be an `MPO`, a `Vector{MPO}`, a `CouplingModel`,
-or any environment.
+Returns the `ProjPenalty` of the Hamiltonian `H` and the penalty states `mpsv`. `H` can be
+an `MPO`, a `Vector{MPO}`, a `CouplingModel`, or any environment.
 
 #### Named arguments and their default values:
- - `weight::Real` (required): Weight of the projectors onto the states `mpsv`. It must be
-   larger than the energy differences between the state sought and the states `mpsv`.
+ - `weight::Real` (required, `> 0`): Weight of the projectors onto the states `mpsv`. It
+   must be larger than the energy differences between the state sought and the states
+   `mpsv`.
 """
 function ProjPenalty(H, mpsv::Vector{MPS}; weight::Real)::ProjPenalty
     _check_weight("ProjPenalty", weight)
@@ -84,7 +88,8 @@ end
 """
     function product(P::ProjPenalty, v::ITensor)::ITensor
 
-Returns the effective Hamiltonian at the current position applied to `v`.
+Returns the effective Hamiltonian at the current position, with the penalty terms, applied
+to `v`.
 """
 function product(P::ProjPenalty, v::ITensor)::ITensor
     Pv = P.PH(v)

@@ -4,8 +4,8 @@
     function Base.:*(c::Number, psi::AbstractLFTN)
     function Base.:*(psi::AbstractLFTN, c::Number)
 
-Returns the network multiplied by `c`. Only the tensor at the orthogonality center (or at the
-smallest node, if there is none) is multiplied.
+Returns the network multiplied by `c`. Only one tensor is multiplied: the one at the
+orthogonality center, or at the smallest node if there is none.
 """
 function Base.:*(c::Number, psi::AbstractLFTN)::AbstractLFTN
     phi = copy(psi)
@@ -96,14 +96,15 @@ end
 
 Returns the sum of the networks, as a network of the type of `psi1` (`LFTN` or `BTTN`). The
 networks must have the same structure and the same site indices. With QNs, they must be in
-the same symmetry sector; otherwise an error is raised.
+the same symmetry sector, or an error is raised.
 
-The tensors of each node are joined block-diagonally (a direct sum over the links), which is
-exact; every link is then truncated with `maxdim` and `cutoff`. The result is not normalized.
+The tensors of each node are joined block-diagonally, as a direct sum over the links, which
+is exact. Every link is then truncated with `maxdim` and `cutoff`. The result is not
+normalized.
 
-`psi += phi` works as well, with the default truncation; [`add!`](@ref
-ITensorMPS.add!(psi::AbstractLFTN, phi::AbstractLFTN, phis::AbstractLFTN...; kwargs...)) is
-the in-place form that takes the named arguments.
+`psi += phi` works as well, with the default truncation. The in-place form that takes the
+named arguments is [`add!`](@ref
+ITensorMPS.add!(psi::AbstractLFTN, phi::AbstractLFTN, phis::AbstractLFTN...; kwargs...)).
 
 #### Named arguments and their default values:
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
@@ -190,7 +191,7 @@ end
 
 Replaces `psi` by `psi + phi + ...`, truncated with the named arguments of
 [`+`](@ref Base.:+(psi1::AbstractLFTN, psi2::AbstractLFTN, psis::AbstractLFTN...; kwargs...)).
-The in-place form of `psi += phi`.
+This is the in-place form of `psi += phi`.
 
 #### Example:
     add!(psi, 0.5 * phi; maxdim = 64, cutoff = 1e-12)
@@ -209,17 +210,20 @@ end
     function Base.:-(psi::AbstractLFTN)
     function Base.:-(psi1::AbstractLFTN, psi2::AbstractLFTN; kwargs...)
 
-Returns `-psi`, or the difference `psi1 - psi2`, as a network of the type of `psi1`, with the
-named arguments and the conditions of
-[`+`](@ref Base.:+(psi1::AbstractLFTN, psi2::AbstractLFTN, psis::AbstractLFTN...; kwargs...))
-(same structure and sites, same symmetry sector).
+Returns `-psi`, or the difference `psi1 - psi2` as a network of the type of `psi1`. The
+difference takes the named arguments of
+[`+`](@ref Base.:+(psi1::AbstractLFTN, psi2::AbstractLFTN, psis::AbstractLFTN...; kwargs...)).
+The networks must meet the conditions of `+`: the same structure and sites, and with QNs the
+same symmetry sector.
 
-`psi -= phi` works as well, with the default truncation; for the in-place form with
-truncation, use `add!(psi, -phi; maxdim, cutoff)`.
+`psi -= phi` works as well, with the default truncation. For an in-place difference with
+truncation, call `add!` with `-phi`.
 
 #### Example:
     # psi1, psi2: networks with the same structure and sites
     phi = -(psi1, psi2; maxdim = 64, cutoff = 1e-12)
+
+    # with the default truncation
     psi1 -= psi2
 """
 Base.:-(psi::AbstractLFTN)::AbstractLFTN = (-1) * psi

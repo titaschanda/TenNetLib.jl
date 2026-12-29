@@ -26,20 +26,20 @@
     \node[t] at (3.0, 0.9) {};
     \node[lab] at (1.8, -1.15) {loop-free network};
   \end{scope}
-  % Clifford-augmented MPS: the MPS part above two-site Clifford gates
-  \begin{scope}[yshift = -3.4cm]
+  % Clifford-augmented MPS: the MPS part above two layers of two-site Clifford gates
+  \begin{scope}[yshift = -3.0cm]
     \foreach \i in {0, ..., 5} {
-      \draw[leg] (0.8 * \i, 0) -- (0.8 * \i, -1.5);
+      \draw[leg] (0.8 * \i, 0) -- (0.8 * \i, -1.8);
     }
     \draw[bond] (0, 0) -- (4, 0);
     \foreach \i in {0, ..., 5} \node[t] at (0.8 * \i, 0) {};
-    \foreach \x/\y in {0.4/-0.55, 2.0/-0.55, 3.6/-0.55, 1.2/-1.05, 2.8/-1.05} {
-      \node[optensor, minimum width = 11mm, minimum height = 3.5mm] at (\x, \y) {};
+    \foreach \x/\y in {0.4/-0.78, 2.0/-0.78, 3.6/-0.78, 1.2/-1.32, 2.8/-1.32} {
+      \node[optensor, minimum width = 10mm, minimum height = 3.2mm] at (\x, \y) {};
     }
-    \node[lab] at (2, -2.0) {Clifford-augmented MPS};
+    \node[lab] at (2, -2.35) {Clifford-augmented MPS};
   \end{scope}
   % infinite MPS: a unit cell of two sites, repeated; the dashed lines separate the cells
-  \begin{scope}[xshift = 6.2cm, yshift = -3.85cm]
+  \begin{scope}[xshift = 6.2cm, yshift = -3.75cm]
     \foreach \i in {0, ..., 4} {
       \draw[leg] (0.9 * \i, 0) -- (0.9 * \i, -0.6);
     }
@@ -51,6 +51,6 @@
     \foreach \xb in {1.35, 3.15} {
       \draw[dashed, black!45, line width = 0.6pt] (\xb, 0.5) -- (\xb, -0.8);
     }
-    \node[lab] at (1.8, -1.55) {infinite MPS};
+    \node[lab] at (1.8, -1.6) {infinite MPS};
   \end{scope}
 \end{tikzpicture}

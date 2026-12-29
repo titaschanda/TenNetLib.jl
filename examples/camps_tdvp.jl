@@ -1,5 +1,6 @@
-# Time evolution of the Néel state with a Clifford-augmented MPS; see the tutorial
-# "Tutorial: time evolution" of the documentation.
+# Time evolution of the Néel state with a Clifford-augmented MPS.
+# The code of the tutorial docs/src/camps/tutorial_tdvp.md.
+# Run it with `julia camps_tdvp.jl`.
 
 using ITensors, ITensorMPS, TenNetLib
 
@@ -29,6 +30,9 @@ let
         for j = 1 : N
             ms += (-1)^(j + 1) * sz[j] / N
         end
-        println(abstime(engine), "  ", ms, "  ", length(getcircuit(engine)))
+
+        t = abstime(engine)
+        circuit = getcircuit(engine)
+        println(t, "  ", ms, "  ", length(circuit))
     end
 end

@@ -16,7 +16,7 @@ const _clifford_disentangle_options = (:criterion, :nscreen, :nsweeps, :entangle
 
 # The `4 × 16` matrix `W` of the gate `G` that gives the reduced density matrix of the site
 # `keep` (1 or 2) of the two sites from their Gram matrix `K`:
-# `ρ[(x, k), (x', k')] = Σ_{a, b} W[(x, x'), (a, b)] K[(a, k), (b, k')]`, i.e.
+# `ρ[(x, k), (x', k')] = Σ_{a, b} W[(x, x'), (a, b)] K[(a, k), (b, k')]`, i.e.,
 # `ρ = Tr_t (G K G^†)`, with `t` the other site and `k` the outer link on the side of
 # `keep`. The indices `(x, x')` and `(a, b)` have their first entry running fastest.
 function _clifford_reduction(G::_CliffordMatrix, keep::Int)::_CliffordMatrix
@@ -46,11 +46,11 @@ end
 # indices are `linds` (on the side of `s1`) and `rinds`. `wleft` and `wright` are the
 # matrices of `_clifford_reduction` of the gates, for the site kept on each side.
 #
-# The Gram matrix `K = θ θ^†` is formed once, summed over the larger of the outer links,
-# and every gate only maps it to a reduced density matrix (one product of a `4 × 16` matrix
-# with a `16 × dk^2` one). `"renyi2"` needs only `Tr ρ^2 = Σ |ρ_ij|^2`; `"entropy"`
-# diagonalizes `ρ` for every gate; `"screened_entropy"` diagonalizes it for the `nscreen`
-# gates of lowest Rényi-2 entropy and for the identity. The identity (the first gate) is
+# The Gram matrix `K = θ θ^†` is formed once, summed over the larger of the outer links.
+# Every gate only maps it to a reduced density matrix, by one product of a `4 × 16` matrix
+# with a `16 × dk^2` one. `"renyi2"` needs only `Tr ρ^2 = Σ |ρ_ij|^2`. `"entropy"`
+# diagonalizes `ρ` for every gate. `"screened_entropy"` diagonalizes it for the `nscreen`
+# gates of lowest Rényi-2 entropy and for the identity. The identity, the first gate, is
 # kept unless another gate is lower by more than a relative `100 * Float64_threshold()`. Also
 # returns the entropy of `theta` itself (with the identity) and that with the chosen gate.
 function _best_clifford(theta::ITensor, s1::Index, s2::Index, linds, rinds,
@@ -109,64 +109,68 @@ _clifford_entropy(p::Vector{Float64}, criterion::String) =
     function clifford_disentangle(psi::MPS; kwargs...)::Tuple{MPS, CliffordCircuit}
 
 Lowers the entanglement of the MPS `psi` with two-site Clifford gates (stabilizer
-disentangling, as in X. Qian et al.,
+disentangling), and returns the disentangled MPS `phi` and the `CliffordCircuit` ``C`` of
+the gates. Then ``|\\phi\\rangle = C |\\psi\\rangle`` up to the truncation, so
+``|\\psi\\rangle = C^\\dagger |\\phi\\rangle`` is a Clifford-augmented MPS with the MPS part
+`phi`. The method is that of X. Qian et al.,
 [Phys. Rev. Lett. 133, 190402 (2024)](https://doi.org/10.1103/PhysRevLett.133.190402),
 and M. Frau et al.,
-[SciPost Phys. 18, 165 (2025)](https://scipost.org/10.21468/SciPostPhys.18.5.165)). At each
-bond of a sweep, the two-site tensor is formed at the orthogonality center, every class of
-two-site Clifford gates is tried on it, the gate with the lowest entanglement across the
-bond is applied, and the tensor is split again by SVD. Only one gate per class of gates that
-differ by single-site Cliffords is tried, since these give the same Schmidt values: 20 gates
-(fewer with QNs, see below). A gate is applied only if it lowers the entanglement at its
-bond by more than `entanglement_tol` and `entanglement_rtol` allow; at a bond of dimension
-one, no gate is tried. A full sweep goes left-to-right and then right-to-left. The sweeps
-stop after a full sweep that applies no gate, or after `nsweeps` sweeps.
+[SciPost Phys. 18, 165 (2025)](https://scipost.org/10.21468/SciPostPhys.18.5.165).
+
+To measure `psi`, use `measure(circuit, phi, ...)`, or measure `phi` with the operators
+rotated by `clifford_rotate`.
+
+Works with `"S=1/2"` and `"Qubit"` sites, without QNs, conserving Sz (`conserve_sz`, or
+`conserve_number` for `"Qubit"`) or conserving only its parity (`conserve_szparity`, or
+`conserve_parity`). The gates are Clifford gates in the basis of the site indices.
+
+!!! warning "With QNs, the gain is smaller"
+    Only the gates that conserve the QNs are tried: 4 of the 20 classes when Sz is
+    conserved, 12 when its parity is. The disentangling is then weaker, and may be none at
+    all: in tests on Heisenberg chains, no Sz-conserving gate lowered the entanglement, and
+    the parity-conserving gates helped in some models but not in others. Compare with a run
+    without QNs before relying on it.
+
+The sweeps go from left to right and back. At each bond:
+ 1. The two-site tensor is formed at the orthogonality center.
+ 2. One gate of each class of two-site Clifford gates is tried on it: 20 gates, or fewer
+    with QNs. Gates that differ only by single-site Cliffords applied after them give the
+    same Schmidt values, so one gate per class is enough.
+ 3. The gate with the lowest entanglement across the bond (see `criterion`) is applied, if
+    it lowers the entanglement by more than `entanglement_tol` and `entanglement_rtol`
+    allow.
+ 4. The tensor is split again by SVD.
+
+No gate is tried at a bond of dimension one. The sweeps stop after a full sweep that applies
+no gate, or after `nsweeps` full sweeps.
 
 The gates are compared through the Gram matrix of the two-site tensor, summed over the
-larger of its two outer links, which is formed once per bond (cost `16 χ^3`). Each gate
-then costs `O(χ^2)` for the Rényi-2 entropy, and a diagonalization of a `2χ × 2χ` matrix
-for the von Neumann entropy.
-
-The result is the MPS part `phi` and the circuit `C = u_K ⋯ u_2 u_1` of the gates, in the
-order in which they were applied (a `CliffordCircuit`), so that `phi = C psi` (up to the
-truncation) and `psi = C^† phi`. Expectation values of `psi` are those of `phi` with the
-operators rotated by `clifford_rotate`. The gates are named as in `CliffordCircuit`.
-
-The gates are Clifford gates in the basis of the site indices. Works with `"S=1/2"` and
-`"Qubit"` sites, without QNs or conserving Sz (`conserve_sz`, or `conserve_number` for
-`"Qubit"`) or only its parity (`conserve_szparity`, or `conserve_parity`).
-
-**Warning: with QNs, the gain is smaller.** Only the gates that conserve the QNs are tried:
-4 of the 20 classes when Sz is conserved, 12 when its parity is. The disentangling is then
-weaker, and may be none at all: in tests on Heisenberg chains, no Sz-conserving gate
-lowered the entanglement, and the parity-conserving gates helped in some models but not in
-others. Compare with a run without QNs before relying on it.
+larger of its two outer links. It is formed once per bond, at a cost of ``16 \\chi^3`` for
+the bond dimension ``\\chi``. Each gate then costs ``O(\\chi^2)`` for the Rényi-2 entropy,
+and a diagonalization of a ``2\\chi \\times 2\\chi`` matrix for the von Neumann entropy.
 
 #### Arguments:
  - `psi::MPS`: The MPS to disentangle. It is not changed.
 
 #### Named arguments and their default values:
- - `criterion::String = "screened_entropy"`: The entanglement that each gate lowers at
-   its bond.
-   `"screened_entropy"`: the von Neumann entropy, found in two steps. The Rényi-2 entropy
-   of every gate is computed first, which needs no diagonalization (`O(χ^2)` per gate).
-   Then only the `nscreen` gates with the lowest Rényi-2 entropy, and the identity, are
-   diagonalized, and the one with the lowest von Neumann entropy is applied. The result is
-   that of `"entropy"` whenever the best gate is among those screened. The cost per bond is
-   about that of the SVD that splits the two-site tensor.
-   `"entropy"`: the von Neumann entropy, with every gate diagonalized (about 4 times
-   slower).
-   `"renyi2"`: the Rényi-2 entropy (the cheapest). It may apply more gates, which lower
-   the Rényi-2 entropy but hardly the von Neumann one, and make the rotated operators
-   larger.
+ - `criterion::String = "screened_entropy"`: The entropy that each gate lowers at its bond:
+   - `"screened_entropy"`: The von Neumann entropy, found in two steps. First, the Rényi-2
+     entropy of every gate is computed, which needs no diagonalization (``O(\\chi^2)`` per
+     gate). Then the von Neumann entropy is computed for the `nscreen` gates with the lowest
+     Rényi-2 entropy, and for the identity. The result is that of `"entropy"` whenever the
+     best gate is among those screened. The cost per bond is about that of the SVD that
+     splits the two-site tensor.
+   - `"entropy"`: The von Neumann entropy, with every gate diagonalized: 20
+     diagonalizations per bond without QNs, in place of at most `nscreen + 1`.
+   - `"renyi2"`: The Rényi-2 entropy, the cheapest. It may apply more gates, which lower the
+     Rényi-2 entropy but hardly the von Neumann one, and make the rotated operators larger.
  - `nscreen::Int = 4`: Number of gates diagonalized for `criterion = "screened_entropy"`.
- - `nsweeps::Int = -1`: Maximum number of full sweeps; `-1` sets no limit.
- - `entanglement_tol::Float64 = 1e-10`,
-   `entanglement_rtol::Float64 = 0.005`: A gate is applied only if it lowers the entropy `S`
-   of `criterion` at its bond by more than `max(entanglement_tol, entanglement_rtol * S)`
-   (as in `clifford_dmrg`). Gates with a marginal gain (or one of round-off, when several
-   gates give the same entropy) lengthen the circuit and the rotated operators for
-   nothing.
+ - `nsweeps::Int = -1`: Maximum number of full sweeps. `-1` sets no limit.
+ - `entanglement_tol::Float64 = 1e-10`, `entanglement_rtol::Float64 = 0.005`: A gate is
+   applied only if it lowers the entropy `S` of `criterion` at its bond by more than
+   `max(entanglement_tol, entanglement_rtol * S)`, as in `clifford_dmrg`. Gates with a
+   marginal gain, or with a gain of round-off only, lengthen the circuit and the rotated
+   operators for nothing.
  - `maxdim::Int = maxlinkdim(psi)`: Maximum bond dimension after the SVD. By default the
    bond dimension never grows beyond that of `psi`.
  - `mindim::Int = 1`: Minimum bond dimension after the SVD.
@@ -179,10 +183,11 @@ others. Compare with a run without QNs before relying on it.
  - `::CliffordCircuit`: The Clifford gates, in the order in which they were applied.
 
 #### Example:
-    sites = siteinds("S=1/2", N)
-    # ... `psi` from DMRG ...
+    # `psi`: an MPS of "S=1/2" sites, e.g., from DMRG
     phi, circuit = clifford_disentangle(psi; cutoff = 1e-12)
-    # The same state: `apply(circuit, psi; cutoff = 1e-12)` is close to `phi`
+
+    # the expectation values of `psi`, up to the truncation
+    sz = measure(Float64, circuit, phi, "Sz")
 """
 function clifford_disentangle(psi::MPS; kwargs...)::Tuple{MPS, CliffordCircuit}
     phi = copy(psi)
@@ -196,16 +201,18 @@ end
     function clifford_disentangle(phi::MPS, circuit::CliffordCircuit;
                                   kwargs...)::Tuple{MPS, CliffordCircuit}
 
-Continues an earlier disentangling: `phi` is the MPS part of the state `|Ψ> = C^† |φ>`, with
-`C` the given `circuit` (e.g. from `clifford_disentangle` or `clifford_dmrg`). `phi` is
-disentangled as in `clifford_disentangle(phi)`, with new gates `U`, and the returned circuit
-is `U C`: a copy of `circuit` with the new gates appended. Neither `phi` nor `circuit` is
-changed. The named arguments are those of `clifford_disentangle(psi)`.
+Disentangles the state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle`` further, and returns its
+new MPS part and circuit. `phi` is the MPS part and `circuit` the circuit ``C`` (e.g., from
+`clifford_dmrg` or `clifford_disentangle`). `phi` is disentangled as by
+`clifford_disentangle(phi)`, with new gates ``U``, and the returned circuit is ``U C``: a
+copy of `circuit` with the new gates appended. Neither `phi` nor `circuit` is changed. The
+named arguments are those of `clifford_disentangle(psi)`.
 
 #### Example:
-    E0, phi0, C0 = clifford_dmrg(psi0, os, params)
-    phi1, C1 = clifford_disentangle(phi0, C0; cutoff = 1e-12)
-    measure(C1, phi1, "Sz", 3)        # the same as measure(C0, phi0, "Sz", 3)
+    energy, phi, circuit = clifford_dmrg(psi0, os, params)
+
+    phi2, circuit2 = clifford_disentangle(phi, circuit; cutoff = 1e-12)
+    sz3 = measure(circuit2, phi2, "Sz", 3)  # the same as with circuit and phi
 """
 function clifford_disentangle(phi::MPS, circuit::CliffordCircuit;
                               kwargs...)::Tuple{MPS, CliffordCircuit}

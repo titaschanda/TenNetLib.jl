@@ -210,34 +210,44 @@ end
         gates::Vector{String}
     end
 
-A circuit of two-site Clifford gates on a chain of qubits (experimental). Gate `k` acts on
-the sites `(bonds[k], bonds[k] + 1)` and is named by a product of standard gates in
-operator order and written as in ITensors, e.g. `"CX12 * H1"` is `CX12 · H1` (`H1` acts
-first); names are normalized to this form (`"CX12*H1"` is stored as `"CX12 * H1"`). The
-standard gates are
-`"Id"`, `"H1"`, `"H2"`, `"S1"`, `"S2"` (Hadamard and phase gate on the left or right site),
-`"CX12"` (CNOT with control on the left site), `"CX21"`, `"CZ"`, `"SWAP"` and `"iSWAP"`.
-The gates act in the order in which they are stored: the circuit is `u_K ⋯ u_2 u_1`.
+A circuit of two-site Clifford gates on a chain of qubits (experimental). It is the circuit
+``C = u_K \\cdots u_2 u_1`` of a Clifford-augmented MPS
+``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``. `clifford_disentangle` and `clifford_dmrg`
+return one, and `clifford_rotate`, `measure`, `apply` and `inner` take one.
 
-`clifford_disentangle` returns a `CliffordCircuit`, and `clifford_rotate` takes one. The
-gates of `clifford_disentangle` are the 20 classes of gates that differ by single-site
-Cliffords; their names are shared, so a gate costs an `Int` and a pointer. With sites that
-conserve Sz or its parity, a circuit must conserve it too: every function that applies or
-rotates by a circuit raises an error for a gate that does not.
+Gate `k` acts on the sites `bonds[k]` and `bonds[k] + 1`. The gates act in the order in
+which they are stored, ``u_1`` first.
+
+A gate is named by a product of standard gates in operator order, written as in ITensors:
+`"CX12 * H1"` is `CX12 · H1`, so `H1` acts first. Names are normalized to this form
+(`"CX12*H1"` is stored as `"CX12 * H1"`). The standard gates are:
+ - `"Id"`: The identity.
+ - `"H1"`, `"H2"`: The Hadamard gate on the left or the right site.
+ - `"S1"`, `"S2"`: The phase gate on the left or the right site.
+ - `"CX12"`, `"CX21"`: The CNOT gate with its control on the left or the right site.
+ - `"CZ"`, `"SWAP"`, `"iSWAP"`: The controlled-Z, SWAP and iSWAP gates.
+
+With sites that conserve Sz or its parity, every gate must conserve it too: the functions
+that apply a circuit or rotate by it raise an error for a gate that does not.
 
 The constructors and methods of a `CliffordCircuit`:
  - `CliffordCircuit()`: An empty circuit.
- - `CliffordCircuit(bonds, gates)`: The circuit with gate `gates[k]` on bond `bonds[k]`;
-   the names are checked and normalized as in `push!`.
+ - `CliffordCircuit(bonds, gates)`: The circuit with gate `gates[k]` on bond `bonds[k]`.
+   The names are checked and normalized as in `push!`.
  - `push!(circuit, bond => name)`, `append!(circuit, other)`: Add gates at the end.
- - `length`, `isempty`, `circuit[k]` (gives `bond => name`), iteration, `copy`.
+ - `length`, `isempty`, `circuit[k]` (gives `bond => name`), iteration, `copy`, `==`.
  - `ops(circuit, sites)`: The gates as ITensors, with indices `(s_j', s_{j+1}', s_j, s_{j+1})`.
  - `apply(circuit, psi; kwargs...)`: Applies the circuit to the MPS `psi` (as `apply` of
    ITensors with the gates of `ops`).
 
+`clifford_disentangle` and `clifford_dmrg` try 20 gates: one of each class of gates that
+differ only by single-site Cliffords applied after them. With QNs, they try fewer. The names
+of these gates are shared, so a gate of the circuit costs an `Int` and a pointer.
+
 #### Example:
     circuit = CliffordCircuit()
     push!(circuit, 3 => "CX12 * H1")
+
     phi = apply(circuit, psi; cutoff = 1e-12)
 """
 struct CliffordCircuit

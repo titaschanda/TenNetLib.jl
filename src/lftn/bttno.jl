@@ -17,20 +17,30 @@
                    cutoff::Float64 = Float64_threshold(),
                    maxdim::Int = typemax(Int)) where T
 
-Binary tree tensor network operator (BTTNO): the operator `os` as a binary tree tensor
-network with the structure of the `BTTN` `psi`. The second form uses the structure of
-`binary_tree_graph(length(sites))`: the structure is fixed by the number of sites. The root
-is the top node `(numlayers, 1)`. Apart from that, it is built as an `LFTNO`.
+Binary tree tensor network operator (BTTNO): the operator `os`, e.g., a Hamiltonian, as a
+tensor network on a binary tree. The first form takes the structure of the `BTTN` `psi`. The
+second form takes the structure of [`binary_tree_graph`](@ref) for `length(sites)` sites.
+
+It is built as an [`LFTNO`](@ref), with the top node `(numlayers, 1)` as the root. As for an
+`LFTNO`, the Jordan-Wigner strings of fermionic operators are added, and with QNs, every
+term must have zero flux.
 
 #### Named arguments and their default values:
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient
-   matrix of each link: the discarded singular values ``\\sigma_k`` satisfy
+ - `cutoff::Float64 = Float64_threshold()`: Relative cutoff of the SVD of the coefficient
+   matrix of each link. The smallest singular values ``\\sigma_k`` are discarded as long as
    ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff} \\sum_k \\sigma_k^2``.
- - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each link.
+   Singular values up to ``n \\epsilon \\sigma_{\\max}`` are discarded in any case, even
+   with `cutoff = 0`. Here ``n`` is the number of singular values of the link,
+   ``\\sigma_{\\max}`` the largest of them, and ``\\epsilon`` = `Float64_threshold()`.
+ - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each link. The
+   identity channel and the channel of the completed terms come in addition.
 
 #### Example:
-    # os: OpStrings; psi0: a BTTN
+    # os: the Heisenberg chain of 16 sites, as an OpStrings
+    sites = siteinds("S=1/2", 16; conserve_qns = true)
+    psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
     H = BTTNO(os, psi0)
+
     energy, psi = dmrg1(psi0, H, params)
 """
 struct BTTNO{T} <: AbstractLFTNO{T}
@@ -75,7 +85,7 @@ end
 """
     function Base.copy(H::BTTNO)
 
-Shallow copy of `BTTNO`.
+Returns a shallow copy of the `BTTNO`.
 """
 Base.copy(H::BTTNO) = BTTNO(Base.copy(H.sites),
                             Base.copy(H.graph),

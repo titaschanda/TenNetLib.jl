@@ -206,28 +206,29 @@ Applies the gate `o`, or the gates `os` one after the other, to the network `psi
 the result as a new network of the same type and structure.
 
 A gate is an `ITensor` with the indices `s'` and `s` of each site it acts on, e.g.,
-`op("S+", sites, 2) * op("S-", sites, 6)` or `op("Sz", sites, 1) * op("Sz", sites, 9)`. Its
-sites can be on any nodes. The gate is applied to the smallest subtree that holds all its
-sites:
- 1. The orthogonality center is moved to the node of the subtree nearest to it.
+`op("S+", sites, 2) * op("S-", sites, 6)`. Its sites can be on any nodes. The gate acts on
+the smallest subtree that holds all its sites, in three steps:
+ 1. The orthogonality center moves to the node of the subtree nearest to it.
  2. The gate is split by SVDs into one small tensor on each node of the subtree, as an `MPO`
     is made from a gate. Each node of the subtree is multiplied by its piece.
  3. The subtree is brought back into canonical form by QR decompositions, and its links are
     truncated by SVDs with `cutoff` and `maxdim`.
-The rest of the network is not changed. For sites on one node, this is as cheap as a two-site
-update of an `MPS`.
 
-With QNs, a gate that changes the QNs (e.g., `op("S+", sites, 3)`) also changes the QN index
-(tagged `"QN"`) that fixes the symmetry sector of the network: it is applied to the subtree
-that also holds the node of that index.
+The rest of the network does not change, apart from the move of the orthogonality center.
+If the subtree is a single node, the gate is only multiplied into its tensor: nothing is
+split or truncated.
 
-For fermions, the gates must contain the Jordan-Wigner strings (e.g., `"F"` on the sites
-between `i` and `j` for the hopping ``c^\\dagger_i c_j``), as for an `MPS` in ITensors.
+With QNs, a gate that changes the QNs, e.g., `op("S+", sites, 3)`, also changes the QN index
+(tagged `"QN"`) that fixes the symmetry sector. Its subtree then also holds the node of that
+index.
+
+For fermions, the gates must contain the Jordan-Wigner strings, as for an `MPS` in ITensors:
+e.g., `"F"` on the sites between `i` and `j` for the hopping ``c^\\dagger_i c_j``.
 
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for truncating the network after each gate.
- - `gate_cutoff::Real = min(cutoff, Float64_threshold())`: Finite, nonnegative cutoff
-   for splitting each gate across nodes before applying it. For `cutoff <= 0`, the
+ - `gate_cutoff::Real = min(cutoff, Float64_threshold())`: Cutoff of the SVDs that split
+   each gate into pieces (step 2). It must be finite and nonnegative. For `cutoff <= 0`, the
    default is zero. The bond dimension of the result is still limited by `maxdim`.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -235,18 +236,23 @@ between `i` and `j` for the hopping ``c^\\dagger_i c_j``), as for an `MPS` in IT
  - `normalize::Bool = false`: Whether to normalize the result.
 
 #### Return values:
- - `::AbstractLFTN`: The new network. Its orthogonality center is on the last subtree.
+ - `::AbstractLFTN`: The new network. Its orthogonality center is on the subtree of the last
+   gate.
 
 #### Example:
-    # psi: a network whose site indices are in the vector sites
-    # one second-order Trotter step of the Heisenberg chain
+    # one second-order Trotter step of the Heisenberg chain on the network psi
+    sites = siteinds(psi)
+    N = length(sites)
+
     gates = ITensor[]
     for j = 1 : N - 1
         h = op("Sz", sites, j) * op("Sz", sites, j + 1) +
             0.5 * op("S+", sites, j) * op("S-", sites, j + 1) +
             0.5 * op("S-", sites, j) * op("S+", sites, j + 1)
-        push!(gates, exp(-0.5im * dt * h))
+        gate = exp(-0.5im * dt * h)
+        push!(gates, gate)
     end
+
     append!(gates, reverse(gates))
     psi = apply(gates, psi; maxdim = 64, cutoff = 1e-12)
 """
@@ -273,18 +279,21 @@ Applies the operator `H` (an `LFTNO` or a `BTTNO`) to the network `psi`, and ret
 ``H|\\psi\\rangle`` as a new network of the same type. `H` and `psi` must have the same
 structure and sites.
 
-Taking the root of `H` (the central node of the graph for an `LFTNO`, the top node
-`(numlayers, 1)` for a `BTTNO`), each tensor of `psi` is multiplied by the tensor of `H` on the
-same node, from the leaves to the root. With `alg = "zipup"`, each node is then split from
-its parent by an SVD truncated with `cutoff / 10` and `2 * maxdim`, as recommended by
-ITensorMPS, and the rest is passed to the parent. With `alg = "naive"`, a QR decomposition
-is used instead, which is exact; the links then reach the product of the bond dimensions of
-`psi` and `H`, and the cost of a node with `k` links grows as that product to the power `k`.
+The tensors of `psi` and `H` are multiplied node by node, from the leaves to the root of `H`.
+The root is the central node of the graph for an `LFTNO`, and the top node `(numlayers, 1)`
+for a `BTTNO`. At each node but the root, the product is split into a tensor that stays on
+the node and a rest that is passed on to the parent:
+ - `alg = "zipup"` splits it by an SVD truncated with `cutoff / 10` and `2 * maxdim`, as
+   recommended by ITensorMPS.
+ - `alg = "naive"` splits it by an exact QR decomposition. The links then reach the product
+   of the bond dimensions of `psi` and `H`, and the cost of a node with `k` links grows as
+   that product to the power `k + 1`.
+
 In both cases, a last sweep of SVDs from the root truncates every link with `cutoff` and
 `maxdim`.
 
 #### Named arguments and their default values:
- - `alg::String = "zipup"`: `"zipup"` or `"naive"`.
+ - `alg::String = "zipup"`: `"zipup"` or `"naive"` (see above).
  - `cutoff::Float64 = Float64_threshold()`: Cutoff for SVD truncation.
  - `maxdim::Int = typemax(Int)`: Maximum bond dimension after SVD truncation.
  - `mindim::Int = 1`: Minimum bond dimension after SVD truncation.
@@ -296,9 +305,11 @@ In both cases, a last sweep of SVDs from the root truncates every link with `cut
    `psi`.
 
 #### Example:
-    # psi: a network; H: an LFTNO or a BTTNO with the structure of psi
+    # psi: a normalized network; H: an LFTNO or a BTTNO with the structure of psi
     Hpsi = apply(H, psi; maxdim = 64, cutoff = 1e-12)
-    variance = norm(Hpsi)^2 - real(inner(psi, H, psi))^2
+
+    energy = real(inner(psi, H, psi))
+    variance = norm(Hpsi)^2 - energy^2
 """
 function ITensors.product(H::AbstractLFTNO, psi::AbstractLFTN; kwargs...)::AbstractLFTN
 

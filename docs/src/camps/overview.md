@@ -20,27 +20,33 @@ the circuit carries, the smaller the bond dimension that $|\phi\rangle$ needs.
 *A Clifford-augmented MPS: the MPS part $|\phi\rangle$ on top, and the Clifford gates of
 $C^\dagger$ below it, acting on its sites.*
 
+TenNetLib.jl finds ground states of CAMPS with Clifford-augmented DMRG (CA-DMRG), and evolves
+them in time. These functions build on those of finite MPS. CA-DMRG takes the same
+`DMRGParams` as `dmrg2`, and the time evolution uses `tdvpsweep!`, as a `TDVPEngine` does.
+Read the section on [finite MPS](../mps/overview.md) first.
+
 ## Why Clifford gates
 
 Any circuit could hold entanglement, but we must still be able to compute with the state.
-Clifford gates make this cheap. Every operator on spins $1/2$ is a sum of Pauli strings,
-products of $I$, $X$, $Y$ and $Z$ on the sites, and a Clifford gate turns each Pauli string
-into a single other Pauli string, up to a sign. An operator can therefore be moved through
-the circuit exactly:
+Clifford gates make this cheap. Every operator on spins $1/2$ is a sum of Pauli strings:
+products of $I$, $X$, $Y$ and $Z$ on the sites. A Clifford gate turns each Pauli string into
+a single other Pauli string, up to a sign. An operator can therefore be moved through the
+circuit exactly:
 ```math
 \langle \Psi | O | \Psi \rangle = \langle \phi | O_C | \phi \rangle ,
 \qquad O_C = C \, O \, C^\dagger .
 ```
-The rotated operator $O_C$ has as many Pauli strings as $O$; they only become longer. In
-the same way, the Hamiltonian becomes $H_C = C H C^\dagger$, and time evolution becomes
+The rotated operator $O_C$ is the operator in the *frame* of the circuit. It has as many Pauli
+strings as $O$; only their lengths change. In the same way, the Hamiltonian becomes
+$H_C = C H C^\dagger$, and time evolution becomes
 $e^{t H} |\Psi\rangle = C^\dagger e^{t H_C} |\phi\rangle$. Every calculation thus works with
 the MPS part and rotated operators, and the circuit never has to be applied to the state.
 
 The gates are found one bond at a time. At a bond, the two-site tensor of $|\phi\rangle$ is
 formed, the Clifford gates are tried on it, and the one that leaves the least entanglement
-across the bond is kept. There are 11520 two-site Clifford gates, but those that differ only
-by single-site gates leave the same entanglement, so 20 representatives are enough; see
-[how it works](advanced.md#Finding-the-gates).
+across the bond is kept. There are 11520 two-site Clifford gates. Those that differ only by
+single-site gates applied after them leave the same entanglement, so 20 representatives are
+enough (see [how it works](advanced.md#Finding-the-gates)).
 
 ## What you can do
 
@@ -61,39 +67,40 @@ A rotated Hamiltonian is an ordinary `MPO`, so it also works with the rest of th
 ## Things to know before you start
 
 **Only spins $1/2$ and qubits.** CAMPS work with the `"S=1/2"` and `"Qubit"` sites of
-ITensors. The sites may have no QNs, or conserve $S^z$ (`conserve_sz`, or `conserve_number`
-for `"Qubit"`), or only its parity (`conserve_szparity`, or `conserve_parity`). Other sites
-raise an error.
+ITensors. Other sites raise an error. The sites may have no QNs. They may also conserve
+$S^z$, with `conserve_sz` (`conserve_number` for `"Qubit"`), or only its parity, with
+`conserve_szparity` (`conserve_parity` for `"Qubit"`).
 
 **The Hamiltonian is given as `OpStrings`.** It has to be rotated term by term, so the
 functions take the `OpStrings` and build the `MPO` themselves.
 
-**The MPS part is not the state.** `phi` is the state seen through the circuit. Its bond
-dimension and its entanglement, including the entropies printed during the sweeps, say
-nothing direct about $|\Psi\rangle$. In particular, `measure(phi, "Sz")` measures the
-MPS part; the expectation values of the state are `measure(circuit, phi, "Sz")`.
+**The MPS part is not the state.** The MPS part, `phi` in the code, is the state seen
+through the circuit. Its bond dimension and its entanglement, including the entropies printed
+during the sweeps, say nothing direct about $|\Psi\rangle$. In particular,
+`measure(phi, "Sz")` measures the MPS part. The expectation values of the state are given by
+`measure(circuit, phi, "Sz")`.
 
 **Real or complex.** Two of the 20 gates contain `"iSWAP"` and are complex. Once one of them
 is used, the MPS part and the rotated Hamiltonian become complex. All other gates keep a
-real calculation real.
+real calculation real. With only the parity of $S^z$ conserved, 4 of the 12 gates that are
+tried are complex.
 
 !!! warning "Quantum numbers reduce the gain"
     With QNs, only the gates that conserve them can be used: 4 of the 20 when $S^z$ is
     conserved, and 12 when only its parity is. The gain is then smaller, and can vanish
-    altogether. In the Heisenberg chain, for example, none of the four gates that conserve
-    $S^z$ lowers the entanglement, so CA-DMRG with $S^z$ conserved is just plain DMRG. CAMPS
-    usually gain the most without QNs. Before relying on a calculation with QNs, compare it
-    with one without QNs, and with plain DMRG with QNs.
+    altogether. In tests on the Heisenberg chain, for example, none of the four gates that
+    conserve $S^z$ lowered the entanglement, so CA-DMRG with $S^z$ conserved was just plain
+    DMRG. CAMPS usually gain the most without QNs. Before relying on a calculation with QNs,
+    compare it with one without QNs, and with plain DMRG with QNs.
 
 ## Where to go next
 
  - **[Tutorial: ground states with CA-DMRG](tutorial_dmrg.md)** finds the ground state of
-   the Heisenberg chain, measures it, and finds an excited state.
- - **[Tutorial: time evolution](tutorial_tdvp.md)** follows a quench, and computes a
-   dynamical correlation function.
- - **[How-to guides](howto.md)** show single tasks: disentangling an MPS you already have,
-   applying operators, overlaps, choosing the options, and what to do when something goes
-   wrong.
+   the Heisenberg chain and measures it.
+ - **[Tutorial: time evolution](tutorial_tdvp.md)** follows the Néel state after a quench.
+ - **[How-to guides](howto.md)** show single tasks, such as excited states, dynamical
+   correlation functions, operators and overlaps, choosing the options, and disentangling an
+   MPS you already have.
  - **[How it works](advanced.md)** explains the frame of the circuit, the exact rotation of
    operators, the search for gates, the sweeps of CA-DMRG, time evolution and overlaps.
  - The **API reference** has its own section for CAMPS:
@@ -103,10 +110,13 @@ real calculation real.
 ## References
 
  - X. Qian, J. Huang and M. Qin, *Augmenting Density Matrix Renormalization Group with
-   Clifford Circuits*, [Phys. Rev. Lett. **133**, 190402 (2024)](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.133.190402); [arXiv:2405.09217](https://arxiv.org/abs/2405.09217).
-   CA-DMRG and the Clifford-augmented MPS.
+   Clifford Circuits*,
+   [Phys. Rev. Lett. **133**, 190402 (2024)](https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.133.190402);
+   [arXiv:2405.09217](https://arxiv.org/abs/2405.09217). CA-DMRG and the
+   Clifford-augmented MPS.
  - M. Frau, P. S. Tarabunga, M. Collura, E. Tirrito and M. Dalmonte, *Stabilizer
-   disentangling of conformal field theories*, [SciPost Phys. **18**, 165 (2025)](https://scipost.org/10.21468/SciPostPhys.18.5.165). Disentangling an MPS with Clifford
-   gates.
+   disentangling of conformal field theories*,
+   [SciPost Phys. **18**, 165 (2025)](https://scipost.org/10.21468/SciPostPhys.18.5.165).
+   Disentangling an MPS with Clifford gates.
 
 **Next:** [Tutorial: ground states with CA-DMRG](tutorial_dmrg.md).

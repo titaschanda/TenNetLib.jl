@@ -13,8 +13,8 @@
     function BTTN(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                   tensors::Dict{LFTNNode, ITensor}, orthocenter::LFTNNode) where T
 
-Binary tree tensor network (BTTN): a loop-free tensor network with a layered binary tree
-structure. The fields are those of `LFTN`, plus the number of layers `numlayers`.
+Binary tree tensor network (BTTN): a loop-free network on a layered binary tree. Its fields
+are those of `LFTN`, plus the number of layers `numlayers`.
 
 The structure must satisfy:
  - Every node has exactly 3 legs (links and sites). With fewer than 4 sites, a node may have
@@ -23,7 +23,8 @@ The structure must satisfy:
    are joined by a link. Every other node has exactly one neighbor in layer `ll + 1`, and
    all its other neighbors are in layer `ll - 1`.
 
-The constructor without `nodesites` and `numlayers` finds them, and checks the structure.
+The constructor without `nodesites` and `numlayers` finds them. It checks these rules and the
+structure of an `LFTN`.
 """
 mutable struct BTTN{T} <: AbstractLFTN{T}
     sites::Vector{Index{T}}
@@ -50,7 +51,7 @@ end
 """
     function Base.copy(psi::BTTN)
 
-Shallow copy of `BTTN`.
+Returns a shallow copy of the `BTTN`.
 """
 Base.copy(psi::BTTN) = BTTN(Base.copy(psi.sites),
                             Base.copy(psi.graph),
@@ -65,8 +66,9 @@ Base.copy(psi::BTTN) = BTTN(Base.copy(psi.sites),
     function LFTN(psi::BTTN)
     function BTTN(psi::LFTN)
 
-Conversions between `LFTN` and `BTTN`. The tensors are shared (shallow copy).
-`BTTN(psi::LFTN)` raises an error if the structure of `psi` is not that of a `BTTN`.
+Returns the network `psi` converted from a `BTTN` to an `LFTN`, or from an `LFTN` to a
+`BTTN`. The tensors are shared (shallow copy). `BTTN(psi::LFTN)` raises an error if the
+structure of `psi` is not that of a `BTTN`.
 """
 LFTN(psi::BTTN) = LFTN(Base.copy(psi.sites),
                        Base.copy(psi.graph),
@@ -181,24 +183,25 @@ end
 """
     function binary_tree_graph(numsites::Int; topsites::Int = 0)
 
-Given the total number of sites, `numsites::Int`, generates the layered binary tree graph of a
-`BTTN` and a `Dict{Int, LFTNNode}` object that maps each site to the corresponding node. The
-number of sites need not be a power of 2.
+Returns the layered binary tree graph of a `BTTN` with `numsites` sites, and a `Dict` that
+maps each site to its node, for [`random_lftn`](@ref) and [`LFTNO`](@ref). The number of
+sites need not be a power of 2.
 
-With `topsites > 0`, a new top node `(L + 1, 1)`, where `L` is the number of layers of the
-binary tree, is put on the link between the two top nodes `(L, 1)` and `(L, 2)`, and holds
-`topsites` more sites, `numsites + 1`, ..., `numsites + topsites`. The graph is then no longer
-that of a `BTTN`: use it with `random_lftn` and `LFTNO`.
+With `topsites > 0`, a new node `(L + 1, 1)` is put on the link between the two top nodes
+`(L, 1)` and `(L, 2)`, where `L` is the number of layers. It holds `topsites` more sites,
+numbered `numsites + 1` to `numsites + topsites`. The graph is then no longer that of a
+`BTTN`.
 
 #### Named arguments and their default values:
  - `topsites::Int = 0`: Number of sites on a new top node.
 
 #### Return values:
- - `::LFTNGraph{LFTNNode}`: Layered binary tree graph to accommodate `numsites` sites.
- - `::Dict{Int, LFTNNode}`: Maps each site to the corresponding node.
+ - `::LFTNGraph{LFTNNode}`: The graph.
+ - `::Dict{Int, LFTNNode}`: Maps each site to its node.
 
 #### Example:
     graph, site_to_node = binary_tree_graph(16)
+
     # a 17th site on a new top node, linked to the two former top nodes
     graph, site_to_node = binary_tree_graph(16; topsites = 1)
 """
@@ -265,18 +268,22 @@ end
     function random_bttn(sites::Vector{Index{T}}; linkdims::Int, qn::QN = QN(),
                          numclean::Int = 100) where T
 
-Returns a `BTTN` with random elements on the graph given by `binary_tree_graph`, from the site
-indices `sites`, the initial bond dimension `linkdims` and (optional) symmetry sector `qn`.
-The number of sites need not be a power of 2.
+Returns a random binary tree tensor network (`BTTN`) on the site indices `sites`, with bond
+dimension `linkdims`. With QNs, the network is in the symmetry sector `qn`. Its graph is
+that of [`binary_tree_graph`](@ref) for `length(sites)` sites, which need not be a power
+of 2.
+
+#### Arguments:
+ - `sites::Vector{Index{T}}`: The site indices.
 
 #### Named arguments and their default values:
- - `linkdims::Int` (required): Initial bond dimension.
- - `qn::QN = QN()`: Symmetry sector.
+ - `linkdims::Int` (required): Initial bond dimension, the largest one. A link has fewer
+   states if the sites on its side away from the orthogonality center form fewer. With QNs,
+   the sites on both sides limit it, and it keeps only the symmetry sectors that they can
+   form.
+ - `qn::QN = QN()`: The symmetry sector of the network (only with QNs).
  - `numclean::Int = 100`: Number of passes that bring the bond dimensions of a QN-conserving
    network close to `linkdims`. Not used without QNs.
-
-**Note**: For QN-conserving networks, the bond dimension can be smaller than `linkdims`:
-the symmetry sectors of each link are limited to those that the sites can form.
 
 #### Return values:
  - `::BTTN`: The network, normalized, with its orthogonality center on the central node of

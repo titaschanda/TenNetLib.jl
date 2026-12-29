@@ -7,11 +7,14 @@
         PH::T
     end
 
-Holds the state `psi` and its environments `PH`. The state is an `MPS`, with an environment
-of type `ProjEnv`, or an `AbstractLFTN`, with an environment of type `AbstractLFTNProjEnv`. The
-constructors store a (shallow) copy of `psi`, so the sweeps do not modify the state given by
-the user. They also store a copy of the environment, without the environments it may hold of
-another state, so an environment given by the user can be used in several `StateEnvs`.
+A state together with its environments, which the sweeps update in place.
+ - `psi::S`: The state: an `MPS` or an `AbstractLFTN`.
+ - `PH::T`: The environments: a `ProjEnv` for an MPS, an `AbstractLFTNProjEnv` for a
+   loop-free network.
+
+The constructors store a shallow copy of `psi`, so the sweeps do not modify the state given
+by the user. They also store a copy of the environment, without the environments it may hold
+of another state, so one environment can be given to several `StateEnvs`.
 """
 mutable struct StateEnvs{T, S}
     psi::S
@@ -62,7 +65,15 @@ end
 """
     function getpsi(sysenv::StateEnvs)
 
-Returns a shallow copy of the state `psi`.
+Returns a shallow copy of the state of `sysenv`, an `MPS` or a loop-free network. Measure
+this copy rather than `sysenv.psi` if the sweeps will continue: the measurements move the
+orthogonality center of the state they are given.
+
+#### Example:
+    swdata = dmrg!(sysenv, params, 2)
+
+    psi = getpsi(sysenv)
+    sz = measure(Float64, psi, "Sz")
 """
 getpsi(sysenv::StateEnvs) = Base.copy(sysenv.psi)
 
@@ -116,16 +127,33 @@ end
     function StateEnvs(psi::MPS, P::ProjEnv)
     function StateEnvs(psi::MPS, H, Ms::Vector{MPS}; weight::Real)
 
-Constructor of the `StateEnvs`. `H` can be an `MPO`, a `Vector{MPO}` or a `CouplingModel`, or
-`P` any environment of type `ProjEnv`, of which a copy is used. `Ms` are the penalty states
-used for excited states.
+Returns the `StateEnvs` of an MPS: a copy of the state `psi` together with the environments
+of the Hamiltonian `H`, which the sweeps of
+[`dmrg!`](@ref dmrg!(::StateEnvs{<:ProjEnv}, ::DMRGParams, ::Int)) and of TDVP update in
+place. With the penalty states `Ms`, `weight` times the projector onto each of them is added
+to `H`, for an excited state.
+
+#### Arguments:
+ - `psi::MPS`: The state, of which a copy is stored.
+ - `H`: The Hamiltonian: an `MPO`, a `Vector{MPO}` (their sum) or a `CouplingModel`.
+ - `P::ProjEnv`: Any environment, in place of `H`. A copy is used, without the environments
+   it may hold of another state.
+ - `Ms::Vector{MPS}`: The penalty states, for an excited state.
 
 #### Named arguments and their default values:
  - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
 
 #### Example:
-    sysenv = StateEnvs(psi0, H)        # H: an MPO, a Vector{MPO} or a CouplingModel
-    sysenv = StateEnvs(psi0, H, [psi_gs]; weight = 10.0)   # with a penalty state
+    # H: an MPO, a Vector{MPO} or a CouplingModel
+    sysenv = StateEnvs(psi0, H)
+
+    params = DMRGParams(; maxdim = [32, 64], nsweeps = [5, 5], cutoff = 1e-12)
+    swdata = dmrg!(sysenv, params, 2)
+
+    psi = getpsi(sysenv)
+
+    # with the ground state psi as a penalty state, for the first excited state
+    sysenv1 = StateEnvs(psi0, H, [psi]; weight = 10.0)
 """
 StateEnvs(psi::MPS, H::T) where T <: Union{MPO, Vector{MPO}, CouplingModel} =
     StateEnvs(psi, _build_env(psi, H))
@@ -140,9 +168,10 @@ StateEnvs(psi::MPS, H::T, Ms::Vector{MPS};
     function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int;
                           recalc_env::Bool = false)
 
-Moves the orthogonality center of the state to `pos`, and discards the environments that are
-not valid anymore. If the state was modified in any other way, use `recalc_env = true` to
-discard all the environments.
+Moves the orthogonality center of the MPS to `pos`, without truncation, and discards the
+environments that are not valid anymore. They are computed again when needed. Use it in
+place of `orthogonalize!(sysenv.psi, pos)`, which does not discard them. After any other
+change of `sysenv.psi`, use `recalc_env = true` to discard all the environments.
 """
 function move_center!(sysenv::StateEnvs{<:ProjEnv}, pos::Int; recalc_env::Bool = false)
     N = length(sysenv)
@@ -166,16 +195,26 @@ _has_center(sysenv::StateEnvs{<:ProjEnv}, pos::Int)::Bool =
     function updateH!(sysenv::StateEnvs{<:ProjEnv}, H, Ms::Vector{MPS};
                       weight::Real)
 
-Updates the Hamiltonian `H` in `sysenv::StateEnvs`, and the penalty states `Ms` if given.
-All the environments are recalculated.
+Replaces the Hamiltonian of `sysenv` by `H`, and its penalty states by `Ms` if given. The
+state is kept, and all the environments are recalculated. `H` can be an `MPO`, a
+`Vector{MPO}` (their sum), a `CouplingModel`, or any environment of type `ProjEnv`.
+
+`H` must be of the same kind as the Hamiltonian that `sysenv` was created with, e.g., a
+`CouplingModel` again for a `StateEnvs` created with a `CouplingModel`. `Ms` must be given
+if and only if `sysenv` has penalty states.
 
 #### Named arguments and their default values:
  - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
 
 #### Example:
-    sysenv = StateEnvs(psi0, H(0.0))
-    for h in 0.1 : 0.1 : 1.0    # follow the ground state while a parameter changes
-        updateH!(sysenv, H(h))
+    # hamiltonian(h): a function that returns the Hamiltonian for the parameter h
+    H0 = hamiltonian(0.0)
+    sysenv = StateEnvs(psi0, H0)
+
+    # follow the ground state while the parameter changes
+    for h = 0.1 : 0.1 : 1.0
+        Hh = hamiltonian(h)
+        updateH!(sysenv, Hh)
         dmrg!(sysenv, params, 2)
     end
 """
@@ -200,9 +239,9 @@ end
 """
     function nsite(sysenv::StateEnvs{<:ProjEnv})
 
-Returns the `nsite` of the environment: `1` for a single-site environment and `2` for a
-two-site environment (`0` in the backward steps of single-site and dynamic TDVP,
-which act on the bond between two sites).
+Returns the number of sites of the effective Hamiltonian: `1` for single-site updates, `2`
+for two-site updates, and `0` in the backward steps of single-site and dynamic TDVP, which
+act on the bond between two sites.
 """
 nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
 
@@ -211,9 +250,9 @@ nsite(sysenv::StateEnvs{<:ProjEnv}) = nsite(sysenv.PH)
 """
     function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
 
-Sets the `nsite` of the environment: `1` for a single-site environment and `2` for a
-two-site environment (`0` in the backward steps of single-site and dynamic TDVP,
-which act on the bond between two sites).
+Sets the number of sites of the effective Hamiltonian: `1` for single-site updates, `2` for
+two-site updates, and `0` for the backward steps of single-site and dynamic TDVP, which act
+on the bond between two sites.
 """
 function set_nsite!(sysenv::StateEnvs{<:ProjEnv}, nsite::Int)
     set_nsite!(sysenv.PH, nsite)
@@ -225,8 +264,9 @@ end
 """
     function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
 
-Computes the left and right environments at position `pos`. It does not move the
-orthogonality center: `move_center!` moves it.
+Computes the environments to the left and to the right of position `pos`, so that `product`
+applies the effective Hamiltonian at `pos`. It does not move the orthogonality center:
+`move_center!` moves it.
 """
 function position!(sysenv::StateEnvs{<:ProjEnv}, pos::Int)
     position!(sysenv.PH, sysenv.psi, pos)
@@ -238,7 +278,8 @@ end
 """
     function product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)
 
-Returns the effective Hamiltonian at the current position applied to `v`.
+Returns the effective Hamiltonian applied to `v`, at the position set by `position!`.
+`sysenv(v)` does the same.
 """
 product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)::ITensor = sysenv.PH(v)
 
@@ -249,7 +290,8 @@ product(sysenv::StateEnvs{<:ProjEnv}, v::ITensor)::ITensor = sysenv.PH(v)
 """
     function Base.copy(sysenv::StateEnvs)
 
-Shallow copy of `StateEnvs`.
+Returns a copy of the `StateEnvs`, with a shallow copy of the state and a copy of the
+environments.
 """
 Base.copy(sysenv::StateEnvs) = StateEnvs(sysenv.psi, Base.copy(sysenv.PH), Val(:keep))
 

@@ -7,9 +7,9 @@
 # completed to the left), and the channels of the terms that cross the bond. For these, the
 # coefficient matrix of the bond has one row per distinct left part of a crossing term and one
 # column per distinct right part (both with their sites counted from the bond, so the matrix is
-# the same in every cell); its SVD, per QN block and truncated with `cutoff` and `maxdim`,
+# the same in every cell). Its SVD, per QN block and truncated with `cutoff` and `maxdim`,
 # gives the channels (`_compress_operator_link!`). The parts carry the weights of the singular
-# vectors (conjugated where they enter a site, as they are where they leave it); the
+# vectors (conjugated where they enter a site, as they are where they leave it). The
 # coefficient of a term is applied on its last site. The identity and the complete channels
 # are never mixed with the others. The links are tagged as those of the state
 # (`"Link,c=n,l=i"`), with their own ids; the tensor right of a bond holds the link with the
@@ -29,11 +29,11 @@
 An infinite MPO with a unit cell of `L` sites, made from `OpStrings` by
 `UnitCellMPO(os, sites)`.
 
- - `W::CellVector`: The tensors of the cell; `H.W[n]` for any integer `n` gives the tensor of
-   site `n` of the infinite chain.
+ - `W::CellVector`: The tensors of the cell. `H.W[n]`, for any integer `n`, gives the tensor
+   of site `n` of the infinite chain.
  - `sites::Vector{I}`: The site indices of cell 1.
- - `idpos::Vector{Int}`, `cpos::Vector{Int}`: Positions of the identity and the complete
-   channels on the link right of each site.
+ - `idpos::Vector{Int}`, `cpos::Vector{Int}`: Positions of the identity channel and of the
+   channel of the completed terms on the link right of each site.
  - `maxrange::Int`: The largest number of sites spanned by one term.
 """
 struct UnitCellMPO{I <: Index}
@@ -51,8 +51,8 @@ Base.length(H::UnitCellMPO) = length(H.sites)
 """
     function ITensorMPS.siteinds(H::UnitCellMPO)
 
-Returns a copy of the site indices of the cell of `H` (those of cell 1, with the cell tag
-`"c=1"`).
+Returns a copy of the site indices of the cell of `H`: those of cell 1, with the cell tag
+`"c=1"`.
 
 #### Arguments:
  - `H::UnitCellMPO`: The MPO.
@@ -67,8 +67,8 @@ ITensorMPS.siteinds(H::UnitCellMPO) = copy(H.sites)
 """
     function ITensorMPS.linkdims(H::UnitCellMPO)
 
-Returns the bond dimensions of the cell of the infinite MPO `H`: element `i` is the bond
-right of site `i` (the last one is the bond between two cells).
+Returns the bond dimensions of the cell of the infinite MPO `H`. Element `i` is the
+dimension of the bond right of site `i`, and the last one is the bond between two cells.
 
 #### Arguments:
  - `H::UnitCellMPO`: The MPO.
@@ -92,33 +92,46 @@ end
                          cutoff::Float64 = Float64_threshold(),
                          maxdim::Int = typemax(Int)) where {T <: Number, I <: Index}
 
-Returns the infinite MPO of the sum over all cells of the terms of `os`. Each term of `os` is
-listed once, with its first site in the cell (`1 ≤ site ≤ L`); sites `> L` belong to the next
-cells, so a term can reach any distance. Fermionic operators get their Jordan-Wigner strings,
-also across cells. With QNs, every term must have zero flux. The channels of each bond are
-compressed by an SVD of its coefficient matrix, as `MPO(os, sites)` does.
+Returns the infinite MPO of the sum over all cells of the terms of `os`, as
+[`MPO(os, sites)`](@ref ITensorMPS.MPO(::OpStrings{Float64}, ::Vector{Index{Int}})) does
+for a finite chain.
+
+List each term of `os` once, with its leftmost site in the cell (`1 ≤ site ≤ L`). Sites
+`> L` belong to the next cells, so a term can reach any distance. Fermionic operators get
+their Jordan-Wigner strings, also across cells. With QNs, every term must have zero flux.
+The MPO is not available with `ITensors.enable_auto_fermion()`.
+
+Each bond carries three kinds of channels: the identity, one channel for the completed
+terms, and one for each distinct part of a term that crosses the bond. As in
+`MPO(os, sites)`, the channels of the parts are compressed by one SVD of their coefficient
+matrix per bond and symmetry sector, truncated over all the sectors of the bond together.
 
 #### Arguments:
  - `os::OpStrings{T}`: The terms.
  - `sites::Vector{I}`: The site indices of the cell, from `unitcell_siteinds`.
 
 #### Named arguments and their default values:
- - `cutoff::Float64 = Float64_threshold()`: Cutoff for the SVD of the coefficient matrix of
-   each bond: the discarded singular values ``\\sigma_k`` satisfy
-   ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff}
-   \\sum_{\\mathrm{all}} \\sigma_k^2``; singular values below ``n \\epsilon \\sigma_{\\max}``
-   are always dropped (even with `cutoff = 0`).
- - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each bond.
+ - `cutoff::Float64 = Float64_threshold()`: Relative cutoff of the SVD of the coefficient
+   matrix of each bond. The smallest singular values ``\\sigma_k`` are discarded as long as
+   ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff} \\sum_k \\sigma_k^2``.
+   Singular values up to ``n \\epsilon \\sigma_{\\max}`` are discarded in any case, even
+   with `cutoff = 0`. Here ``n`` is the number of singular values of the bond,
+   ``\\sigma_{\\max}`` the largest of them, and ``\\epsilon`` = `Float64_threshold()`.
+ - `maxdim::Int = typemax(Int)`: Maximum number of singular values kept on each bond. The
+   identity channel and the channel of the completed terms come in addition.
 
 #### Example:
     L = 2
-    sites = unitcell_siteinds(siteinds("S=1/2", L; conserve_qns = true))
+    sites = siteinds("S=1/2", L; conserve_qns = true)
+    sites = unitcell_siteinds(sites)
+
     os = OpStrings()
     for j = 1 : L
         os += 1.0, "Sz" => j, "Sz" => j + 1
         os += 0.5, "S+" => j, "S-" => j + 1
         os += 0.5, "S-" => j, "S+" => j + 1
     end
+
     H = UnitCellMPO(os, sites)
 """
 function UnitCellMPO(os::OpStrings{T},

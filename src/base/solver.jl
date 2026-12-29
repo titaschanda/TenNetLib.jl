@@ -3,32 +3,34 @@
 """
     function eig_solver(env, phi0::ITensor, time_step::Nothing; kwargs...)
 
-Finds the eigenvalue of the effective Hamiltonian `env` selected by
-`solver_which_eigenvalue` (by default the one with the smallest real part), and its
-eigenvector, starting from `phi0`.
+Returns the lowest eigenvalue of the effective Hamiltonian `env` and its eigenvector. It is
+the solver of the DMRG updates. It uses `eigsolve` of KrylovKit.jl, started from `phi0`.
+`solver_which_eigenvalue` selects another eigenvalue.
 
 #### Arguments:
  - `env`: The effective Hamiltonian: an environment, or a function that applies it to a
    tensor.
  - `phi0::ITensor`: The initial vector.
- - `time_step::Nothing`: Unused; always `nothing` for DMRG.
+ - `time_step::Nothing`: Unused: always `nothing` for DMRG.
 
 #### Named arguments of the solver and their default values:
-See the documentation of KrylovKit.jl.
- - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1e-12`.
- - `solver_krylovdim::Int = 5`.
- - `solver_maxiter::Int = 2`.
- - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
- - `solver_eager::Bool = false`.
- - `solver_check_convergence::Bool = false`: Raise an error if the solver has not
-   converged.
- - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to target (see `which` in
-   `eigsolve` of KrylovKit.jl); `:LR` targets the largest.
+They are passed on to `eigsolve` under the names in parentheses. See the documentation of
+KrylovKit.jl.
+ - `ishermitian::Bool = true`: Whether `env` is Hermitian (`ishermitian`).
+ - `solver_tol::Float64 = 1e-12`: The requested accuracy (`tol`).
+ - `solver_krylovdim::Int = 5`: The largest dimension of the Krylov subspace (`krylovdim`).
+ - `solver_maxiter::Int = 2`: The largest number of restarts (`maxiter`).
+ - `solver_outputlevel::Int = 0`: The amount of output (`verbosity`).
+ - `solver_eager::Bool = false`: Whether to test for convergence after every expansion of
+   the Krylov subspace (`eager`).
+ - `solver_check_convergence::Bool = false`: Whether to raise an error if the solver has
+   not converged.
+ - `solver_which_eigenvalue::Symbol = :SR`: Which eigenvalue to find (`which`): `:SR` for
+   the smallest real part, `:LR` for the largest.
 
 #### Return values:
- - `::Union{Float64, ComplexF64}`: Eigenvalue.
- - `::ITensor`: Eigenstate corresponding to the eigenvalue.
+ - `::Union{Float64, ComplexF64}`: The eigenvalue.
+ - `::ITensor`: Its eigenvector.
 """
 function eig_solver(env, phi0::ITensor,
                     time_step::Nothing;
@@ -58,31 +60,33 @@ end
     function exp_solver(env, phi0::ITensor, time_step::Union{Float64, ComplexF64};
                         kwargs...)
 
-Exponentiation solver: returns ``e^{\\tau H_{\\mathrm{eff}}} \\phi_0``, where ``\\tau`` is
-`time_step`, ``H_{\\mathrm{eff}}`` the effective Hamiltonian `env` and ``\\phi_0`` the tensor
-`phi0`.
+Returns ``e^{\\tau H_{\\mathrm{eff}}} \\phi_0``, where ``H_{\\mathrm{eff}}`` is the effective
+Hamiltonian `env`, ``\\phi_0`` the tensor `phi0` and ``\\tau`` the `time_step`. It is the
+solver of the TDVP updates, and uses `exponentiate` of KrylovKit.jl.
 
 #### Arguments:
  - `env`: The effective Hamiltonian: an environment, or a function that applies it to a
    tensor.
  - `phi0::ITensor`: The initial vector.
- - `time_step::Union{Float64, ComplexF64}`: The time step ``\\tau``; the backward steps of
+ - `time_step::Union{Float64, ComplexF64}`: The time step ``\\tau``. The backward steps of
    TDVP pass ``-\\tau``.
 
 #### Named arguments of the solver and their default values:
-See the documentation of KrylovKit.jl.
- - `ishermitian::Bool = true`.
- - `solver_tol::Float64 = 1e-12`.
- - `solver_krylovdim::Int = 30`.
- - `solver_maxiter::Int = 100`.
- - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
- - `solver_eager::Bool = true`.
- - `solver_check_convergence::Bool = true`: Raise an error if the solver has not
-   converged.
+They are passed on to `exponentiate` under the names in parentheses. See the documentation
+of KrylovKit.jl.
+ - `ishermitian::Bool = true`: Whether `env` is Hermitian (`ishermitian`).
+ - `solver_tol::Float64 = 1e-12`: The requested accuracy (`tol`).
+ - `solver_krylovdim::Int = 30`: The largest dimension of the Krylov subspace (`krylovdim`).
+ - `solver_maxiter::Int = 100`: The largest number of restarts (`maxiter`).
+ - `solver_outputlevel::Int = 0`: The amount of output (`verbosity`).
+ - `solver_eager::Bool = true`: Whether to test for convergence after every expansion of
+   the Krylov subspace (`eager`).
+ - `solver_check_convergence::Bool = true`: Whether to raise an error if the solver has
+   not converged.
 
 #### Return values:
  - `::Float64`: `NaN`, in place of the energy, which `exp_solver` does not compute.
- - `::ITensor`: Exponentiated `ITensor`.
+ - `::ITensor`: The evolved tensor ``e^{\\tau H_{\\mathrm{eff}}} \\phi_0``.
 """
 function exp_solver(env, phi0::ITensor,
                     time_step::Union{Float64, ComplexF64};
@@ -160,9 +164,10 @@ const _idmrg_driver_options = union(_idmrg_update_options,
                                          :nsweeps_check, :num_env_sweeps, :norm_tol,
                                          :envs_tol, :regauge_alg]))
 
-# User-defined solvers may have their own options, so check only for the built-in ones. With
-# `pairing = true`, also check that `time_step` is given with `exp_solver` and only with it;
-# the functions that do not pass the options on to the solver as they are use `false`.
+# Checks the options of the built-in solvers only: user-defined solvers may have their own
+# options. With `pairing = true`, it also checks that `time_step` is given with `exp_solver`
+# and only with it. The functions that do not pass the options on to the solver as they are
+# use `pairing = false`.
 function _check_options(fname::String, solver, kwargs,
                         options::Set{Symbol} = _mps_options; pairing::Bool = true)::Nothing
     (solver == eig_solver || solver == exp_solver) || return nothing

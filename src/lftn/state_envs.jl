@@ -7,15 +7,40 @@
     function StateEnvs(psi::AbstractLFTN, H, Ms::Vector{<:AbstractLFTN};
                        weight::Real)
 
-Constructors of the `StateEnvs` for a loop-free tensor network. `H` can be a
-`CouplingModel`, an `LFTNO` or `BTTNO` (with the structure of `psi`), or `P` any environment
-of type `AbstractLFTNProjEnv`, of which a copy is used, without the environments it may hold
-of another network. `Ms` are the penalty states used for excited states; with QNs, they must
-be in the symmetry sector of `psi`. Each term in the `CouplingModel` is contracted in
-parallel if threading is enabled.
+Returns the `StateEnvs` of a loop-free network: a copy of the network `psi` together with
+the environments of the Hamiltonian `H`. The sweeps of
+[`dmrg!`](@ref dmrg!(::StateEnvs{<:AbstractLFTNProjEnv}, ::DMRGParams)) and of TDVP update
+it in place. With the penalty states `Ms`, `weight` times the projector onto each of them is
+added to `H`, for an excited state.
+
+#### Arguments:
+ - `psi::AbstractLFTN`: The network, an `LFTN` or a `BTTN`, of which a copy is stored.
+ - `H`: The Hamiltonian: a `CouplingModel`, or an `LFTNO` or a `BTTNO` with the structure of
+   `psi`. With threading enabled, the terms of a `CouplingModel` are contracted in parallel.
+ - `P::AbstractLFTNProjEnv`: Any environment, in place of `H`. A copy is used, without the
+   environments it may hold of another network.
+ - `Ms::Vector{<:AbstractLFTN}`: The penalty states, for an excited state. With QNs, they
+   must be in the symmetry sector of `psi`.
 
 #### Named arguments and their default values:
  - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
+
+#### Example:
+    # H: an LFTNO, a BTTNO or a CouplingModel
+    sysenv = StateEnvs(psi0, H)
+
+    params = DMRGParams(; maxdim = [32, 64],
+                        nsweeps = [5, 5],
+                        cutoff = 1e-12,
+                        noise = [1e-3, 1e-5],
+                        disable_noise_after = [4, 4])
+
+    swdata = dmrg!(sysenv, params)
+
+    psi = getpsi(sysenv)
+
+    # with the ground state psi as a penalty state, for the first excited state
+    sysenv1 = StateEnvs(psi0, H, [psi]; weight = 10.0)
 """
 StateEnvs(psi::AbstractLFTN, H::CouplingModel) = StateEnvs(psi, LFTNProjCouplingModel(psi, H))
 
@@ -51,8 +76,10 @@ end
 """
     function position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
 
-Computes the environments at `node`, as `position!` of an MPS does at a position. The
-orthogonality center of the network must already be at `node`: `move_center!` moves it.
+Moves the environments to `node`, so that `product` applies the effective Hamiltonian at
+`node`, as `position!` of an MPS does at a position. The built-in environments are computed
+only when `product` needs them. It does not move the orthogonality center: the center must
+already be at `node` (use `move_center!` to move it).
 """
 function position!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
     if orthocenter(sysenv.psi) != node
@@ -68,7 +95,7 @@ end
 # Moves the orthogonality center of the network to `node` and the environments with it,
 # truncating the bonds on the way with `maxdim` and `cutoff`. Returns the largest truncation
 # error of these bonds (`0.0` if none was truncated). Used by the local updates and the
-# sweeps; `move_center!` moves the center without truncation.
+# sweeps. `move_center!` moves the center without truncation.
 function _move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
                        maxdim::Int = typemax(Int),
                        mindim::Int = 1,
@@ -97,8 +124,9 @@ end
                           recalc_env::Bool = false)
 
 Moves the orthogonality center of the network to `node`, without truncation, and the
-environments with it. If the network was modified in any other way, use `recalc_env = true`
-to compute all the environments again.
+environments with it. Use it in place of `orthogonalize!(sysenv.psi, node)`, which does not
+update the environments. After any other change of `sysenv.psi`, use `recalc_env = true` to
+compute all the environments again.
 """
 function move_center!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode;
                       recalc_env::Bool = false)
@@ -116,13 +144,16 @@ end
     function move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, node::LFTNNode)
 
 Moves the QN index (tagged `"QN"`) of the network in `sysenv` to `node`, as
-[`move_qnnode!(psi::AbstractLFTN, node::LFTNNode)`](@ref), and discards the environments that
-contain the tensors that change. The orthogonality center does not move.
+[`move_qnnode!(psi, node)`](@ref move_qnnode!(psi::AbstractLFTN, node::LFTNNode)), and
+discards the environments that contain the tensors that change. The orthogonality center
+does not move.
 
 #### Example:
     sysenv = StateEnvs(psi0, H)
     move_qnnode!(sysenv, (2, 1))
-    qnnode(getpsi(sysenv)) == (2, 1)
+
+    psi = getpsi(sysenv)
+    qnnode(psi) == (2, 1)
 """
 function move_qnnode!(sysenv::StateEnvs{<:AbstractLFTNProjEnv},
                       node::LFTNNode)::StateEnvs{<:AbstractLFTNProjEnv}
@@ -160,21 +191,27 @@ end
     function updateH!(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, H,
                       Ms::Vector{<:AbstractLFTN}; weight::Real)
 
-Updates the Hamiltonian `H` in `sysenv::StateEnvs`, and the penalty states `Ms` if given.
-`H` can be a `CouplingModel`, an `LFTNO` or `BTTNO`, or any environment of type
-`AbstractLFTNProjEnv`. All the environments are recalculated.
+Replaces the Hamiltonian of `sysenv` by `H`, and its penalty states by `Ms` if given. The
+network is kept, and all the environments are recalculated. `H` can be a `CouplingModel`,
+an `LFTNO` or a `BTTNO`, or any environment of type `AbstractLFTNProjEnv`.
 
-The new environment must be of the same type as the one `sysenv` was created with, e.g., a
-`CouplingModel` again for a `StateEnvs` created with a `CouplingModel`. The network must have
-an orthogonality center, as after any sweep.
+`H` must be of the same kind as the Hamiltonian that `sysenv` was created with, e.g., a
+`CouplingModel` again for a `StateEnvs` created with a `CouplingModel`. `Ms` must be given
+if and only if `sysenv` has penalty states. The network must have an orthogonality center,
+as after any sweep.
 
 #### Named arguments and their default values:
  - `weight::Real` (required with `Ms`, `> 0`): Weight of the penalty projectors.
 
 #### Example:
-    sysenv = StateEnvs(psi0, H(0.0))
-    for h in 0.1 : 0.1 : 1.0    # follow the ground state while a parameter changes
-        updateH!(sysenv, H(h))
+    # hamiltonian(h): a function that returns the Hamiltonian for the parameter h
+    H0 = hamiltonian(0.0)
+    sysenv = StateEnvs(psi0, H0)
+
+    # follow the ground state while the parameter changes
+    for h = 0.1 : 0.1 : 1.0
+        Hh = hamiltonian(h)
+        updateH!(sysenv, Hh)
         dmrg!(sysenv, params)
     end
 """
@@ -220,7 +257,8 @@ end
 """
     function product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor)
 
-Returns the effective Hamiltonian at the orthogonality center applied to `v`.
+Returns the effective Hamiltonian applied to `v`, at the orthogonality center of the
+network.
 """
 product(sysenv::StateEnvs{<:AbstractLFTNProjEnv}, v::ITensor) =
     product(sysenv.PH, sysenv.psi, v)

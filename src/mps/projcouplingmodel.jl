@@ -11,14 +11,20 @@
         local_terms::Union{Vector{Vector{ITensor}}, Nothing}
     end
 
-Holds the environments of a `CouplingModel`. `T` is the storage type of the site indices of the
-`CouplingModel` (`Int` without QNs). `local_terms` stores the terms at the current position,
-ready to be applied by `product`.
+The environments of an MPS for a Hamiltonian given as a `CouplingModel`, which `StateEnvs`
+builds for it. `T` is the storage type of the site indices of the `CouplingModel` (`Int`
+without QNs). `local_terms` stores the terms at the current position, ready to be applied by
+`product`.
 
-A term that does not act on the sites of an environment is taken as the identity there. So the
-environments are correct only if the sites outside the position are orthonormal, i.e., if the
-orthogonality center of the MPS is at the position, as in `StateEnvs` and the sweeps. Unlike
-`ProjMPO`, a `ProjCouplingModel` used directly needs `orthogonalize!(psi, pos)` first.
+The environments are correct only if the orthogonality center of the MPS is at the current
+position, as it is in `StateEnvs` and the sweeps. So, unlike a `ProjMPO`, a
+`ProjCouplingModel` used directly needs `orthogonalize!(psi, pos)` before
+`position!(P, psi, pos)`.
+
+The reason is that a left environment does not contract the sites before the first site of
+a term for that term. Their part of its environment is taken as the identity, which is
+exact only if the MPS is left-orthogonal there. In a right environment, the same holds for
+the sites after the last site of a term, where the MPS must be right-orthogonal.
 """
 mutable struct ProjCouplingModel{T} <: AbstractProjEnv
     lpos::Int
@@ -34,7 +40,7 @@ end
 """
     function ProjCouplingModel(M::CouplingModel)
 
-Constructor of the `ProjCouplingModel`.
+Returns the `ProjCouplingModel` of `M`, with no environments computed yet.
 """
 ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M,
                                                         Vector{IDTensors}(undef, length(M)),
@@ -45,7 +51,7 @@ ProjCouplingModel(M::CouplingModel) = ProjCouplingModel(0, length(M) + 1, 2, M,
 """
     function Base.copy(P::ProjCouplingModel)
 
-Shallow copy of `ProjCouplingModel`.
+Returns a shallow copy of the `ProjCouplingModel`.
 """
 Base.copy(P::ProjCouplingModel) = ProjCouplingModel(P.lpos, P.rpos, P.nsite,
                                                     Base.copy(P.M), Base.copy(P.LR),
@@ -56,7 +62,7 @@ Base.copy(P::ProjCouplingModel) = ProjCouplingModel(P.lpos, P.rpos, P.nsite,
 """
     function set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
 
-Sets `nsite` of the `ProjCouplingModel`.
+Sets the number of sites of the effective Hamiltonian (`nsite`).
 """
 function set_nsite!(P::ProjCouplingModel, nsite::Int)::ProjCouplingModel
     P.nsite = nsite
@@ -69,7 +75,7 @@ end
 """
     function nsite(P::ProjCouplingModel)
 
-Returns `nsite` of the `ProjCouplingModel`.
+Returns the number of sites of the effective Hamiltonian (`nsite`).
 """
 nsite(P::ProjCouplingModel) = P.nsite
 
@@ -78,7 +84,7 @@ nsite(P::ProjCouplingModel) = P.nsite
 """
     function site_range(P::ProjCouplingModel)
 
-Returns the range of sites where the Environments are acting.
+Returns the range of the sites between the left and the right environments.
 """
 site_range(P::ProjCouplingModel) = (P.lpos + 1):(P.rpos - 1)
 
@@ -87,7 +93,7 @@ site_range(P::ProjCouplingModel) = (P.lpos + 1):(P.rpos - 1)
 """
     function Base.length(P::ProjCouplingModel)
 
-Returns the length of the underlying Environment.
+Returns the number of sites.
 """
 Base.length(P::ProjCouplingModel) = length(P.M)
 
@@ -96,7 +102,7 @@ Base.length(P::ProjCouplingModel) = length(P.M)
 """
     function lproj(P::ProjCouplingModel)::IDTensors
 
-Returns the Left Environment `IDTensors`.
+Returns the left environment, as an `IDTensors`.
 """
 function lproj(P::ProjCouplingModel)::IDTensors
     (P.lpos <= 0) && return IDTensors()
@@ -108,7 +114,7 @@ end
 """
     function rproj(P::ProjCouplingModel)::IDTensors
 
-Returns the Right Environment `IDTensors`.
+Returns the right environment, as an `IDTensors`.
 """
 function rproj(P::ProjCouplingModel)::IDTensors
     (P.rpos >= length(P) + 1) && return IDTensors()
@@ -120,7 +126,7 @@ end
 """
     function Base.eltype(P::ProjCouplingModel)
 
-Returns the element type (e.g., `Float64` or `ComplexF64`) of `ProjCouplingModel`.
+Returns the element type (e.g., `Float64` or `ComplexF64`) of the `ProjCouplingModel`.
 """
 function Base.eltype(P::ProjCouplingModel)
     elt = _scalartype(lproj(P))
@@ -449,7 +455,8 @@ end
 """
     function product(P::ProjCouplingModel, v::ITensor)::ITensor
 
-Returns the effective Hamiltonian at the current position applied to `v`.
+Returns the effective Hamiltonian at the current position applied to `v`. With
+`using_threaded_loop(true)`, the terms are applied in parallel threads.
 """
 function product(P::ProjCouplingModel, v::ITensor)::ITensor
     Pv = _contract(P, v)

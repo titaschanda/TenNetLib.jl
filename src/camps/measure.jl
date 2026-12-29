@@ -59,21 +59,26 @@ end
     function measure(::Type{T} = ComplexF64, circuit::CliffordCircuit, phi::MPS,
                      opstr::String, pos::Int)
 
-Returns the (complex / real) local expectation value (`::ComplexF64` / `::Float64`) of
-the operator `opstr` on the site `pos` in the state `|Ψ> = C^† |φ>`, where `phi` is the MPS
-part and `circuit` the Clifford circuit `C` (as returned by `clifford_disentangle`):
-`<Ψ|O|Ψ> = <φ|C O C^†|φ>`. The operator is rotated through the circuit into Pauli strings.
-`phi` need not be normalized, and its orthogonality center is not moved.
+Returns the expectation value of the operator named `opstr` on the site `pos` in the state
+``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``, as a `ComplexF64`, or as a `Float64` if
+`T = Float64`. `phi` is the MPS part and `circuit` the Clifford circuit ``C`` (e.g., from
+[`clifford_dmrg`](@ref) or
+[`clifford_disentangle`](@ref clifford_disentangle(psi::MPS; kwargs...))).
+
+The operator is rotated through the circuit into Pauli strings, since
+``\\langle\\Psi|O|\\Psi\\rangle = \\langle\\phi|C O C^\\dagger|\\phi\\rangle``. `phi` need
+not be normalized, and its orthogonality center is not moved.
 
 Works with `"S=1/2"` and `"Qubit"` sites, without QNs or conserving Sz or its parity. With
 QNs, the terms that would change them cannot have an expectation value and are left out:
 with Sz conserved, `"Sx"` gives 0.
 
-For `T = Float64`, a warning is printed if the expectation value is complex.
+With `T = Float64`, the real part is returned, with a warning if the imaginary part is larger
+than `100 * Float64_threshold()`.
 
 #### Example:
     phi, circuit = clifford_disentangle(psi)
-    measure(circuit, phi, "Sx", 3)            # the same as measure(psi, "Sx", 3)
+    sx3 = measure(circuit, phi, "Sx", 3)  # the same as measure(psi, "Sx", 3)
 """
 measure(::Type{T}, circuit::CliffordCircuit, phi::MPS, opstr::String,
         pos::Int) where T <: Union{ComplexF64, Float64} =
@@ -89,14 +94,14 @@ measure(circuit::CliffordCircuit, phi::MPS, opstr::String, pos::Int) =
     function measure(::Type{T} = ComplexF64, circuit::CliffordCircuit, phi::MPS,
                      opstr::String; sites = 1 : length(phi))
 
-Returns the (complex / real) local expectation values (`::Vector{ComplexF64}` /
-`::Vector{Float64}`) of the operator `opstr` at all the sites (or at `sites`) in the state
-`|Ψ> = C^† |φ>`. See
+Returns the expectation values of the operator named `opstr` on every site, or on the sites
+`sites`, in the state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``, as a
+`Vector{ComplexF64}`, or as a `Vector{Float64}` if `T = Float64`. See
 [`measure(circuit, phi, opstr, pos)`](@ref measure(::Type{T}, circuit::CliffordCircuit, phi::MPS, opstr::String, pos::Int) where T <: Union{ComplexF64, Float64}).
 
 #### Example:
-    measure(Float64, circuit, phi, "Sz")
-    measure(circuit, phi, "Sz"; sites = [1, 2, 3])
+    sz = measure(Float64, circuit, phi, "Sz")
+    sz123 = measure(circuit, phi, "Sz"; sites = [1, 2, 3])
 """
 function measure(::Type{T}, circuit::CliffordCircuit, phi::MPS, opstr::String;
                  kwargs...)::Vector{T} where T <: Union{ComplexF64, Float64}
@@ -113,13 +118,14 @@ measure(circuit::CliffordCircuit, phi::MPS, opstr::String; kwargs...) =
     function measure(::Type{T} = ComplexF64, circuit::CliffordCircuit, phi::MPS,
                      oppairs::Vector{Pair{String, Int}})
 
-Returns the (complex / real) multi-site expectation value (`::ComplexF64` / `::Float64`) of
-the product of operators `oppairs`, e.g. `["Sz" => i, "Sz" => j]`, in the state
-`|Ψ> = C^† |φ>`. Operators on the same site are multiplied in the given order. See
+Returns the expectation value of a product of operators in the state
+``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``, as a `ComplexF64`, or as a `Float64` if
+`T = Float64`. `oppairs` contains pairs of operator names and sites, e.g.,
+`["Sz" => i, "Sz" => j]`. Operators on the same site are multiplied in the given order. See
 [`measure(circuit, phi, opstr, pos)`](@ref measure(::Type{T}, circuit::CliffordCircuit, phi::MPS, opstr::String, pos::Int) where T <: Union{ComplexF64, Float64}).
 
 #### Example:
-    measure(circuit, phi, ["Sz" => 1, "Sz" => 7])
+    czz = measure(circuit, phi, ["Sz" => 1, "Sz" => 7])
 """
 function measure(::Type{T}, circuit::CliffordCircuit, phi::MPS,
                  oppairs::Vector{Pair{String, Int}})::T where T <: Union{ComplexF64, Float64}
@@ -137,8 +143,9 @@ measure(circuit::CliffordCircuit, phi::MPS, oppairs::Vector{Pair{String, Int}}) 
     function measure(::Type{T} = ComplexF64, circuit::CliffordCircuit, phi::MPS,
                      os::OpStrings)
 
-Returns the (complex / real) expectation value (`::ComplexF64` / `::Float64`) of the sum of
-operator strings `os`, e.g. a Hamiltonian, in the state `|Ψ> = C^† |φ>`. See
+Returns the expectation value of the sum of operator strings `os`, e.g., a Hamiltonian, in
+the state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``, as a `ComplexF64`, or as a
+`Float64` if `T = Float64`. See
 [`measure(circuit, phi, opstr, pos)`](@ref measure(::Type{T}, circuit::CliffordCircuit, phi::MPS, opstr::String, pos::Int) where T <: Union{ComplexF64, Float64}).
 
 #### Example:

@@ -1,5 +1,6 @@
 # Ground state of the Heisenberg chain by two-site DMRG with an MPS.
-# The code of the tutorial docs/src/tutorials/dmrg.md; run it with `julia dmrg.jl`.
+# The code of the tutorial docs/src/mps/tutorial_dmrg.md.
+# Run it with `julia dmrg.jl`.
 
 using ITensors, ITensorMPS, TenNetLib
 
@@ -13,6 +14,7 @@ let
         os += 0.5, "S+" => j, "S-" => j + 1
         os += 0.5, "S-" => j, "S+" => j + 1
     end
+
     H = MPO(os, sites)
 
     neel = [isodd(n) ? "Up" : "Dn" for n = 1 : N]

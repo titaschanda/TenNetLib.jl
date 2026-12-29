@@ -2,14 +2,14 @@
 #
 # Unit-cell (infinite) MPS.
 #
-# Every site and link index carries the tag `"c=n"` of its cell; the stored tensors are those
+# Every site and link index carries the tag `"c=n"` of its cell. The stored tensors are those
 # of cell 1, and a copy of the cell is made by changing the cell tags. The link right of site
 # `i` in cell `n` is tagged `"Link,c=n,l=i"`, so the left link of site 1 in cell 1 is tagged
 # `"Link,c=0,l=L"`. Each bond has two links with different ids: one in the basis of the
 # left-canonical tensors `AL`, one in the basis of the right-canonical tensors `AR`.
 #
 # Arrows (as ITensorMPS): the tensor to the left of a bond holds its link with the arrow `In`,
-# the tensor to the right holds it `Out`. All tensors have zero flux; a cell with a non-zero
+# the tensor to the right holds it `Out`. All tensors have zero flux. A cell with a non-zero
 # charge is made neutral by `unitcell_siteinds`.
 #
 #################################################################################
@@ -67,15 +67,18 @@ end
         data::Vector{ITensor}
     end
 
-The tensors of one unit cell of an infinite chain (of a `UnitCellMPS`, a `UnitCellMPO` or
-their environments), stored for cell 1, indexed by any integer: `v[n]` is the tensor of site
-`mod1(n, L)` moved to the cell `fld1(n, L)`, i.e. with every cell tag `"c=k"` of its indices
-changed to `"c=k + fld1(n, L) - 1"`; `v[n] = T` stores `T`, moved back to cell 1. So
-`v[0]` is the last tensor of cell 0 and `v[L + 1]` the first tensor of cell 2. `length(v)` is
-the number of sites `L` of the cell.
+The tensors of one unit cell of an infinite chain: of a `UnitCellMPS`, a `UnitCellMPO` or
+their environments. The tensors are stored for cell 1, and `v[n]` gives the tensor of site
+`n` of the chain for any integer `n`:
+ - `v[n]` is the tensor of site `mod1(n, L)` moved to the cell `fld1(n, L)`: every cell tag
+   `"c=k"` of its indices becomes `"c=m"`, with `m = k + fld1(n, L) - 1`. So `v[0]` is the
+   last tensor of cell 0, and `v[L + 1]` the first tensor of cell 2.
+ - `v[n] = T` stores `T`, moved back to cell 1.
+ - `length(v)` is the number of sites `L` of the cell.
 
 #### Example:
-    psi.AL[0] * psi.AL[1]       # the tensors on both sides of the edge between cells 0 and 1
+    # the tensors on both sides of the bond between the cells 0 and 1, contracted
+    theta = psi.AL[0] * psi.AL[1]
 """
 struct CellVector
     data::Vector{ITensor}
@@ -145,7 +148,7 @@ _iszero_qn(q::QN)::Bool = all(v -> ITensors.val(v) == 0, q)
 #################################################################################
 
 # Makes the tensor `Lt` left of a bond hold the link of the bond with the arrow `In` (the
-# convention above). Decompositions choose the arrow of a new link themselves; if `Lt` holds
+# convention above). Decompositions choose the arrow of a new link themselves. If `Lt` holds
 # it `Out`, the link is replaced by an index with the reversed arrow and negated QNs, by a
 # contraction with a delta of zero flux. Without QNs, nothing is done.
 function _arrow_left_in(Lt::ITensor, Rt::ITensor)::Tuple{ITensor, ITensor}
@@ -164,7 +167,7 @@ end
 
 #################################################################################
 
-# The positions of the elements of each QN sector of a link
+# The positions of the elements of each symmetry sector of a link
 function _sector_elements(i::Index)::Dict{QN, Vector{Int}}
     pos = Dict{QN, Vector{Int}}()
     offset = 0
@@ -177,8 +180,8 @@ end
 
 #################################################################################
 
-# Whether two links have the same QN sectors with the same dimensions (in any block order) and
-# the same arrow; without QNs, the same dimension
+# Whether two links have the same symmetry sectors with the same dimensions (in any block
+# order) and the same arrow. Without QNs, whether they have the same dimension.
 function _same_sectors(a::Index, b::Index)::Bool
     dim(a) == dim(b) || return false
     hasqns(a) || return true
@@ -189,11 +192,11 @@ end
 
 #################################################################################
 
-# The identity between two links with the same QN sectors and dimensions per sector, in any
-# block order (decompositions may order the blocks differently): the tensor with the indices
-# `dag(a)` and `b` that maps the k-th element of each sector of `a` to the k-th element of the
-# same sector of `b`. `b` is given with the arrow
-# that `a` has. Without QNs, the identity between equal dimensions.
+# The identity between two links with the same symmetry sectors and dimensions per sector, in
+# any block order (decompositions may order the blocks differently). It is the tensor with the
+# indices `dag(a)` and `b` that maps the k-th element of each sector of `a` to the k-th
+# element of the same sector of `b`. `b` is given with the arrow that `a` has. Without QNs, it
+# is the identity between equal dimensions.
 function _index_identity(a::Index, b::Index)::ITensor
     fname = "_index_identity"
     _same_sectors(a, b) || error("`$fname()`: The links have different QN sectors !!")
@@ -223,20 +226,22 @@ end
     function unitcell_siteinds(sites::Vector{I}, charge::QN = QN()) where I <: Index
 
 Returns the site indices of one unit cell of an infinite MPS: the given site indices with the
-cell tag `"c=1"` added and, with QNs, every cell made neutral. The charge `charge` of one cell
-(e.g. the particle number and magnetization of the cell for a given filling) is spread over
-all the sites of the cell: the QNs of every site are shifted by `charge / L`, or, if `charge`
-is not divisible by `L`, multiplied by `L` and shifted by `charge`. A QN modulo `m` (e.g. a
-parity) is put on site 1 only: its labels on site 1 are shifted by `charge`. The infinite
-MPS, its Hamiltonian and all the operators must be made from the returned indices.
-Operators are named as usual (`"Sz"`, `"S+"`, ...); only the QN labels
-of the site indices change. A state made with these indices (`UnitCellMPS(sites, states)`) must
-have the charge `charge` in each cell; otherwise it raises an error.
+cell tag `"c=1"` added. Make the infinite MPS, its Hamiltonian and all the operators from the
+returned indices. The operators keep their names (`"Sz"`, `"S+"`, ...).
+
+With QNs, `charge` is the charge of one cell, e.g., the particle number and the magnetization
+of the cell for a given filling. Every state made from these indices, e.g., by
+`UnitCellMPS(sites, states)`, must have this charge in each cell. Otherwise, an error is
+raised. The QN labels of the site indices are shifted so that every cell is neutral. Only
+the labels change:
+ - A QN without modulus: the labels of every site are lowered by `charge / L`. If `charge`
+   is not divisible by `L`, they are multiplied by `L` and lowered by `charge`.
+ - A QN modulo `m` (e.g., a parity): only the labels of site 1 are lowered by `charge`.
 
 #### Arguments:
  - `sites::Vector{I}`: The site indices of one cell, as made by `siteinds`. Each must have
    at most three tags (a fourth, the cell tag, is added).
- - `charge::QN = QN()`: The charge of one cell, in the QNs of the site indices (e.g.
+ - `charge::QN = QN()`: The charge of one cell, in the QNs of the site indices (e.g.,
    `QN(("Nf", 2, -1), ("Sz", 0))` for two electrons per cell of `"Electron"` sites). Without
    QNs it must be zero.
 
@@ -244,8 +249,14 @@ have the charge `charge` in each cell; otherwise it raises an error.
  - `::Vector{I}`: The site indices of the cell.
 
 #### Example:
-    sites = unitcell_siteinds(siteinds("S=1/2", 2; conserve_qns = true))   # Sz = 0 per cell
-    sites = unitcell_siteinds(siteinds("S=1/2", 3; conserve_qns = true), QN("Sz", 1))
+    # two sites with Sz = 0 per cell
+    sites = siteinds("S=1/2", 2; conserve_qns = true)
+    sites = unitcell_siteinds(sites)
+
+    # three sites with Sz = 1/2 per cell, which is QN("Sz", 1) in the units of ITensors
+    sites = siteinds("S=1/2", 3; conserve_qns = true)
+    charge = QN("Sz", 1)
+    sites = unitcell_siteinds(sites, charge)
 """
 function unitcell_siteinds(sites::Vector{I}, charge::QN = QN())::Vector{I} where I <: Index
     fname = "unitcell_siteinds"
@@ -280,7 +291,7 @@ function unitcell_siteinds(sites::Vector{I}, charge::QN = QN())::Vector{I} where
 
     # Each value x of a QN becomes scale * x - shift (on site 1: - shift1). A QN without
     # modulus is spread over all the sites: shifted by charge / L, or x -> L x - charge if it
-    # is not divisible. A QN modulo m (e.g. a parity) is put on site 1 only.
+    # is not divisible. A QN modulo m (e.g., a parity) is put on site 1 only.
     scale = Dict{String, Int}()
     shift = Dict{String, Int}()
     shift1 = Dict{String, Int}()
@@ -313,13 +324,14 @@ end
 """
     function unitcell_siteinds(sites::Vector{I}, states::Vector) where I <: Index
 
-The same as `unitcell_siteinds(sites, charge)`, with `charge` the charge of the product state
-`states` of one cell (state names or numbers, one per site). Any product state of the cell
-with the same charge can then be used as a starting state.
+Returns the site indices of one unit cell, as `unitcell_siteinds(sites, charge)` does, with
+the charge of the product state `states` of one cell. `states` gives one state name or number
+per site. Any product state of the cell with the same charge can then be used as an initial
+state.
 
 #### Example:
     sites = siteinds("Electron", 2; conserve_qns = true)
-    sites = unitcell_siteinds(sites, ["Up", "Dn"])         # Nf = 2, Sz = 0 per cell
+    sites = unitcell_siteinds(sites, ["Up", "Dn"])  # Nf = 2, Sz = 0 per cell
 """
 function unitcell_siteinds(sites::Vector{I}, states::Vector)::Vector{I} where I <: Index
     length(states) == length(sites) ||
@@ -355,26 +367,29 @@ end
         sites::Vector{I}
     end
 
-An infinite MPS with a unit cell of `L` sites, in the mixed canonical form:
-``A_L^i C^i = C^{i-1} A_R^i`` for every site `i`, where `AL[i]` are left-canonical, `AR[i]`
-right-canonical, and `C[i]` is the bond tensor on the bond right of site `i` (`C[L]` on the
-edge of the cell). The tensors are stored for cell 1; `psi.AL[n]` for any integer `n` gives
-the tensor of site `n` of the infinite chain (in cell `fld1(n, L)`).
+An infinite MPS with a unit cell of `L` sites, in the mixed canonical form
+``A_L^i C^i = C^{i-1} A_R^i`` for every site `i`.
+ - `AL::CellVector`: The left-canonical tensors.
+ - `AR::CellVector`: The right-canonical tensors.
+ - `C::CellVector`: The bond tensors: `C[i]` is on the bond right of site `i`, and `C[L]` on
+   the bond between two cells.
+ - `sites::Vector{I}`: The site indices of cell 1 (from `unitcell_siteinds`).
+
+The tensors are stored for cell 1: `psi.AL[n]`, for any integer `n`, gives the tensor of
+site `n` of the infinite chain, in cell `fld1(n, L)` (see `CellVector`).
+
+A state is usually made by `random_unitcell_mps`, by `UnitCellMPS(sites, states)` (a product
+state) or by `UnitCellMPS(A, sites)` (from the tensors of a cell in any gauge). The
+constructor below takes the tensors of the mixed canonical form:
 
     function UnitCellMPS(AL::CellVector, AR::CellVector, C::CellVector, sites::Vector{I};
                          check::Bool = true) where I <: Index
 
-builds the state from its tensors. With `check = true`, the structure is checked: the
-lengths, the cell tags of `sites`, the site index and the number of indices of each tensor,
-the links shared between neighbours, and zero flux; the mixed canonical form itself
-(`AL C = C AR`) is not checked (see `gauge_residual`).
-
-#### Arguments:
- - `AL`, `AR`, `C`: The tensors of the cell.
- - `sites::Vector{I}`: The site indices of cell 1 (from `unitcell_siteinds`).
-
 #### Named arguments and their default values:
- - `check::Bool = true`: Whether the structure is checked.
+ - `check::Bool = true`: Whether the structure is checked: the lengths, the cell tags of
+   `sites`, the site index and the number of indices of each tensor, the links shared
+   between neighbors, and zero flux. The mixed canonical form itself (`AL C = C AR`) is not
+   checked (see `gauge_residual`).
 """
 struct UnitCellMPS{I <: Index}
     AL::CellVector
@@ -391,7 +406,7 @@ end
 
 #################################################################################
 
-# The structure of a unit-cell MPS: the tensors of neighbouring sites share exactly one link,
+# The structure of a unit-cell MPS: the tensors of neighboring sites share exactly one link,
 # `C[i]` shares one link with `AL[i]` and one with `AR[i+1]`, every tensor has zero flux.
 function _check_unitcell(fname::String, AL::CellVector, AR::CellVector, C::CellVector,
                          sites::Vector{<:Index})::Nothing
@@ -422,14 +437,16 @@ end
 """
     function UnitCellMPS(sites::Vector{I}, states::Vector) where I <: Index
 
-Returns the product state `states` as a `UnitCellMPS` (bond dimension 1).
+Returns the product state given by `states` as a `UnitCellMPS` (bond dimension 1).
 
 #### Arguments:
  - `sites::Vector{I}`: The site indices of the cell, from `unitcell_siteinds`.
- - `states::Vector`: The state of each site of the cell (names or numbers).
+ - `states::Vector`: The state of each site of the cell (names or numbers). It must have the
+   charge per cell given to `unitcell_siteinds`.
 
 #### Example:
-    sites = unitcell_siteinds(siteinds("S=1/2", 2; conserve_qns = true))
+    sites = siteinds("S=1/2", 2; conserve_qns = true)
+    sites = unitcell_siteinds(sites)
     psi = UnitCellMPS(sites, ["Up", "Dn"])
 """
 function UnitCellMPS(sites::Vector{I}, states::Vector)::UnitCellMPS{I} where I <: Index
@@ -473,16 +490,22 @@ end
 #################################################################################
 
 """
-    function UnitCellMPS(A::Vector{ITensor}, sites::Vector{I}; kwargs...) where I <: Index
+    function UnitCellMPS(A::Vector{ITensor}, sites::Vector{I};
+                         kwargs...) where I <: Index
 
-Returns the unit-cell MPS of the cell tensors `A` (any gauge), brought to the mixed canonical
-form at full precision (the gauge fixing; see also `mixed_gauge!` for a `UnitCellMPS`): the
-fixed points of the transfer matrix of the cell, found by QR and LQ sweeps around it. The
-state is that of the cell; only its gauge changes. `A[i]` has the site index `sites[i]` and
-the links of the bonds on both sides: the link right of site `i` is tagged `"Link,c=1,l=i"`,
-and the left link of site 1 is the link right of site `L` moved to cell 0 (its tag `"c=1"`
-changed to `"c=0"`). With QNs, the links may carry either arrow; they are brought to the
-convention (the tensor left of a bond holds its link `In`).
+Returns the infinite MPS of the cell tensors `A`, given in any gauge, in the mixed canonical
+form. The state is that of the cell. Only its gauge changes.
+
+The tensor `A[i]` has the site index `sites[i]` and the links of the bonds on both sides:
+ - The link right of site `i` is tagged `"Link,c=1,l=i"`.
+ - The left link of site 1 is the link right of site `L` moved to cell 0: its tag `"c=1"`
+   is changed to `"c=0"`.
+ - With QNs, the links may carry either arrow. They are brought to the convention: the
+   tensor left of a bond holds its link `In`.
+
+The mixed canonical form is found at full precision by the gauge fixing, as in
+`mixed_gauge!`: the fixed points of the transfer matrix of the cell, found by QR and LQ
+sweeps around it.
 
 #### Arguments:
  - `A::Vector{ITensor}`: The tensors of the cell.
@@ -490,8 +513,9 @@ convention (the tensor left of a bond holds its link `In`).
 
 #### Named arguments and their default values:
  - `gauge_tol::Float64 = 10 * Float64_threshold()` (`1e-14` by default): Tolerance of the
-   gauge fixing (the change of `C` in one round of sweeps).
- - `gauge_maxiter::Int = 1000`: Largest number of rounds.
+   gauge fixing: the change of ``C^\\dagger C``, or ``C C^\\dagger``, at the cell edge in
+   one round of sweeps.
+ - `gauge_maxiter::Int = 1000`: Maximum number of rounds.
  - `check_injective::Bool = true`: Whether to raise an error if the state is not injective
    (degenerate dominant eigenvalue of the transfer matrix).
 
@@ -499,11 +523,15 @@ convention (the tensor left of a bond holds its link `In`).
  - `::UnitCellMPS{I}`: The state in the mixed canonical form.
 
 #### Example:
-    sites = unitcell_siteinds(siteinds("S=1/2", 2))
+    sites = siteinds("S=1/2", 2)
+    sites = unitcell_siteinds(sites)
+
     l = [Index(4; tags = "Link,c=1,l=\$ii") for ii = 1 : 2]
-    A = [random_itensor(replacetags(l[2], "c=1", "c=0"), sites[1], l[1]),
-         random_itensor(l[1], sites[2], l[2])]
-    psi = UnitCellMPS(A, sites)
+    l0 = replacetags(l[2], "c=1", "c=0")  # the link right of site 2, moved to cell 0
+
+    A1 = random_itensor(l0, sites[1], l[1])
+    A2 = random_itensor(l[1], sites[2], l[2])
+    psi = UnitCellMPS([A1, A2], sites)
 """
 function UnitCellMPS(A::Vector{ITensor}, sites::Vector{I};
                      kwargs...)::UnitCellMPS{I} where I <: Index
@@ -545,8 +573,8 @@ Base.copy(psi::UnitCellMPS) = UnitCellMPS(copy(psi.AL), copy(psi.AR), copy(psi.C
 #################################################################################
 
 # The links of the right-canonical basis of `psi` replaced by those of `old` where they have
-# the same QN sectors (in any block order, through `_relink`), so that the environments of
-# `old` are good starting points of the linear solves
+# the same symmetry sectors (in any block order, through `_relink`), so that the environments
+# of `old` are good starting points of the linear solves
 function _keep_link_ids(psi::UnitCellMPS, old::UnitCellMPS)::UnitCellMPS
     fname = "_keep_link_ids"
     L = length(psi)
@@ -570,8 +598,8 @@ end
 """
     function ITensorMPS.siteinds(psi::UnitCellMPS)
 
-Returns a copy of the site indices of the cell of `psi` (those of cell 1, with the cell tag
-`"c=1"`).
+Returns a copy of the site indices of the cell of `psi`: those of cell 1, with the cell tag
+`"c=1"`.
 
 #### Arguments:
  - `psi::UnitCellMPS`: The state.
@@ -595,8 +623,8 @@ end
 """
     function ITensorMPS.linkdims(psi::UnitCellMPS)
 
-Returns the bond dimensions of the cell: element `i` is the bond right of site `i` (the last
-one is the bond between two cells).
+Returns the bond dimensions of the cell of `psi`. Element `i` is the dimension of the bond
+right of site `i`, and the last one is the bond between two cells.
 
 #### Arguments:
  - `psi::UnitCellMPS`: The state.
@@ -634,9 +662,15 @@ end
 """
     function gauge_residual(psi::UnitCellMPS)
 
-Returns the largest ``\\Vert A_L^i C^i - C^{i-1} A_R^i \\Vert`` over the sites of the cell
-(the norm of the state is ``\\Vert C^i \\Vert = 1``). It is zero up to the precision of the
-gauge fixing.
+Returns the largest ``\\Vert A_L^i C^i - C^{i-1} A_R^i \\Vert`` over the sites of the cell:
+how far `psi` is from the mixed canonical form. The norm of the state is
+``\\Vert C^i \\Vert = 1``.
+
+After a step that ends with a gauge fixing, the residual is zero up to the tolerance of that
+gauge fixing. Such steps are, e.g., `mixed_gauge!`, `idmrg!`, a truncation that removed
+states, and the parallel update of VUMPS. After the sequential update of VUMPS (the
+default), the cell is consistent only to the accuracy of the iterations (see
+`force_regauge` of `vumps!`).
 
 #### Arguments:
  - `psi::UnitCellMPS`: The state.
@@ -655,13 +689,14 @@ end
 #################################################################################
 #################################################################################
 
-# The gauge iterations below stop when one round (a QR or LQ sweep over the cell) no longer
-# changes `C` (measured from the starting guess in the first round, so that a good guess stops
-# after one sweep). From the second round, each round starts from the dominant eigenvector of
-# the mixed transfer matrix: from an exact fixed point one round changes nothing, so the change
-# measures the distance from the fixed point, whereas a slow power iteration (second eigenvalue
-# of the transfer matrix close to the first) changes little per round while still far from
-# it. The state must be injective (a unique fixed point).
+# The gauge iterations below stop when one round, a QR or LQ sweep over the cell, no longer
+# changes `C`. In the first round, the change is measured from the starting guess, so that a
+# good guess stops after one sweep. From the second round, each round starts from the
+# dominant eigenvector of the mixed transfer matrix. From an exact fixed point, one round
+# changes nothing, so the change measures the distance from the fixed point. A slow power
+# iteration, in contrast, changes little per round while still far from it (second eigenvalue
+# of the transfer matrix close to the first). The state must be injective (a unique fixed
+# point).
 
 # The dominant eigenvector of the transfer map `f`, from `X0`, to a tolerance of the square of
 # the change `err` of the last round, normalized
@@ -674,10 +709,10 @@ end
 
 #################################################################################
 
-# The eigenvector `v` of a transfer map, normalized; if the start `X0` (and so the map) is
-# real, `v` is made real: the dominant eigenvector of a real map (real eigenvalue) is real up
-# to a phase e^{i theta}, which Arnoldi may return; sum_k v_k^2 = e^{2 i theta} sum_k |v_k|^2
-# gives it. Avoids complex arithmetic for real states.
+# The eigenvector `v` of a transfer map, normalized. If the start `X0` is real, and so the map,
+# `v` is made real. The dominant eigenvector of a real map (real eigenvalue) is real up to a
+# phase e^{i theta}, which Arnoldi may return. The phase follows from
+# sum_k v_k^2 = e^{2 i theta} sum_k |v_k|^2. This avoids complex arithmetic for real states.
 function _real_like(v::ITensor, X0::ITensor)::ITensor
     if !(scalartype(X0) <: Complex) && scalartype(v) <: Complex
         v = real(v * exp(-im * angle(dot(conj(v), v)) / 2))
@@ -828,7 +863,7 @@ end
 
 # The unit-cell MPS of the cell tensors `A` (any gauge): left-canonical tensors first, then
 # the right-canonical ones and the bond tensors from them. Warns if the iterations have not
-# converged; with `check_injective`, raises an error for a state that is not injective.
+# converged. With `check_injective`, raises an error for a state that is not injective.
 function _mixed_gauge(fname::String, A::CellVector, sites::Vector{I};
                       tol::Float64 = _default_gauge_tol(),
                       maxiter::Int = _default_gauge_maxiter,
@@ -847,8 +882,8 @@ end
 #################################################################################
 
 # A state with a degenerate dominant eigenvalue of the transfer matrix (correlation length
-# above `tol_xi`) is not injective (a "cat" state): its canonical form and environments are
-# not defined: an error, or a warning with `warn = true`.
+# above `tol_xi`) is not injective: a "cat" state, whose canonical form and environments are
+# not defined. Raises an error, or gives a warning with `warn = true`.
 function _check_injective(fname::String, psi::UnitCellMPS;
                           tol_xi::Float64 = 1e6, warn::Bool = false)::Nothing
     xi = correlation_length(psi)
@@ -860,12 +895,12 @@ end
 
 #################################################################################
 
-# The state `psi` truncated: the SVD of every `C[i]` keeps the singular values with a
-# discarded weight of at most `cutoff`, at most `maxdim` of them; then `AL[i] -> U[i-1]' AL[i]
-# U[i]` and the mixed canonical form at full precision. Returns the
-# new state (`psi` itself if nothing is removed), the largest discarded weight, and for the
-# bond right of each site whether states were removed there. The state is not checked for
-# injectivity here.
+# The state `psi` truncated. The SVD of every `C[i]` keeps the singular values with a
+# discarded weight of at most `cutoff`, and at most `maxdim` of them. Then
+# `AL[i] -> U[i-1]' AL[i] U[i]`, and the mixed canonical form is found at full precision.
+# Returns the new state (`psi` itself if nothing is removed), the largest discarded weight,
+# and, for the bond right of each site, whether states were removed there. The state is not
+# checked for injectivity here.
 function _truncated(fname::String, psi::UnitCellMPS{I}, cutoff::Float64, maxdim::Int;
                     gauge_tol::Float64 = _default_gauge_tol(),
                     gauge_maxiter::Int =
@@ -899,13 +934,17 @@ end
 """
     function ITensorMPS.truncate!(psi::UnitCellMPS; kwargs...)
 
-Truncates every bond of `psi`: the singular values
-of each bond tensor ``C`` are cut with `cutoff` and `maxdim`, and the state is brought back to
-the mixed canonical form (the gauge fixing of `mixed_gauge!` with its default tolerance
-`10 * Float64_threshold()`, not an option here). `psi` is changed in place.
+Truncates every bond of `psi`, in place, and returns the largest discarded weight. The
+singular values of each bond tensor ``C`` are cut with `cutoff` and `maxdim`. If states were
+removed, the gauge fixing of `mixed_gauge!` then brings the state back to the mixed canonical
+form, with its default tolerance `10 * Float64_threshold()`, which is not an option here.
+
+With QNs, a group of (nearly) degenerate singular values is never split: if the cut falls
+inside it, the whole group is removed. If no state would be left on a bond, an error is
+raised.
 
 #### Arguments:
- - `psi::UnitCellMPS`: The state.
+ - `psi::UnitCellMPS`: The state. Modified.
 
 #### Named arguments and their default values:
  - `cutoff::Float64 = Float64_threshold()`: On each bond, the discarded singular values
@@ -917,7 +956,7 @@ the mixed canonical form (the gauge fixing of `mixed_gauge!` with its default to
  - `::Float64`: The largest discarded weight over the bonds.
 
 #### Example:
-    truncate!(psi; cutoff = 1e-10, maxdim = 64)
+    truncerr = truncate!(psi; cutoff = 1e-12, maxdim = 64)
 """
 function ITensorMPS.truncate!(psi::UnitCellMPS; kwargs...)::Float64
     fname = "truncate!"
@@ -947,10 +986,12 @@ end
     function mixed_gauge!(psi::UnitCellMPS; kwargs...)
 
 Brings `psi` back to the mixed canonical form, in place, from its right-canonical tensors
-(`from = "AR"`) or its left-canonical ones (`"AL"`) alone (the gauge fixing): the fixed
-points of the transfer matrix of that cell, found by QR and LQ sweeps around it. The state
-is that of the cell; only its gauge changes. Useful after changing some tensors of `psi` by
-hand, which leaves `AL`, `AR` and `C` inconsistent.
+alone, or from its left-canonical ones with `from = "AL"`. Use it after changing some
+tensors of `psi` by hand, which leaves `AL`, `AR` and `C` inconsistent.
+
+The state is the one defined by the tensors chosen with `from`. Only its gauge changes. The
+gauge fixing finds the fixed points of the transfer matrix of that cell by QR and LQ sweeps
+around it.
 
 #### Arguments:
  - `psi::UnitCellMPS`: The state. Modified.
@@ -958,8 +999,9 @@ hand, which leaves `AL`, `AR` and `C` inconsistent.
 #### Named arguments and their default values:
  - `from::String = "AR"`: The cell to start from, `"AR"` or `"AL"`.
  - `gauge_tol::Float64 = 10 * Float64_threshold()` (`1e-14` by default): Tolerance of the
-   gauge fixing (the change of `C` in one round of sweeps).
- - `gauge_maxiter::Int = 1000`: Largest number of rounds.
+   gauge fixing: the change of ``C^\\dagger C``, or ``C C^\\dagger``, at the cell edge in
+   one round of sweeps.
+ - `gauge_maxiter::Int = 1000`: Maximum number of rounds.
  - `check_injective::Bool = true`: Whether to raise an error if the state is not injective
    (degenerate dominant eigenvalue of the transfer matrix).
 
@@ -967,7 +1009,7 @@ hand, which leaves `AL`, `AR` and `C` inconsistent.
  - `::UnitCellMPS`: `psi`.
 
 #### Example:
-    psi.AR[2] = new_tensor                 # any tensor with the indices of AR[2]
+    psi.AR[2] = new_tensor  # any tensor with the indices of AR[2]
     mixed_gauge!(psi)
 """
 function mixed_gauge!(psi::UnitCellMPS; kwargs...)::UnitCellMPS

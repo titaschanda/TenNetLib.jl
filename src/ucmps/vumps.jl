@@ -29,9 +29,9 @@ end
 
 #################################################################################
 
-# The new left-canonical tensor from the solutions `AC` and `C` of a site, minimizing
-# `‖AC - AL C‖`: `AL = Q_AC Q_C'` from positive QR decompositions
-# (default), or `AL = U_AC U_C'` from polar decompositions.
+# The new left-canonical tensor from the solutions `AC` and `C` of a site: `AL = Q_AC Q_C'`
+# from positive QR decompositions (default), or `AL = U_AC U_C'` from polar decompositions.
+# Both minimize `‖AC - AL C‖` at convergence, where `AC = AL C`.
 function _regauge_left(AC::ITensor, C::ITensor, regauge_alg::String)::ITensor
     if regauge_alg == "qr"
         # The arrows of the new links depend on the other indices: both are set by the
@@ -51,9 +51,9 @@ end
 
 #################################################################################
 
-# The new right-canonical tensor from the solutions `C` (bond left of the site) and `AC`,
-# minimizing `‖AC - C AR‖`: `AR = Q_C' Q_AC` from positive LQ decompositions (default), or
-# from polar decompositions (the mirror of `_regauge_left`).
+# The new right-canonical tensor from the solutions `C` (bond left of the site) and `AC`:
+# `AR = Q_C' Q_AC` from positive LQ decompositions (default), or from polar decompositions
+# (the mirror of `_regauge_left`). Both minimize `‖AC - C AR‖` at convergence.
 function _regauge_right(C::ITensor, AC::ITensor, regauge_alg::String)::ITensor
     if regauge_alg == "qr"
         # The arrows of the new links depend on the other indices: both are set by the
@@ -73,9 +73,9 @@ end
 
 #################################################################################
 
-# The normalized eigenvector `x` with the phase that makes its overlap with the start `x0`
-# real and positive: an eigensolver returns an arbitrary phase (a sign for real tensors), and
-# the tensors of the cell must agree (`AL C = C AR`)
+# The normalized eigenvector `x`, with the phase that makes its overlap with the start `x0`
+# real and positive. An eigensolver returns an arbitrary phase (a sign for real tensors), and
+# the tensors of the cell must agree (`AL C = C AR`).
 function _phase_like(x::ITensor, x0::ITensor)::ITensor
     z = dot(x0, x)
     return abs(z) > 0 ? x * (conj(z) / abs(z)) : x
@@ -98,22 +98,31 @@ _vumps_solver_kwargs(kwargs) =
 """
     function vumps_update_site(sysenv::UnitCellEnvs, pos::Int; kwargs...)
 
-Solves the effective eigenproblems of site `pos` (for ``A_C``) and of the bond right of it
-(for ``C``) with the environments of `sysenv`, and makes the new left-canonical tensor
-``A_L`` from them. `sysenv` is not changed.
+Computes the VUMPS update of site `pos` and returns the new tensors ``A_L``, ``A_C`` and
+``C``, without changing `sysenv`. It solves the effective eigenproblems of the site (for
+``A_C``) and of the bond right of it (for ``C``) with the environments of `sysenv`, then makes
+the left-canonical ``A_L`` from the two. The cell must have at least 2 sites.
 
 #### Arguments:
- - `sysenv::UnitCellEnvs`: The state and its environments.
+ - `sysenv::UnitCellEnvs`: Holds the state and its environments. Not changed.
  - `pos::Int`: The site, in `1 : L`.
 
 #### Named arguments and their default values:
  - `regauge_alg::String = "qr"`: How ``A_L`` is made from ``A_C`` and ``C``: `"qr"`
    (positive QR decompositions) or `"polar"` (polar decompositions).
- - The options of the solver (see `eig_solver`): `ishermitian`, `solver_tol`,
-   `solver_krylovdim`, `solver_maxiter`, `solver_outputlevel`, `solver_eager`,
-   `solver_check_convergence` (the lowest eigenvalue is always taken). The defaults differ:
-   `solver_tol = 1e-12`, `solver_krylovdim = 30`, `solver_maxiter = 10`,
-   `solver_eager = true`.
+
+#### Named arguments of the solver and their default values:
+See [`eig_solver`](@ref). The defaults of `solver_krylovdim`, `solver_maxiter` and
+`solver_eager` differ from those of DMRG. There is no `solver_which_eigenvalue`: the lowest
+eigenvalue is always found.
+ - `ishermitian::Bool = true`.
+ - `solver_tol::Float64 = 1e-12`.
+ - `solver_krylovdim::Int = 30`.
+ - `solver_maxiter::Int = 10`.
+ - `solver_outputlevel::Int = 0`: See `verbosity` in KrylovKit.jl.
+ - `solver_eager::Bool = true`.
+ - `solver_check_convergence::Bool = false`: Whether to raise an error if the solver has
+   not converged.
 
 #### Return values:
  - `::ITensor`: ``A_L`` of site `pos`.
@@ -157,16 +166,21 @@ end
 """
     function galerkin_error(sysenv::UnitCellEnvs)
 
-Returns the Galerkin error of the state of `sysenv`: the largest, over the sites of the cell,
-of ``\\Vert (1 - A_L A_L^\\dagger) H_{A_C} A_C \\Vert``, the part of the effective Hamiltonian
-applied to ``A_C`` that is not in the tangent space (the gradient of the energy). It is zero
-for a fixed point of VUMPS. It is absolute, in units of energy, as the residuals of the
-eigensolver: it scales with the Hamiltonian and does not change if a constant is added to it.
-The sites are computed in parallel threads with `using_threaded_loop(true)` (see
+Returns the Galerkin error of the state of `sysenv`, which is zero at a fixed point of VUMPS.
+
+The error is the largest, over the sites of the cell, of
+``\\Vert (1 - A_L A_L^\\dagger) H_{A_C} A_C \\Vert``, where ``H_{A_C}`` is the effective
+Hamiltonian of the site. The vector in the norm is the part of ``H_{A_C} A_C`` outside the
+space of ``A_L``: the gradient of the energy.
+
+The error is absolute, in units of energy, like the residuals of the eigensolver: it scales
+with the Hamiltonian, and does not change when a constant is added to it.
+
+With `using_threaded_loop(true)`, the sites are computed in parallel threads (see
 `vumps_iteration!`).
 
 #### Arguments:
- - `sysenv::UnitCellEnvs`: The state and its environments.
+ - `sysenv::UnitCellEnvs`: Holds the state and its environments.
 
 #### Return values:
  - `::Float64`: The Galerkin error.
@@ -185,11 +199,11 @@ end
 
 #################################################################################
 
-# Closes the gauge of the cell with the left-canonical tensors `AL`: `AR` and `C` rebuilt
-# from them (`C0`: guess of the bond tensor right of site L), the link ids kept, the
-# environments recomputed (the parallel update, and `force_regauge` after sequential updates).
-# Returns the Galerkin error of the new state and the time of the gauge fixing, of the
-# environments and of the Galerkin error.
+# Closes the gauge of the cell with the left-canonical tensors `AL`, for the parallel update
+# and for `force_regauge` after sequential updates. `AR` and `C` are rebuilt from `AL`, with
+# `C0` as the guess of the bond tensor right of site L. The link ids are kept, and the
+# environments are recomputed. Returns the Galerkin error of the new state and the time of
+# the gauge fixing, of the environments and of the Galerkin error.
 function _close_gauge!(fname::String, sysenv::UnitCellEnvs, AL::CellVector, C0::ITensor;
                        gauge_tol::Float64, gauge_maxiter::Int, envs_tol::Float64)
     psi = sysenv.psi
@@ -210,38 +224,55 @@ end
 """
     function vumps_iteration!(sysenv::UnitCellEnvs; kwargs...)
 
-One iteration of VUMPS: `vumps_update_site` on every site of the cell, one after the other
-with new environments before each (`update = "sequential"`, Zauner-Stauber et al.), or all
-with the same environments (`update = "parallel"`), then the new environments.
+Performs one iteration of VUMPS on `sysenv`, in place, and returns the Galerkin error of the
+new state. Every site of the cell is updated by `vumps_update_site`, one after the other or
+all at once (`update`), and the environments are computed again. The cell must have at least
+2 sites.
 
 #### Arguments:
- - `sysenv::UnitCellEnvs`: The state and its environments. Modified.
+ - `sysenv::UnitCellEnvs`: Holds the state and its environments. Modified.
 
 #### Named arguments and their default values:
- - `update::String = "sequential"`: `"sequential"`: one site after the other, with new
-   environments before each; the cell is consistent (`AL C = C AR`) only to the accuracy of
-   the iteration (see `force_regauge` of `vumps!`). `"parallel"`: all the sites with the
-   same environments, then the gauge of the whole cell is fixed. Warning: for
-   now, the parallel update can stall far from the solution, depending on the start, for
-   dense states that break a continuous symmetry at finite bond dimension, where the
-   sequential update converges; it also needs more iterations. Use it to save time per
-   iteration or with several threads, and check the Galerkin error. `"parallel"` names the
-   algorithm (no site sees the new tensors of the others), not the use of several CPUs: by
-   default its sites are solved one after the other on one CPU; with
-   `using_threaded_loop(true)` and Julia started with several threads (`julia -t N`), each
-   site is solved in its own thread (inside that loop the BLAS, Strided and block-sparse
-   threading is switched off, so for small cells the default, which keeps the BLAS
-   threading, can be faster). The gauge fixing and the environments are always computed
-   serially; `"sequential"` is always serial.
- - `gauge_tol::Float64 = 10 * Float64_threshold()` (`1e-14` by default),
-   `gauge_maxiter::Int = 1000`: Tolerance and maximum number of iterations of the gauge
-   fixing of the parallel update (an error with `"sequential"`, which does not fix the
-   gauge).
+ - `update::String = "sequential"`: How the sites are updated:
+   - `"sequential"`: One site after the other, with new environments before each, as in
+     Zauner-Stauber et al. Each site also gets a new ``C`` on the bond left of it and a new
+     ``A_R`` (made with `regauge_alg`). The cell is consistent (`AL C = C AR`) only to the
+     accuracy of the iteration (see `force_regauge` of `vumps!`).
+   - `"parallel"`: All the sites with the same environments, then the gauge of the whole
+     cell is fixed. It usually needs more iterations, but each is cheaper, since the
+     environments are computed once, and can use several threads (see below). For now, it
+     can stall far from the solution for dense states that break a continuous symmetry at
+     finite bond dimension, depending on the start. The sequential update converges there.
+     Check the Galerkin error.
+ - `gauge_tol::Float64 = 10 * Float64_threshold()`: Tolerance of the gauge fixing of the
+   parallel update (`1e-14` with the default threshold). Giving it with `"sequential"`,
+   which does not fix the gauge, is an error.
+ - `gauge_maxiter::Int = 1000`: Maximum number of iterations of that gauge fixing. Giving it
+   with `"sequential"` is an error.
  - `envs_tol::Float64 = 1e-12`: Tolerance of the linear solve of the environments.
- - The options of `vumps_update_site`.
+ - The options of `vumps_update_site`, also those of the solver.
+
+**Threads.** `"parallel"` names the algorithm, in which no site sees the new tensors of the
+others. It does not mean several CPUs: by default, its sites are solved one after the other.
+
+With `using_threaded_loop(true)` and Julia started with several threads (`julia -t N`), each
+site is solved in its own thread. In an iteration, only the site updates of `"parallel"` and
+the Galerkin error use these threads. Inside the threaded loop, BLAS, Strided and
+block-sparse threading are switched off. So for small cells, the default, which keeps the
+BLAS threading, can be faster.
 
 #### Return values:
  - `::Float64`: The Galerkin error after the iteration (see `galerkin_error`).
+
+#### Example:
+    # iterations at fixed bond dimensions until the Galerkin error is below 1e-6, as in a
+    # stage of vumps!
+    sysenv = UnitCellEnvs(psi0, H)
+
+    for n = 1 : 50
+        err = vumps_iteration!(sysenv)
+        err < 1e-6 && break
+    end
 """
 function vumps_iteration!(sysenv::UnitCellEnvs; kwargs...)::Float64
     fname = "vumps_iteration!"
@@ -287,11 +318,11 @@ end
 #################################################################################
 
 # One iteration of VUMPS with the sites updated one after the other, from left to right
-# (Zauner-Stauber et al.): for each site, new environments (started
-# from the old ones), then `AC` of the site and `C` of the bonds on both sides, then `AL` of
-# the site from `AC` and the right `C`, and `AR` from the left `C` and `AC`. The cell is not
-# gauge-fixed as a whole: it is consistent (`AL C = C AR`) only to the accuracy of the
-# iteration (`vumps!` can close it: `force_regauge`).
+# (Zauner-Stauber et al.). For each site, the environments are computed again, started from
+# the old ones. Then `AC` of the site and `C` of the bonds on both sides are found, `AL` of
+# the site is made from `AC` and the right `C`, and `AR` from the left `C` and `AC`. The cell
+# is not gauge-fixed as a whole: it is consistent (`AL C = C AR`) only to the accuracy of the
+# iteration. `vumps!` can close it with `force_regauge`.
 function _vumps_iteration_sequential!(sysenv::UnitCellEnvs; kwargs...)
     regauge_alg::String = get(kwargs, :regauge_alg, "qr")
     envs_tol::Float64 = get(kwargs, :envs_tol, _default_envs_tol)
@@ -339,61 +370,78 @@ end
     function VUMPSParams(; maxdim, niter, cutoff = Float64_threshold(),
                          galerkin_tol = 1e-10, nexpand = nothing, expand_cutoff = 1e-6)
 
-The schedule of `vumps!` in stages, as `DMRGParams` for `dmrg!`. A stage takes at most
-`niter[k]` iterations: up to ``n_B`` before its truncation (``n_B`` = `cld(niter[k], 2)`,
-lowered by one if odd, so that it is even), and up to ``n_R`` = `niter[k]` ``- n_B`` after
-it (a *round*: fixed bond dimensions, no growth, ends once converged), only if the
-truncation removed states. The ``n_B`` iterations are all those before the truncation: the
-first few, after each of which the bonds grow, and then those at fixed bond dimensions until
-convergence. A stage whose truncation removes nothing has at most ``n_B`` iterations, about
-half of `niter[k]`. A bond is *cut* when the
-truncation of the stage removed states there and left it below `maxdim[k]`: only a cut shows
-that the state needs fewer states than `maxdim[k]` there. Stage `k`:
- 1. the bonds grow toward `maxdim[k]` (`subspace_expand!` with `expand_cutoff[k]`) before
-    the first iteration;
- 2. up to ``n_B`` iterations; after each, while a growth is still possible (a bond below
-    `maxdim[k]` and fewer than `nexpand[k]` growths in the stage) the bonds grow and the
-    convergence is not checked; once no growth is possible, the stage has converged when
-    the Galerkin error is below `galerkin_tol[k]`;
- 3. converged: the singular values of every bond are truncated with `cutoff[k]` (then gauge
-    fixing and new environments). If nothing is removed, the next stage follows. If states
-    are removed and every bond is cut, a round follows: the run stops if it converges,
-    otherwise the next stage follows. If some bond is not cut, a round follows, then the
-    next stage;
- 4. not converged after ``n_B`` iterations: the same truncation. If nothing is removed, the
-    next stage follows; otherwise a round follows: the run stops if it converges and every
-    bond is cut, otherwise the next stage follows.
+The schedule of [`vumps`](@ref) and [`vumps!`](@ref) in stages, as `DMRGParams` is for
+DMRG. Each field holds one value per stage. In stage `k`:
+ 1. The bonds grow toward `maxdim[k]`.
+ 2. The state is iterated until the Galerkin error is below `galerkin_tol[k]`.
+ 3. Every bond is truncated with `cutoff[k]` and `maxdim[k]`.
+ 4. If the truncation removed states, a *round* of more iterations follows.
 
-The run ends after the last stage. A stage that converges with a bond below `maxdim[k]` where
-the projected two-site gradient (see `subspace_expand!`) is above `galerkin_tol[k]` gives a
-warning: the state may be stationary only at its present bond dimensions, which may or may
-not be a problem.
+A stage has at most `niter[k]` iterations in all. The run ends after the last stage, or
+earlier when the truncation shows that every bond needs fewer than `maxdim[k]` states (see
+"The stages in detail" below).
+
+The constructor takes only named arguments. A number in place of a vector is used for every
+stage, and a number `maxdim` gives one stage.
 
 #### Named arguments and their default values:
- - `maxdim::Union{Vector{Int}, Int}`: Bond dimension of each stage (a number: one stage).
-   The truncation of a stage also cuts every bond to it. Without conserved quantum numbers,
-   a state that keeps a symmetry has degenerate singular values (e.g. pairs
-   ``S^z \\leftrightarrow -S^z``); a bond dimension that splits such a group keeps the
-   state from converging (the Galerkin error stays flat). Conserve the quantum numbers (the
-   growth then keeps degenerate groups whole), or choose bond dimensions that do not split
-   the groups.
- - `niter::Union{Vector{Int}, Int}`: Maximum number of iterations of each stage, at least 4
-   (no default).
- - `cutoff::Union{Vector{<:Real}, Real} = Float64_threshold()`: Truncation cutoff of each
-   stage: on each bond, the discarded singular values ``\\sigma_k`` satisfy
+ - `maxdim::Union{Vector{Int}, Int}` (required): Bond dimension of each stage: the bonds grow
+   toward it, and the truncation keeps at most that many states on each bond.
+ - `niter::Union{Vector{Int}, Int}` (required): Maximum number of iterations of each stage,
+   at least 4.
+ - `cutoff::Union{Vector{<:Real}, Real} = Float64_threshold()`: Cutoff of the truncation of
+   each stage: on each bond, the discarded singular values ``\\sigma_k`` satisfy
    ``\\sum_{\\mathrm{discarded}} \\sigma_k^2 \\le \\mathrm{cutoff}`` (the state is normalized).
- - `galerkin_tol::Union{Vector{<:Real}, Real} = 1e-10`: Convergence tolerance of the Galerkin
-   error (see `galerkin_error`; absolute, in units of energy); positive.
- - `nexpand::Union{Nothing, Vector{Int}, Int} = nothing`: Number of times the bonds may grow
-   in each stage (`0`: never; `1`: only before its first iteration), at most ``n_B``; by
-   default ``n_B / 2``.
+ - `galerkin_tol::Union{Vector{<:Real}, Real} = 1e-10`: Tolerance of the Galerkin error of
+   each stage, positive: the iterations have converged when the error is below it. The error
+   is absolute, in units of energy (see `galerkin_error`).
+ - `nexpand::Union{Nothing, Vector{Int}, Int} = nothing`: Number of growths in each stage:
+   `0` never grows, `1` grows only before the first iteration. It is at most ``n_B`` (see
+   below), and ``n_B / 2`` by default.
  - `expand_cutoff::Union{Vector{<:Real}, Real} = 1e-6`: Relative cutoff of the growth in each
-   stage (see `subspace_expand!`): the smallest directions of the projected two-site update,
-   whose weights add up to at most this fraction of its total weight, are not added.
+   stage (see `subspace_expand!`). The smallest new directions, whose weights add up to at
+   most this fraction of the total weight, are not added.
+
+**The stages in detail.** The iterations of stage `k` are split in two: up to ``n_B`` before
+the truncation and up to ``n_R`` after it. ``n_B`` is `cld(niter[k], 2)` rounded down to an
+even number, and ``n_R`` is the rest of `niter[k]`. The bonds *can grow* while a bond is
+below `maxdim[k]` and fewer than `nexpand[k]` growths have been made in the stage. The stage
+runs as follows:
+ 1. Growth: if the bonds can grow, `subspace_expand!` grows them toward `maxdim[k]`, with
+    `expand_cutoff[k]`.
+ 2. Iterations: up to ``n_B``. After each, the bonds grow if they can, and the convergence
+    is not checked. Once they cannot, the iterations stop as soon as they have converged.
+ 3. Truncation: every bond is truncated with `cutoff[k]` and `maxdim[k]`, as by
+    `truncate!`, whether or not the iterations have converged. If nothing is removed, the
+    next stage starts.
+ 4. Round: otherwise, up to ``n_R`` iterations at fixed bond dimensions, which stop once
+    converged. If the round converges and every bond is *cut*, the run stops. Otherwise, the
+    next stage starts.
+
+A bond is cut when the truncation of the stage removed states there and left it below
+`maxdim[k]`: only a cut shows that the state needs fewer than `maxdim[k]` states there. A
+stage whose truncation removes nothing has at most ``n_B`` iterations, about half of
+`niter[k]`.
+
+**Degenerate singular values.** Without conserved quantum numbers, a state that keeps a
+symmetry has degenerate singular values (e.g., pairs ``S^z \\leftrightarrow -S^z``). A bond
+dimension that splits such a group keeps the state from converging: the Galerkin error stays
+flat. Conserve the quantum numbers (the growth and the truncation then keep degenerate groups
+whole), or choose bond dimensions that do not split the groups.
 
 #### Example:
-    params = VUMPSParams(; maxdim = [16, 32, 64], niter = [20, 20, 100], cutoff = 1e-12,
-                         galerkin_tol = 1e-8, expand_cutoff = [1e-6, 1e-8, 1e-10])
+    # one stage, with bond dimension 64
+    params = VUMPSParams(; maxdim = 64, niter = 100, cutoff = 1e-12, galerkin_tol = 1e-6)
+    energy, psi = vumps(psi0, H, params)
+
+    # bond dimensions 16, 32 and 64, with a smaller growth cutoff in each stage
+    params = VUMPSParams(; maxdim = [16, 32, 64],
+                         niter = [20, 20, 100],
+                         cutoff = 1e-12,
+                         galerkin_tol = 1e-6,
+                         expand_cutoff = [1e-6, 1e-8, 1e-10])
+
+    energy, psi = vumps(psi0, H, params)
 """
 mutable struct VUMPSParams
     maxdim::Vector{Int}
@@ -442,8 +490,9 @@ end
 
 #################################################################################
 
-# The iterations of a stage of `niter` iterations: those before its truncation (even; the
-# growths happen in the first of them) and those of the round after the truncation
+# The two parts of a stage of `niter` iterations: the iterations before its truncation and
+# those of the round after it. The first part has an even number of iterations, and the
+# growths happen in it.
 function _vumps_split(niter::Int)::Tuple{Int, Int}
     nB = cld(niter, 2)
     isodd(nB) && (nB -= 1)
@@ -465,11 +514,18 @@ end
                                         linkdims::Vector{Int}}}
     end
 
-The record of a run of `vumps!` (as `SweepData` for `dmrg!`): the number of iterations and,
-for each iteration, its stage, the energy per site, the entanglement entropy at the edge of
-the cell (bond right of site `L`), the largest bond dimension, the Galerkin error and the
-time in seconds; and the truncations that removed states, with the stage, the number of
-iterations done before, the largest discarded weight and the bond dimensions after.
+The record of a run of `vumps!`, as `SweepData` is for `dmrg!`.
+ - `itercount::Int`: Number of iterations performed.
+ - `stage::Vector{Int}`: The stage of each iteration.
+ - `energy::Vector{Float64}`: The energy per site after each iteration.
+ - `entropy::Vector{Float64}`: The entanglement entropy of the bond between two cells (bond
+   `L`) after each iteration.
+ - `maxchi::Vector{Int}`: The largest bond dimension after each iteration.
+ - `galerkin::Vector{Float64}`: The Galerkin error after each iteration.
+ - `time::Vector{Float64}`: The time of each iteration, in seconds.
+ - `truncations`: The truncations that removed states, as named tuples: `stage`,
+   `iteration` (the number of iterations of the run before it), `truncerr` (the largest
+   discarded weight) and `linkdims` (the bond dimensions after it).
 """
 mutable struct VUMPSData
     itercount::Int
@@ -492,67 +548,95 @@ VUMPSData() = VUMPSData(0, Int[], Float64[], Float64[], Int[], Float64[], Float6
 """
     function vumps!(sysenv::UnitCellEnvs, params::VUMPSParams; kwargs...)
 
-Runs VUMPS (`vumps_iteration!`) with the schedule `params` (see `VUMPSParams`): in each
-stage, the bonds grow with `subspace_expand!` toward the bond dimension of the stage, the
-state is iterated until the Galerkin error is below the tolerance of the stage, then
-truncated with the cutoff of the stage; the run stops early when the truncation shows that
-every bond needs fewer states than the bond dimension of its stage. `sysenv` is changed in
-place: the run can be continued with another call, after `truncate!(sysenv; ...)` if needed.
-The tolerances of the solvers follow the Galerkin error. Warnings are given:
-after the iterations of a stage before its truncation, if they have not converged and a
-bond below the bond dimension of the stage got nothing from its last growth (the projected
-two-site gradient vanishes there, e.g. for an eigenstate of the local terms, or its largest
-degenerate group does not fit below the bond dimension), or if they have converged with a
-bond below the bond dimension where the projected two-site gradient is above the tolerance
-(the state is possibly stationary only at its present bond dimensions, which may or may
-not be a problem); if the stage where the run ends has not converged; and if the state is not
-injective (degenerate dominant eigenvalue of the transfer matrix; see `correlation_length`).
+Runs the VUMPS stages of `params` on `sysenv`, in place, and returns the record of the run,
+as `dmrg!` does for a finite MPS. The cell must have at least 2 sites.
+
+In each stage, the bonds grow toward the bond dimension of the stage (`subspace_expand!`),
+the state is iterated (`vumps_iteration!`) until the Galerkin error is below the tolerance of
+the stage, and every bond is truncated with the cutoff of the stage. The run stops before
+the last stage if two things hold: the truncation shows that every bond needs fewer states
+than the bond dimension of the stage, and the iterations after it converge (see
+`VUMPSParams`).
+
+The run can be continued with another call, after `truncate!(sysenv; ...)` if needed.
 
 #### Arguments:
- - `sysenv::UnitCellEnvs`: The state and its environments; changed in place.
+ - `sysenv::UnitCellEnvs`: Holds the state and its environments. Modified.
  - `params::VUMPSParams`: The schedule.
 
 #### Named arguments and their default values:
- - `outputlevel::Int = 1`: `0` prints nothing, `1` the parameters of every stage, the energy
-   per site, the entanglement entropy at the cell edge, the largest bond dimension, the
-   Galerkin error and the time of every iteration, the growths and the truncations, and `2`
-   also, inside every iteration, the lowest eigenvalues of the effective Hamiltonians of
-   every site and the time of each step.
- - `update::String = "sequential"`: See `vumps_iteration!`, also for the use of several
-   threads with `"parallel"` (`using_threaded_loop(true)`) and for its warning: for now,
-   `"parallel"` can stall for dense states that break a continuous symmetry.
- - `force_regauge::String = "never"`: Closing of the gauge of the cell (`AR` and `C`
-   rebuilt from `AL`, as the parallel update does) with `update = "sequential"` (an error
-   with `"parallel"`): `"never"`: the cell is consistent only to the accuracy of the
-   iterations; `"every_two"`: after every second iteration of a stage, and a stage
-   converges only in an iteration that closes the gauge; `"at_convergence"`: in the
-   iteration where the Galerkin error falls below the tolerance of the stage, after which
-   the error of the closed state decides (if it is above the tolerance, the iterations go
-   on). The closing is part of its iteration.
- - `regauge_alg::String = "qr"`: See `vumps_update_site`.
- - `gauge_tol::Float64`: Tolerance of the gauge fixing in the iterations (by default it
-   follows the Galerkin error, see below), with the parallel update or `force_regauge` (an
-   error otherwise); the gauge fixing after a truncation always uses
-   `10 * Float64_threshold()`.
- - `gauge_maxiter::Int = 1000`: Maximum number of iterations of every gauge fixing: in the
-   iterations (parallel update, `force_regauge`) and after each truncation. Accepted with
-   every `update` (unlike `vumps_iteration!`, where it is an error with `"sequential"`), since
-   the truncations fix the gauge also in a sequential run.
- - The options of `vumps_iteration!` and `vumps_update_site`; without `solver_tol`, the
-   tolerance of the eigensolver is ``10^{-3} \\epsilon / \\sqrt{n}`` (between
-   `10 * Float64_threshold()` and ``10^{-4}``), with ``\\epsilon`` the Galerkin error and
-   ``n`` the number of iterations so far; likewise with ``10^{-4}``
-   for `envs_tol` and ``10^{-6}`` for `gauge_tol`.
+ - `outputlevel::Int = 1`: What is printed:
+   - `0`: Nothing.
+   - `1`: The parameters of every stage, two lines per iteration (energy per site, entropy
+     of the bond between two cells, largest bond dimension, change of the energy, Galerkin
+     error and time), and the growths and the truncations.
+   - `2`: Also, in every iteration, the lowest eigenvalues of the effective Hamiltonians of
+     every site and the time of each step.
+ - `update::String = "sequential"`: `"sequential"` or `"parallel"`. See `vumps_iteration!`,
+   also for the threads of `"parallel"`. For now, `"parallel"` can stall for dense states
+   that break a continuous symmetry.
+ - `force_regauge::String = "never"`: When a sequential run closes the gauge of the cell,
+   by rebuilding `AR` and `C` from `AL` within the iteration, as the parallel update does in
+   every iteration. A value other than `"never"` is an error with `update = "parallel"`.
+   - `"never"`: The cell is consistent only to the accuracy of the iterations.
+   - `"every_two"`: In every second iteration of a stage. Only a state whose gauge is
+     closed counts as converged.
+   - `"at_convergence"`: In the iteration where the Galerkin error falls below the
+     tolerance of the stage. The error of the closed state then decides: if it is above the
+     tolerance, the iterations go on.
+ - `regauge_alg::String = "qr"`: How ``A_L`` is made from ``A_C`` and ``C``, and also
+   ``A_R`` in the sequential update; see `vumps_update_site`.
+ - `envs_tol::Float64`: Tolerance of the linear solve of the environments. By default it
+   follows the Galerkin error (see below).
+ - `gauge_tol::Float64`: Tolerance of the gauge fixing in the iterations. By default it
+   follows the Galerkin error (see below). Accepted only with the parallel update or a
+   `force_regauge` other than `"never"`. Giving it otherwise is an error. The gauge fixing
+   after a truncation always uses `10 * Float64_threshold()`.
+ - `gauge_maxiter::Int = 1000`: Maximum number of iterations of every gauge fixing, in the
+   iterations and after each truncation. Accepted with every `update`, since the
+   truncations fix the gauge also in a sequential run. `vumps_iteration!`, in contrast,
+   rejects it with `"sequential"`.
+
+#### Named arguments of the solver and their default values:
+Those of `vumps_update_site`, with the same defaults, except:
+ - `solver_tol::Float64`: By default it follows the Galerkin error (see below).
+
+**Tolerances that follow the Galerkin error.** Unless they are given, `solver_tol`,
+`envs_tol` and `gauge_tol` are set from the Galerkin error ``\\epsilon`` and the number ``n``
+of iterations so far, as ``f \\epsilon / \\sqrt{\\max(n, 1)}``, kept between
+`10 * Float64_threshold()` and ``10^{-4}``. The factor is ``f = 10^{-3}`` for `solver_tol`,
+``10^{-4}`` for `envs_tol` and ``10^{-6}`` for `gauge_tol`.
+
+**Warnings.** `vumps!` warns:
+ - If the iterations of a stage before its truncation have not converged, and a bond below
+   the bond dimension of the stage got nothing from its last growth. The projected two-site
+   gradient vanishes there (e.g., for an eigenstate of the local terms), or its largest
+   degenerate group does not fit below the bond dimension.
+ - If these iterations have converged, but at a bond below the bond dimension the projected
+   two-site gradient is at least the tolerance. The state may be stationary only at its
+   present bond dimensions, which may or may not be a problem.
+ - If the stage where the run ends has not converged.
+ - If the final state is not injective: a degenerate dominant eigenvalue of the transfer
+   matrix (see `correlation_length`).
 
 #### Return values:
  - `::VUMPSData`: The record of the run.
 
 #### Example:
     sysenv = UnitCellEnvs(psi, H)
-    data = vumps!(sysenv, VUMPSParams(; maxdim = [16, 32, 64], niter = [20, 20, 100],
-                                      cutoff = 1e-12, galerkin_tol = 1e-8))
-    truncate!(sysenv; cutoff = 1e-10)
-    data = vumps!(sysenv, VUMPSParams(; maxdim = 32, niter = 40, galerkin_tol = 1e-10))
+
+    params = VUMPSParams(; maxdim = [16, 32, 64],
+                         niter = [20, 20, 100],
+                         cutoff = 1e-12,
+                         galerkin_tol = 1e-6)
+
+    data = vumps!(sysenv, params)
+
+    # continue at a smaller bond dimension
+    truncate!(sysenv; maxdim = 32)
+
+    params32 = VUMPSParams(; maxdim = 32, niter = 40, galerkin_tol = 1e-6)
+    data = vumps!(sysenv, params32)
 """
 function vumps!(sysenv::UnitCellEnvs, params::VUMPSParams; kwargs...)::VUMPSData
     fname = "vumps!"
@@ -806,31 +890,46 @@ end
     function vumps(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::VUMPSParams;
                    kwargs...) where I <: Index
 
-Finds the ground state of the infinite Hamiltonian `H` with VUMPS, starting from `psi0`, with
-the schedule `params`; see `vumps!` for the options.
+Finds the ground state of the infinite Hamiltonian `H` by VUMPS, starting from `psi0`, and
+returns the energy per site and the state. It runs [`vumps!`](@ref) with the schedule
+`params`. The bonds grow toward the bond dimensions of `params`, so `psi0` can have small
+bond dimensions. The cell must have at least 2 sites.
 
 #### Arguments:
- - `psi0::UnitCellMPS{I}`: The starting state (not changed).
+ - `psi0::UnitCellMPS{I}`: The initial state (not changed).
  - `H::UnitCellMPO{I}`: The Hamiltonian.
  - `params::VUMPSParams`: The schedule.
 
+#### Named arguments and their default values:
+Those of `vumps!` (e.g., `outputlevel` and `update`), with the same defaults. A given
+`envs_tol` is also the tolerance of the initial environments, which are otherwise computed
+with `1e-12`, the default of `UnitCellEnvs`.
+
 #### Return values:
- - `::Float64`: The energy per site.
- - `::UnitCellMPS{I}`: The state.
+ - `::Float64`: The energy per site of the optimized state.
+ - `::UnitCellMPS{I}`: The optimized state.
 
 #### Example:
     L = 2
-    sites = unitcell_siteinds(siteinds("S=1/2", L; conserve_qns = true))
+    sites = siteinds("S=1/2", L; conserve_qns = true)
+    sites = unitcell_siteinds(sites)
+
     os = OpStrings()
     for j = 1 : L
         os += 1.0, "Sz" => j, "Sz" => j + 1
         os += 0.5, "S+" => j, "S-" => j + 1
         os += 0.5, "S-" => j, "S+" => j + 1
     end
+
     H = UnitCellMPO(os, sites)
+
     psi0 = random_unitcell_mps(sites; linkdims = 8)
-    params = VUMPSParams(; maxdim = [16, 32, 64], niter = [20, 20, 100], cutoff = 1e-12,
-                         galerkin_tol = 1e-8)
+
+    params = VUMPSParams(; maxdim = [16, 32, 64],
+                         niter = [20, 20, 100],
+                         cutoff = 1e-12,
+                         galerkin_tol = 1e-6)
+
     energy, psi = vumps(psi0, H, params)
 """
 function vumps(psi0::UnitCellMPS{I}, H::UnitCellMPO{I}, params::VUMPSParams;

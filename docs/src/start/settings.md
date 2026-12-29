@@ -1,8 +1,9 @@
 # Solvers and global settings
 
-The local solvers and their options, the threads over the terms of a Hamiltonian, and the
-numerical threshold below which numbers are treated as zero. They are the same for every kind
-of state.
+This page covers three things that are the same for every kind of state: the local solvers
+and their options, the threads over the terms of a Hamiltonian, and the numerical threshold
+below which numbers are treated as zero. Read it when you want to change the options of the
+solvers, use several threads, or change the threshold.
 
 ## The built-in solvers
 
@@ -36,16 +37,18 @@ options, they can be given to any function above the solver, from `dmrg2` down t
 
 With `ishermitian = false`, the energies are complex.
 
-The algorithms of infinite MPS take the same options, with defaults of their own: iDMRG raises
-`solver_krylovdim` to `10` (see
-[`idmrg!`](@ref idmrg!(sysenv::UnitCellEnvs, params::DMRGParams, nsite::Int))), and VUMPS has
-the defaults listed in
-[`vumps_update_site`](@ref vumps_update_site(sysenv::UnitCellEnvs, pos::Int)).
+The algorithms of infinite MPS take the same options, with defaults of their own. VUMPS does
+not take `solver_which_eigenvalue`. iDMRG raises `solver_krylovdim` to `10` (see
+[`idmrg!`](@ref idmrg!(sysenv::UnitCellEnvs, params::DMRGParams, nsite::Int))). VUMPS has the
+defaults listed in
+[`vumps_update_site`](@ref vumps_update_site(sysenv::UnitCellEnvs, pos::Int)), except that
+`vumps!` and `vumps` set `solver_tol` from the Galerkin error.
 
 ## Threads over terms
 
 The terms of a `CouplingModel` and the MPOs of a vector of MPOs can be applied in parallel over
-Julia threads. This is off by default, and is switched on with
+Julia threads. So can the sites of a unit cell in VUMPS and the candidate gates of
+Clifford-augmented MPS. These threaded loops are off by default, and are switched on with
 [`using_threaded_loop`](@ref):
 
 ```julia
@@ -65,18 +68,22 @@ of ITensors:
 ITensors.enable_threaded_blocksparse()
 ```
 
-The same macro can run loops of your own in parallel; see
-[threaded loops in your own code](../developer/extending.md#Threaded-loops-in-your-own-code).
+The threaded loops of the library are written with the macro [`@threaded_loop`](@ref). It can
+also run loops of your own in parallel (see
+[threaded loops in your own code](../developer/extending.md#Threaded-loops-in-your-own-code)).
 
 ## The numerical threshold
 
-[`Float64_threshold`](@ref) is the value below which numbers are treated as zero. It is the
-default `cutoff` of most truncations, and coefficients of `OpStrings` below it are dropped.
-The tolerances at the level of rounding errors are multiples of it and change with it, such as
-the noise below which a sweep counts as without noise, 100 times the threshold. Larger
-tolerances are fixed numbers, for example `solver_tol` (see
-[the options of the built-in solvers](#Options-of-the-built-in-solvers)). The threshold is
-$10^{-15}$ by default, and can be changed for the whole session:
+[`Float64_threshold`](@ref) is the value below which numbers are treated as zero, $10^{-15}$
+by default. It is the default `cutoff` of most truncations, and coefficients of `OpStrings`
+below it are dropped.
+
+Tolerances at the level of rounding errors are multiples of the threshold, and change with it.
+For example, a noise below 100 times the threshold counts as no noise. Larger tolerances are
+fixed numbers, such as `solver_tol` (see
+[the options of the built-in solvers](#Options-of-the-built-in-solvers)).
+
+The threshold can be changed for the whole session:
 
 ```julia
 Float64_threshold(1e-14)

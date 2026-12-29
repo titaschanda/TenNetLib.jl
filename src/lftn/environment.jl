@@ -3,13 +3,13 @@
 """
     abstract type AbstractLFTNProjEnv end
 
-Parent type of the environments of loop-free tensor networks that can be used in
-`StateEnvs`. An environment has a center, the node where it acts. It assumes that the tensors
-of the network change only at the center; after any other change, `invalidate_env!` must be
-called.
+The parent type of the environments of loop-free networks, built-in and user-defined.
+`StateEnvs`, and so DMRG and TDVP, accept its subtypes. An environment has a center, the
+node where it acts. It assumes that the tensors of the network change only at the center.
+After any other change, `invalidate_env!` must be called.
 
-A new environment `P::MyEnv`, where `MyEnv <: AbstractLFTNProjEnv`, must define the
-following methods:
+A new environment `P::MyEnv`, where `MyEnv <: AbstractLFTNProjEnv`, must define these
+methods:
  - `Base.copy(P)`.
  - `position!(P, psi::AbstractLFTN, node::LFTNNode)`: Moves the center to `node`. `psi`
    already has its orthogonality center at `node`.
@@ -18,8 +18,10 @@ following methods:
  - `invalidate_env!(P, link::LFTNLink)`: Discards the environment of `link`, whose tensors
    have changed.
  - `invalidate_env!(P)`: Discards all the environments.
- - `applyH(P, phi::AbstractLFTN; kwargs...)`: Optional, only for Global Subspace Expansion
-   (`krylov_extend!`); returns ``H|\\phi\\rangle`` as a network.
+
+One more method is optional:
+ - `applyH(P, phi::AbstractLFTN; kwargs...)`: Needed only for Global Subspace Expansion
+   (`krylov_extend!`). Returns ``H|\\phi\\rangle`` as a network.
 
 #### Example:
     import ITensorMPS: position!
@@ -31,6 +33,7 @@ following methods:
         PH::T
         shift::Float64
     end
+
     Base.copy(P::ShiftedTreeEnv) = ShiftedTreeEnv(copy(P.PH), P.shift)
     position!(P::ShiftedTreeEnv, psi::AbstractLFTN, node::LFTNNode) =
         (position!(P.PH, psi, node); P)
@@ -39,7 +42,9 @@ following methods:
     invalidate_env!(P::ShiftedTreeEnv, link::LFTNLink) = (invalidate_env!(P.PH, link); P)
     invalidate_env!(P::ShiftedTreeEnv) = (invalidate_env!(P.PH); P)
 
-    sysenv = StateEnvs(psi0, ShiftedTreeEnv(ProjLFTNO(psi0, H), 1.0))
+    PH = ProjLFTNO(psi0, H)
+    P = ShiftedTreeEnv(PH, 1.0)
+    sysenv = StateEnvs(psi0, P)
 """
 abstract type AbstractLFTNProjEnv end
 
@@ -53,14 +58,15 @@ abstract type AbstractLFTNProjEnv end
 
     function LFTNProjCouplingModel(psi::AbstractLFTN, M::CouplingModel)
 
-Environment of a loop-free tensor network for a Hamiltonian given as `CouplingModel`. For each
-link, it holds the terms of the Hamiltonian contracted on the side of the link away from the
-center. The environments are computed when `product` needs them.
+The environments of a loop-free network for a Hamiltonian given as a `CouplingModel`, which
+`StateEnvs` builds for it. For each link, it holds the terms of the Hamiltonian
+contracted on the side of the link away from the center. The environments are computed when
+`product` needs them.
 
-`opcache` keeps the operator network built from the terms by `applyH` (used by Global Subspace
-Expansion), with the cutoff of its compression, unless `applyH` is called with
-`cache_operator = false`. `T` is the storage type of the site indices of the network (`Int`
-without QNs), which this operator network has too.
+`opcache` keeps the operator that `applyH` builds from the terms for Global Subspace
+Expansion, together with the cutoff of its compression. `applyH` with
+`cache_operator = false` does not keep it. `T` is the storage type of the site indices of the
+network and of this operator: `Int` without QNs.
 """
 mutable struct LFTNProjCouplingModel{T} <: AbstractLFTNProjEnv
     tensors::_LinkTensors
@@ -77,7 +83,7 @@ LFTNProjCouplingModel(psi::AbstractLFTN{T}, M::CouplingModel) where T =
 """
     function Base.copy(env::LFTNProjCouplingModel)
 
-Shallow copy of `LFTNProjCouplingModel`. The copy shares the kept operator network.
+Returns a shallow copy of the `LFTNProjCouplingModel`. The copy shares the kept operator.
 """
 Base.copy(env::LFTNProjCouplingModel{T}) where T =
     LFTNProjCouplingModel{T}(Base.copy(env.tensors), env.opcache)
@@ -117,7 +123,7 @@ end
 """
     function product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor)
 
-Returns the product of the environment with `v` at the orthogonality center of `psi`.
+Returns the effective Hamiltonian at the orthogonality center of `psi` applied to `v`.
 """
 product(env::LFTNProjCouplingModel, psi::AbstractLFTN, v::ITensor) =
     product(env.tensors, psi, v)
@@ -181,14 +187,14 @@ end
 
     function ProjLFTNO(psi::AbstractLFTN, H::AbstractLFTNO)
 
-Environment of a network for a Hamiltonian given as `LFTNO` or `BTTNO`. The network must
-have the structure and the sites of `H`. For each link, it holds
-``\\langle\\psi|H|\\psi\\rangle`` contracted on the side of the link away from the center.
-The environments are computed when `product` needs them.
+The environments of a loop-free network for a Hamiltonian given as an `LFTNO` or a `BTTNO`,
+which `StateEnvs` builds for it. The network must have the structure and the sites of `H`.
+For each link, it holds ``\\langle\\psi|H|\\psi\\rangle`` contracted on the side of the link
+away from the center. The environments are computed when `product` needs them.
 
 `T` is the storage type of the site indices of the network (`Int` without QNs). The operator
-is kept as an `LFTNO` (a `BTTNO` has the same fields, and shares its tensors), so the type of
-the environment depends only on the network.
+is kept as an `LFTNO` that shares its tensors, so the type of the environment depends only on
+the network.
 """
 mutable struct ProjLFTNO{T} <: AbstractLFTNProjEnv
     tensors::_LinkOp{LFTNO{T}}
@@ -208,7 +214,7 @@ _as_lftno(H::BTTNO)::LFTNO = LFTNO(H.sites, H.graph, H.tensors, H.nodesites, H.r
 """
     function Base.copy(env::ProjLFTNO)
 
-Shallow copy of `ProjLFTNO`.
+Returns a shallow copy of the `ProjLFTNO`.
 """
 Base.copy(env::ProjLFTNO) = ProjLFTNO(Base.copy(env.tensors))
 
@@ -257,7 +263,7 @@ end
 """
     function product(env::ProjLFTNO, psi::AbstractLFTN, v::ITensor)
 
-Returns the product of the environment with `v` at the orthogonality center of `psi`.
+Returns the effective Hamiltonian at the orthogonality center of `psi` applied to `v`.
 """
 product(env::ProjLFTNO, psi::AbstractLFTN, v::ITensor) = product(env.tensors, psi, v)
 
@@ -273,16 +279,17 @@ product(env::ProjLFTNO, psi::AbstractLFTN, v::ITensor) = product(env.tensors, ps
     function LFTNProjPenalty(psi::AbstractLFTN, PH::AbstractLFTNProjEnv,
                              Ms::Vector{<:AbstractLFTN}; weight::Real)
 
-Adds `weight` times the projectors onto the states `Ms` to any environment `PH`. Used for
-excited states. With QNs, the states `Ms` must be in the symmetry sector of `psi`.
+The environment of an excited-state search: any environment `PH` of the Hamiltonian, plus
+`weight` times the projector onto each penalty state of `Ms`. With QNs, the states `Ms` must
+be in the symmetry sector of `psi`.
 
 `T` is the type of the environment `PH`, and `S` the storage type of the site indices of the
-network (`Int` without QNs). The penalty states are kept as `LFTN`s (a `BTTN` shares its
-tensors), so the type of the environment does not depend on their types.
+network (`Int` without QNs). The penalty states are kept as shallow copies of type `LFTN`, so
+the type of the environment does not depend on their types.
 
 #### Named arguments and their default values:
- - `weight::Real` (required): Weight of the projectors onto the states `Ms`. It must be
-   larger than the energy differences between the state sought and the states `Ms`.
+ - `weight::Real` (required, `> 0`): Weight of the projectors onto the states `Ms`. It must
+   be larger than the energy differences between the state sought and the states `Ms`.
 """
 mutable struct LFTNProjPenalty{T <: AbstractLFTNProjEnv, S} <: AbstractLFTNProjEnv
     PH::T
@@ -317,7 +324,7 @@ end
 """
     function Base.copy(env::LFTNProjPenalty)
 
-Shallow copy of `LFTNProjPenalty`.
+Returns a shallow copy of the `LFTNProjPenalty`.
 """
 Base.copy(env::LFTNProjPenalty{T, S}) where {T, S} =
     LFTNProjPenalty(Base.copy(env.PH), _LinkProj{LFTN{S}}[Base.copy(x) for x in env.projs],
@@ -367,8 +374,8 @@ end
 """
     function product(env::LFTNProjPenalty, psi::AbstractLFTN, v::ITensor)
 
-Returns the product of the environment, with the penalty projectors, with `v` at the
-orthogonality center of `psi`.
+Returns the effective Hamiltonian at the orthogonality center of `psi`, with the penalty
+terms, applied to `v`.
 """
 function product(env::LFTNProjPenalty, psi::AbstractLFTN, v::ITensor)::ITensor
     Pv = product(env.PH, psi, v)

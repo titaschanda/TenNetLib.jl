@@ -102,7 +102,7 @@ function _LinkProj(psi::AbstractLFTN, M::AbstractLFTN)::_LinkProj
     end
 
     _check_qns("LFTNProjPenalty", hasqns(psi), hasqns(M), "the network and a penalty state")
-    # A copy, so that later changes of the state given by the user (e.g. a move of its
+    # A copy, so that later changes of the state given by the user (e.g., a move of its
     # orthogonality center) do not change the projector. Kept as an `LFTN`, so that the
     # projectors of penalty states of any type have one type.
     M = M isa BTTN ? LFTN(M) : copy(M)

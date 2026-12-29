@@ -1,5 +1,6 @@
-# Real-time evolution of the Neel state under the Heisenberg chain by two-site TDVP.
-# The code of the tutorial docs/src/tutorials/tdvp.md; run it with `julia tdvp.jl`.
+# Real-time evolution of the Néel state in the Heisenberg chain by two-site TDVP.
+# The code of the tutorial docs/src/mps/tutorial_tdvp.md.
+# Run it with `julia tdvp.jl`.
 
 using ITensors, ITensorMPS, TenNetLib
 
@@ -13,6 +14,7 @@ let
         os += 0.5, "S+" => j, "S-" => j + 1
         os += 0.5, "S-" => j, "S+" => j + 1
     end
+
     H = MPO(os, sites)
 
     neel = [isodd(n) ? "Up" : "Dn" for n = 1 : N]
@@ -30,6 +32,8 @@ let
         for j = 1 : N
             ms += (-1)^(j + 1) * sz[j] / N
         end
-        println(abstime(engine), "  ", ms)
+
+        t = abstime(engine)
+        println(t, "  ", ms)
     end
 end

@@ -22,29 +22,38 @@
         mpo_maxdim::Int
     end
 
-TDVP engine of a Clifford-augmented MPS (experimental): the state is `|Ψ> = C^† |φ>`, with
-`φ` an MPS (the MPS part) and `C` a `CliffordCircuit`. It has the same functions as
-`TDVPEngine` (`tdvpsweep!`, `krylov_extend!`, `updateH!`, `getpsi`, `sweepcount`,
-`getenergy`, `getentropy`, `maxchi`, `totalerror`, `sweeperror`, `sweepdata`, `abstime`),
-and without `clifford_disentangle!` it gives the same results as a `TDVPEngine` of the MPO of
-the Hamiltonian. `clifford_disentangle!(engine)` disentangles `φ` with new Clifford gates
-and rotates the Hamiltonian accordingly. Expectation values of `|Ψ>` are given by
-`measure(engine, ...)`.
+A TDVP time evolution in progress of a Clifford-augmented MPS
+``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle`` (experimental), as `TDVPEngine` is for an MPS.
+Here ``|\\phi\\rangle`` is an MPS, the MPS part, and ``C`` a `CliffordCircuit`. It is made
+by `CliffordTDVPEngine(psi, os)` from an MPS, or by `CliffordTDVPEngine(phi, circuit, os)`
+from a CAMPS.
+
+It has the functions of `TDVPEngine`: `tdvpsweep!`, `krylov_extend!`, `updateH!`, `getpsi`,
+`sweepcount`, `getenergy`, `getentropy`, `maxchi`, `totalerror`, `sweeperror`, `sweepdata`
+and `abstime`. Its own functions are:
+ - `clifford_disentangle!(engine)`: Disentangles ``|\\phi\\rangle`` with new Clifford gates,
+   and rotates the Hamiltonian accordingly.
+ - `getcircuit(engine)`: Returns the circuit ``C``.
+ - `measure(engine, ...)`: Expectation values in the state ``|\\Psi\\rangle``.
+
+Started from an MPS (empty circuit) and without `clifford_disentangle!`, it gives the same
+results as a `TDVPEngine` of the MPO of the Hamiltonian.
 
 The functions that return properties of the state (`getpsi`, `getentropy`, `maxchi`) refer
-to the MPS part `φ`, not to `|Ψ>`; the entanglement of `|Ψ>` is not available.
+to the MPS part ``|\\phi\\rangle``, not to ``|\\Psi\\rangle``. The entanglement of
+``|\\Psi\\rangle`` is not available.
 
-The Hamiltonian is given as `OpStrings`; only one Hamiltonian, no penalty states. Only
-`"S=1/2"` and `"Qubit"` sites are accepted, without QNs or conserving Sz or its parity.
-With QNs, `clifford_disentangle!` can use only the gates that conserve them, and gains less
-(see the warning of `clifford_disentangle`).
+The Hamiltonian is given as `OpStrings`: only one Hamiltonian, no penalty states. Works with
+`"S=1/2"` and `"Qubit"` sites, without QNs or conserving Sz or its parity. With QNs,
+`clifford_disentangle!` can use only the gates that conserve them, and gains less (see the
+warning of `clifford_disentangle`).
 
-Fields:
+Its fields are:
  - `engine::TDVPEngine{T, S}`: The engine of the MPS part.
  - `os::OpStrings{ComplexF64}`: The Hamiltonian, in the original frame.
- - `paulis::OpStrings{ComplexF64}`: The Hamiltonian `C H C^†` as Pauli strings (empty while
-   `C` is).
- - `circuit::CliffordCircuit`: The circuit `C`.
+ - `paulis::OpStrings{ComplexF64}`: The Hamiltonian ``C H C^\\dagger`` as Pauli strings
+   (empty while ``C`` is).
+ - `circuit::CliffordCircuit`: The circuit ``C``.
  - `mpo_cutoff::Float64`, `mpo_maxdim::Int`: Options of the MPO of the Hamiltonian.
 """
 mutable struct CliffordTDVPEngine{T, S}
@@ -68,13 +77,20 @@ _complex_opstrings(os::OpStrings)::OpStrings{ComplexF64} =
 
 """
     function CliffordTDVPEngine(psi::MPS, os::OpStrings; kwargs...)
-    function CliffordTDVPEngine(phi::MPS, circuit::CliffordCircuit, os::OpStrings; kwargs...)
+    function CliffordTDVPEngine(phi::MPS, circuit::CliffordCircuit, os::OpStrings;
+                                kwargs...)
 
-Constructor of the `CliffordTDVPEngine` of the Hamiltonian `os`. The first form starts
-from the state `psi` with an empty circuit. The second form starts from the state
-`|Ψ> = C^† |φ>` with the MPS part `phi` and the circuit `C` (e.g. from `clifford_dmrg`):
-the Hamiltonian is rotated through `C`, and `clifford_disentangle!` appends its new gates to
-a copy of `C`. `os` need not be the Hamiltonian that gave `C` (e.g. a quench).
+Returns a `CliffordTDVPEngine` that evolves a Clifford-augmented MPS in time with the
+Hamiltonian `os`. Each call of
+[`tdvpsweep!`](@ref tdvpsweep!(::CliffordTDVPEngine, ::Union{Float64, ComplexF64})) makes
+one time step, and [`clifford_disentangle!`](@ref) adds gates to the circuit that lower the
+entanglement of the MPS part.
+ - The first form starts from the MPS `psi`, with an empty circuit.
+ - The second form starts from the state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``, with
+   the MPS part `phi` and the circuit ``C`` (e.g., from [`clifford_dmrg`](@ref)). The
+   Hamiltonian is rotated through ``C``, and `clifford_disentangle!` appends its new gates
+   to a copy of ``C``. `os` need not be the Hamiltonian that gave ``C`` (e.g., after a
+   quench).
 
 #### Named arguments and their default values:
  - `mpo_cutoff::Float64 = Float64_threshold()`: Cutoff of the MPO of the Hamiltonian, as in
@@ -83,17 +99,27 @@ a copy of `C`. `os` need not be the Hamiltonian that gave `C` (e.g. a quench).
    the MPO of the Hamiltonian, as in `MPO(::OpStrings, sites)`.
 
 #### Example:
-    sites = siteinds("S=1/2", N)
+    # from the MPS psi0, with an empty circuit
     engine = CliffordTDVPEngine(psi0, os)
-    for step = 1 : nsteps
+
+    sz = Float64[]
+    for step = 1 : 100
         tdvpsweep!(engine, -im * dt; nsite = 2, maxdim = 128, cutoff = 1e-12)
         step % 10 == 0 && clifford_disentangle!(engine; outputlevel = 0)
-        push!(sz, measure(Float64, engine, "Sz", N ÷ 2))
+
+        sz_mid = measure(Float64, engine, "Sz", N ÷ 2)
+        push!(sz, sz_mid)
     end
 
-    # from a ground state of `clifford_dmrg`, after a local quench
-    E0, phi0, C0 = clifford_dmrg(psi0, os, params)
-    engine = CliffordTDVPEngine(apply(osx, C0, phi0), C0, os)
+    # from S^x_j |Ψ_0>, where |Ψ_0> is the ground state found by `clifford_dmrg`
+    energy, phi, circuit = clifford_dmrg(psi0, os, params)
+
+    j = N ÷ 2
+    osx = OpStrings()
+    osx += 1.0, "Sx" => j
+    phix = apply(osx, circuit, phi)
+
+    engine = CliffordTDVPEngine(phix, circuit, os)
 """
 CliffordTDVPEngine(psi::MPS, os::OpStrings; kwargs...) =
     CliffordTDVPEngine(psi, CliffordCircuit(), os; kwargs...)
@@ -117,7 +143,7 @@ end
 """
     function Base.copy(engine::CliffordTDVPEngine)
 
-Shallow copy of `CliffordTDVPEngine`.
+Returns a shallow copy of the `CliffordTDVPEngine`.
 """
 Base.copy(ce::CliffordTDVPEngine) = CliffordTDVPEngine(copy(ce.engine), copy(ce.os),
                                                        copy(ce.paulis), copy(ce.circuit),
@@ -136,9 +162,10 @@ Base.copy(ce::CliffordTDVPEngine) = CliffordTDVPEngine(copy(ce.engine), copy(ce.
     function sweepdata(engine::CliffordTDVPEngine)
     function abstime(engine::CliffordTDVPEngine)
 
-As for `TDVPEngine`. `getpsi` returns (a shallow copy of) the MPS part `φ`, and `getentropy`
-and `maxchi` refer to `φ`, not to the state `|Ψ> = C^† |φ>`. `totalerror` and `sweeperror`
-are the errors of the TDVP sweeps; those of `clifford_disentangle!` are returned by it.
+These functions work as for a `TDVPEngine`. `getpsi` returns a shallow copy of the MPS part
+``|\\phi\\rangle``. `getentropy` and `maxchi` also refer to ``|\\phi\\rangle``, not to the
+state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``. `totalerror` and `sweeperror` are the
+errors of the TDVP sweeps. `clifford_disentangle!` returns its own errors.
 """
 getpsi(ce::CliffordTDVPEngine) = getpsi(ce.engine)
 sweepcount(ce::CliffordTDVPEngine) = sweepcount(ce.engine)
@@ -155,18 +182,23 @@ abstime(ce::CliffordTDVPEngine) = abstime(ce.engine)
 """
     function getcircuit(engine::CliffordTDVPEngine)::CliffordCircuit
 
-Returns (a copy of) the Clifford circuit `C` of the state `|Ψ> = C^† |φ>`.
+Returns a copy of the Clifford circuit ``C`` of the state
+``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle``.
 """
 getcircuit(ce::CliffordTDVPEngine)::CliffordCircuit = copy(ce.circuit)
 
 #################################################################################
 
 """
-    function tdvpsweep!(engine::CliffordTDVPEngine, time_step::Union{Float64, ComplexF64};
-                        kwargs...)
+    function tdvpsweep!(engine::CliffordTDVPEngine,
+                        time_step::Union{Float64, ComplexF64}; kwargs...)
 
-Performs one TDVP sweep of the MPS part, as `tdvpsweep!` of `TDVPEngine`, with the same
-named arguments.
+Evolves the state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle`` of `engine` by one time
+step, in place. It applies ``e^{\\tau H}`` to ``|\\Psi\\rangle``, where ``\\tau`` is
+`time_step`, by one TDVP sweep of the MPS part ``|\\phi\\rangle`` with the rotated
+Hamiltonian. For real time with step `dt`, `time_step` is `-im * dt`. The sweep is that of
+[`tdvpsweep!`](@ref tdvpsweep!(::TDVPEngine{<:ProjEnv}, ::Union{Float64, ComplexF64})) of
+a `TDVPEngine`, with the same named arguments.
 """
 tdvpsweep!(ce::CliffordTDVPEngine, time_step::Union{Float64, ComplexF64}; kwargs...) =
     tdvpsweep!(ce.engine, time_step; kwargs...)
@@ -176,8 +208,10 @@ tdvpsweep!(ce::CliffordTDVPEngine, time_step::Union{Float64, ComplexF64}; kwargs
 """
     function krylov_extend!(engine::CliffordTDVPEngine; kwargs...)
 
-Global Subspace Expansion of the MPS part, as `krylov_extend!` of `TDVPEngine`, with the
-same named arguments.
+Enlarges the bonds of the MPS part ``|\\phi\\rangle`` by Global Subspace Expansion (GSE)
+with the rotated Hamiltonian, without changing the state, as
+[`krylov_extend!`](@ref krylov_extend!(engine::TDVPEngine; kwargs...)) of a `TDVPEngine`
+does, with the same named arguments.
 """
 krylov_extend!(ce::CliffordTDVPEngine; kwargs...) = krylov_extend!(ce.engine; kwargs...)
 
@@ -186,13 +220,15 @@ krylov_extend!(ce::CliffordTDVPEngine; kwargs...) = krylov_extend!(ce.engine; kw
 """
     function updateH!(engine::CliffordTDVPEngine, os::OpStrings)
 
-Replaces the Hamiltonian by `os`, given in the original frame: it is rotated through the
-circuit of the engine. All the environments are recalculated.
+Replaces the Hamiltonian of the engine by `os`. `os` is given in the original frame and is
+rotated through the circuit of the engine. All the environments are recalculated.
 
 #### Example:
-    # H(t): a function that returns the `OpStrings` at time t
+    # hamiltonian(t): a function that returns the `OpStrings` of H(t)
     for step = 1 : 100
-        updateH!(engine, H((step - 0.5) * dt))
+        t = (step - 0.5) * dt
+        os_t = hamiltonian(t)
+        updateH!(engine, os_t)
         tdvpsweep!(engine, -im * dt; nsite = 2, maxdim = 128, cutoff = 1e-12)
     end
 """
@@ -215,14 +251,17 @@ end
 """
     function clifford_disentangle!(engine::CliffordTDVPEngine; kwargs...)::NamedTuple
 
-Disentangles the MPS part `φ` of the engine in place with two-site Clifford gates, as
-`clifford_disentangle` does, and keeps the new gates `U` only if they lower the sum over
-all bonds of the entropy of `criterion`. If they are kept, the circuit becomes `U C`, the
-Hamiltonian is rotated by `U` and all the environments are recalculated (`updateH!` is
-called internally). Otherwise the engine is not changed.
+Disentangles the MPS part ``|\\phi\\rangle`` of the engine with two-site Clifford gates, as
+[`clifford_disentangle`](@ref clifford_disentangle(psi::MPS; kwargs...)) does, and returns a
+summary. The new gates ``U`` are kept only if they lower the entropy of `criterion` summed
+over all the bonds:
+ - If they are kept, the circuit becomes ``U C``, the Hamiltonian is rotated by ``U``, and
+   all the environments are recalculated (`updateH!` is called internally).
+ - Otherwise the engine is not changed.
 
-After the gates are kept, the bond dimension of `φ` may be lower: a one-site TDVP sweep
-cannot raise it, so use `nsite = 2` or `"dynamic"`, or `krylov_extend!`.
+After the gates are kept, the bond dimension of ``|\\phi\\rangle`` may be lower. A
+single-site TDVP sweep cannot raise it again: use `nsite = 2` or `"dynamic"`, or
+`krylov_extend!`.
 
 #### Named arguments and their default values:
 Those of `clifford_disentangle` (`criterion`, `nscreen`, `nsweeps`, `entanglement_tol`,
@@ -230,14 +269,24 @@ Those of `clifford_disentangle` (`criterion`, `nscreen`, `nsweeps`, `entanglemen
 defaults.
 
 #### Return values:
- - `::NamedTuple`: `accepted::Bool` (the gates were kept), `ngates::Int` (gates added to
-   the circuit), `entropy_before::Float64` and `entropy_after::Float64` (sums over the bonds
-   of the entropy of `criterion`), `truncerr::Float64` (largest truncation error), and
-   `mpo_maxlinkdim::Int` (largest bond dimension of the MPO of the Hamiltonian).
+ - `::NamedTuple`: The summary, with the fields:
+   - `accepted::Bool`: Whether the gates were kept.
+   - `ngates::Int`: The number of gates added to the circuit.
+   - `entropy_before::Float64`, `entropy_after::Float64`: The sums over the bonds of the
+     entropy of `criterion`, before and after the disentangling.
+   - `truncerr::Float64`: The largest truncation error.
+   - `mpo_maxlinkdim::Int`: The largest bond dimension of the MPO of the Hamiltonian.
 
 #### Example:
-    res = clifford_disentangle!(engine; outputlevel = 0)
-    res.accepted && println("added ", res.ngates, " gates")
+    for step = 1 : 100
+        tdvpsweep!(engine, -im * dt; nsite = 2, maxdim = 128, cutoff = 1e-12)
+
+        # new gates every 10 steps
+        if step % 10 == 0
+            res = clifford_disentangle!(engine; outputlevel = 0)
+            mpo_dim = res.mpo_maxlinkdim  # grows with the gates
+        end
+    end
 """
 function clifford_disentangle!(ce::CliffordTDVPEngine; kwargs...)::NamedTuple
     sysenv = ce.engine.sysenv
@@ -280,8 +329,9 @@ end
                      oppairs::Vector{Pair{String, Int}})
     function measure(::Type{T} = ComplexF64, engine::CliffordTDVPEngine, os::OpStrings)
 
-Expectation values in the state `|Ψ> = C^† |φ>` of the engine, as
-`measure(T, getcircuit(engine), getpsi(engine), ...)`. The engine is not changed.
+Returns expectation values in the state ``|\\Psi\\rangle = C^\\dagger |\\phi\\rangle`` of the
+engine, as `measure(T, getcircuit(engine), getpsi(engine), ...)` does. The engine is not
+changed.
 
 #### Example:
     sz = measure(Float64, engine, "Sz")

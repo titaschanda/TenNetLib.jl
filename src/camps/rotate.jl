@@ -10,13 +10,13 @@
 # a table of the images of the 16 two-site Pauli strings under each distinct gate. Equal
 # strings are summed at the end.
 #
-# Paulis are labelled 0 = I, 1 = X, 2 = Y, 3 = Z.
+# Paulis are labeled 0 = I, 1 = X, 2 = Y, 3 = Z.
 #
 # Without QNs or with the parity of Sz, the strings are written with "X", "iY" and "Z", with
 # "iY" = i Y, a real matrix, and the phase (-i)^k of k factors Y moved to the coefficient.
-# A real operator has only strings with an even number of Y (a string with an odd number is
-# an imaginary matrix), so its coefficients and its MPO stay real; with "Y", the MPO of
-# every rotated operator would be complex.
+# These strings are real matrices: a real operator has real coefficients, and so has its
+# rotation by a gate with real entries, so its MPO stays real. With "Y", an imaginary
+# matrix, the MPO would be complex as soon as a string has a factor Y.
 #
 # With QNs, the terms of the MPO must have a definite flux. With the parity of Sz, X, Y and
 # Z have one. With Sz, X and Y do not, so the strings are written with "S+", "S-" and "Z"
@@ -75,7 +75,7 @@ function _add_pauli_strings!(strings::Dict{Vector{UInt8}, ComplexF64}, coeff::Nu
     N = length(sites)
     mats = Dict{Int, Matrix{ComplexF64}}()
     for (name, n) in ops
-        # The matrix without QNs, for operators without a definite flux (e.g. "Sx")
+        # The matrix without QNs, for operators without a definite flux (e.g., "Sx")
         s = removeqns(sites[n])
         O = Matrix{ComplexF64}(Array(op(name, s), prime(s), s))
         mats[n] = haskey(mats, n) ? mats[n] * O : O
@@ -109,27 +109,31 @@ end
     function clifford_rotate_opstrings(circuit::CliffordCircuit, os::OpStrings,
                                        sites::Vector{<:Index})::OpStrings
 
-Returns the operator `os` rotated by the Clifford circuit `C = u_K ⋯ u_2 u_1`, `C O C^†`, as
-`OpStrings` of Pauli strings (the operators `"X"`, `"iY"` and `"Z"`, where `"iY"` is
-``iY``, a real matrix, so that a real operator stays real; with sites that conserve Sz,
-`"S+"`, `"S-"` and `"Z"`, which have a definite flux). See
-`clifford_rotate(circuit, os, sites)`, which returns the `MPO` of the same operator.
+Returns ``C O C^\\dagger``, the operator ``O`` given by `os` rotated by the Clifford circuit
+``C = u_K \\cdots u_2 u_1``, as `OpStrings` of Pauli strings.
+`clifford_rotate(circuit, os, sites)` returns the `MPO` of the same operator.
 
-The operators on each site of every term of `os` are expanded in `I, X, Y, Z`, and each
-Pauli string is carried through the gates: a
-Clifford gate maps a Pauli string to one Pauli string times ±1, so the rotation is exact.
-Equal strings are summed, and the terms with a coefficient not larger than
-`Float64_threshold()` are removed. The number of Pauli strings does not change with the
-gates; only their length does. A term on `n` sites becomes at most `4^n` Pauli strings
-(e.g. `S+ S-` becomes `XX`, `YY`, `XY` and `YX`).
+The Pauli strings are written with the operators `"X"`, `"iY"` and `"Z"`, where `"iY"` is
+``iY``, a real matrix, so that a real operator stays real. With sites that conserve Sz, they
+are written with `"S+"`, `"S-"` and `"Z"`, which have a definite flux.
+
+The operators on each site of every term of `os` are expanded in ``I, X, Y, Z``, and each
+Pauli string is carried through the gates. A Clifford gate maps a Pauli string to one Pauli
+string times ``\\pm 1``, so the rotation is exact: the number of Pauli strings does not
+change with the gates, only their length does.
+
+A term on ``n`` sites becomes at most ``4^n`` Pauli strings (e.g., ``S^+_i S^-_j`` becomes
+``X_i X_j``, ``Y_i Y_j``, ``X_i Y_j`` and ``Y_i X_j``). Equal strings are summed, and the
+terms with a coefficient of at most `Float64_threshold()` in absolute value are removed.
 
 Works with `"S=1/2"` and `"Qubit"` sites, without QNs or conserving Sz or its parity. With
 QNs, the gates of the circuit must conserve them.
 
 #### Example:
     phi, circuit = clifford_disentangle(psi)
+
     osC = clifford_rotate_opstrings(circuit, os, sites)
-    length(osC)                    # number of Pauli strings
+    nstrings = length(osC)
     HC = CouplingModel(osC, sites)
 """
 clifford_rotate_opstrings(circuit::CliffordCircuit, os::OpStrings,
@@ -138,9 +142,9 @@ clifford_rotate_opstrings(circuit::CliffordCircuit, os::OpStrings,
 
 #################################################################################
 
-# `clifford_rotate_opstrings`; `fname` is the name of the calling function, for the errors.
-# With `conserving_only = true` and QNs, only the terms of zero flux are kept (the others
-# have no expectation value in a state of definite QNs).
+# `clifford_rotate_opstrings`, with `fname` the name of the calling function for the errors.
+# With `conserving_only = true` and QNs, only the terms of zero flux are kept: the others have
+# no expectation value in a state of definite QNs.
 function _clifford_rotate_opstrings(circuit::CliffordCircuit, os::OpStrings,
                                     sites::Vector{<:Index}, fname::String;
                                     conserving_only::Bool = false)::OpStrings
@@ -233,18 +237,16 @@ end
     function clifford_rotate(circuit::CliffordCircuit, os::OpStrings,
                              sites::Vector{Index{T}}; kwargs...)::MPO where T
 
-Returns the `MPO` of the operator `os` rotated by the Clifford circuit
-`C = u_K ⋯ u_2 u_1` of `clifford_disentangle`: `C O C^†`. If `phi` is the MPS part
-returned by `clifford_disentangle(psi)`, the expectation value of `os` in `psi` is that of
-the returned MPO in `phi`.
+Returns ``C O C^\\dagger``, the operator ``O`` given by `os` rotated by the Clifford circuit
+``C = u_K \\cdots u_2 u_1``, as an `MPO`. If `phi` and `circuit` are returned by
+`clifford_disentangle(psi)`, the expectation value of `os` in `psi` is that of the returned
+MPO in `phi`.
 
-The operators on each site of every term of `os` are expanded in the Pauli operators
-`I, X, Y, Z`. A Clifford gate maps a Pauli string
-to one Pauli string times ±1, so the rotation itself is exact: the number of Pauli strings
-does not change, only their length grows as the gates spread them. The MPO is then built
-from the rotated Pauli strings as `MPO(::OpStrings, sites)` does, with one SVD of the
-coefficient matrix per bond. `clifford_rotate_opstrings(circuit, os, sites)` returns the
-rotated Pauli strings themselves.
+The rotation is exact: every term of `os` is expanded in Pauli strings, and a Clifford gate
+maps a Pauli string to one Pauli string times ``\\pm 1``.
+`clifford_rotate_opstrings(circuit, os, sites)` returns these rotated strings. The MPO is
+built from them as `MPO(::OpStrings, sites)` does, with one SVD of the coefficient matrix
+per bond and symmetry sector.
 
 Works with `"S=1/2"` and `"Qubit"` sites, without QNs or conserving Sz or its parity. With
 QNs, the gates of the circuit must conserve them, and all the terms of the operator must
@@ -268,6 +270,7 @@ change them by the same amount, as for any `MPO` with QNs.
 
 #### Example:
     phi, circuit = clifford_disentangle(psi; cutoff = 1e-12)
+
     HC = clifford_rotate(circuit, os, sites)
     energy, phi = dmrg2(phi, HC, params)
 """

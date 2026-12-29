@@ -1,18 +1,16 @@
 # Measurements of infinite MPS
 
-A finite window of an infinite MPS, measured with the functions of the finite code, and what is
-read directly from the state: one-site expectation values, the entanglement, the transfer
-matrix and the correlation lengths, overlaps per cell, the values of an infinite MPO, and
-larger cells. See [measuring through a window](howto.md#Measuring-through-a-window).
+Most measurements of an infinite MPS go through a finite window of it: `make_finite_mps`
+returns the window as an `MPS`, which the functions of a finite MPS then measure. Other
+quantities are read directly from the state: single-site expectation values, the entanglement,
+the transfer matrix and the correlation lengths, overlaps per cell, and the values of an
+infinite MPO. `enlarge_cell` repeats the cell. See
+[measuring through a window](howto.md#Measuring-through-a-window), with a figure of the
+window.
 
 **On this page:** [`make_finite_mps`](@ref make_finite_mps(psi::UnitCellMPS, N::Int)), [`measure`](@ref measure(psi::UnitCellMPS, opstr::String, pos::Int)), [`entanglement_entropy`](@ref entanglement_entropy(psi::UnitCellMPS, bond::Int)), [`bond_spectrum`](@ref bond_spectrum(psi::UnitCellMPS, bond::Int)), [`transfer_matrix`](@ref transfer_matrix(psi::UnitCellMPS, phi::UnitCellMPS)), [`correlation_length`](@ref correlation_length(psi::UnitCellMPS)), [`correlation_lengths`](@ref correlation_lengths(psi::UnitCellMPS)), [`inner`](@ref ITensors.inner(psi::UnitCellMPS, phi::UnitCellMPS)), [`enlarge_cell`](@ref enlarge_cell(psi::UnitCellMPS, k::Int)).
 
 ## Finite windows
-
-![The window of make_finite_mps](../assets/figures/ucmps_window.svg)
-*The window of `make_finite_mps(psi, 4; ortho_center = 3)`: an MPS of six sites whose end
-sites carry the links to the rest of the chain. Site $j$ of the chain is site $j + 1$ of the
-window.*
 
 ```@docs
 make_finite_mps(psi::UnitCellMPS, N::Int; ortho_center::Int = N)

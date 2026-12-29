@@ -1,6 +1,6 @@
 # TDVP for MPS
 
-Time evolution of an MPS by TDVP: a `TDVPEngine` holds the state, its environments and the
+Time evolution of an MPS by TDVP. A `TDVPEngine` holds the state, its environments and the
 data of the sweeps, and `tdvpsweep!` evolves it by one time step. See the
 [TDVP tutorial](tutorial_tdvp.md). The engine also holds loop-free networks: see
 [TDVP for loop-free networks](../lftn/tdvp.md).

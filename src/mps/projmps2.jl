@@ -11,11 +11,16 @@
         proj::Union{ITensor, Nothing}
     end
 
-
-Environment of the projector onto a fixed MPS `M`, used for the penalty states of excited
-states. `LR` holds the overlaps of `M` with the MPS `psi` being optimized, contracted on the
-left and on the right of the sites being updated, and `proj` the projector at the current
-position. A subtype of `AbstractProjMPO` of ITensorMPS.
+The environment of the projector onto a fixed MPS `M`: one penalty state of an excited-state
+search, inside a `ProjPenalty`. It is a subtype of `AbstractProjMPO` of ITensorMPS.
+ - `lpos::Int`, `rpos::Int`: The left environment contains the sites up to `lpos`, the right
+   one the sites from `rpos` on.
+ - `nsite::Int`: The number of sites of the effective Hamiltonian.
+ - `M::MPS`: The penalty state.
+ - `LR::Vector{ITensor}`: The overlaps of `M` with the MPS being optimized, contracted from
+   the left and from the right up to the sites being updated.
+ - `proj::Union{ITensor, Nothing}`: ``\\langle M|`` at the current position (see
+   `proj_mps`), once computed.
 """
 mutable struct ProjMPS2 <: AbstractProjMPO
     lpos::Int
@@ -31,7 +36,7 @@ end
 """
     function ProjMPS2(M::MPS)::ProjMPS2
 
-Constructor of `ProjMPS2`.
+Returns the `ProjMPS2` of the penalty state `M`, with no environments computed yet.
 """
 function ProjMPS2(M::MPS)::ProjMPS2
     return ProjMPS2(0, length(M) + 1, 2, M, Vector{ITensor}(undef, length(M)), nothing)
@@ -42,7 +47,7 @@ end
 """
     function Base.length(P::ProjMPS2)
 
-Returns the length of the underlying MPS/Environment.
+Returns the number of sites.
 """
 Base.length(P::ProjMPS2) = Base.length(P.M)
 
@@ -51,7 +56,7 @@ Base.length(P::ProjMPS2) = Base.length(P.M)
 """
     function Base.copy(P::ProjMPS2)
 
-Shallow copy `ProjMPS2`.
+Returns a shallow copy of the `ProjMPS2`.
 """
 Base.copy(P::ProjMPS2) = ProjMPS2(P.lpos, P.rpos, P.nsite, Base.copy(P.M), Base.copy(P.LR),
                                   P.proj)
@@ -61,7 +66,7 @@ Base.copy(P::ProjMPS2) = ProjMPS2(P.lpos, P.rpos, P.nsite, Base.copy(P.M), Base.
 """
     function set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
 
-Sets `nsite` of the `ProjMPS2`.
+Sets the number of sites of the effective Hamiltonian (`nsite`).
 """
 function set_nsite!(P::ProjMPS2, nsite::Int)::ProjMPS2
     P.nsite = nsite
@@ -74,7 +79,7 @@ end
 """
     function Base.eltype(P::ProjMPS2)
 
-Returns the element type (e.g., `Float64` or `ComplexF64`) of `ProjMPS2`.
+Returns the element type (e.g., `Float64` or `ComplexF64`) of the `ProjMPS2`.
 """
 function Base.eltype(P::ProjMPS2)
     elt = eltype(lproj(P))
@@ -152,9 +157,9 @@ end
 #################################################################################
 
 """
-    function position!(P::ProjMPS2, psi::MPS, k::Int)::ProjMPS2
+    function position!(P::ProjMPS2, psi::MPS, pos::Int)::ProjMPS2
 
-Computes the left and right environments of `psi` at position `k`.
+Computes the left and right environments of `psi` at position `pos`.
 """
 function position!(P::ProjMPS2, psi::MPS, pos::Int)::ProjMPS2
     makeL!(P, psi, pos - 1)
@@ -167,9 +172,9 @@ end
 """
     function contract(P::ProjMPS2, v::ITensor)::ITensor
 
-Returns `v * proj_mps(P)`, the overlap of `v` with the penalty state ``|M\\rangle`` at the
-current position. `product` returns ``|M\\rangle\\langle M|v\\rangle`` instead, a tensor with
-the indices of `v`.
+Returns the overlap ``\\langle M|v\\rangle`` of the penalty state ``|M\\rangle`` with `v` at
+the current position. `product` returns ``|M\\rangle\\langle M|v\\rangle`` instead, a tensor
+with the indices of `v`.
 """
 contract(P::ProjMPS2, v::ITensor)::ITensor = v * proj_mps(P)
 
@@ -178,7 +183,9 @@ contract(P::ProjMPS2, v::ITensor)::ITensor = v * proj_mps(P)
 """
     function proj_mps(P::ProjMPS2)::ITensor
 
-Returns the projector of the `ProjMPS2` at the current position, computed once and stored.
+Returns ``\\langle M|`` at the current position: the tensors of the penalty state on the
+sites being updated, contracted with the environments. `contract` and `product` are built
+from it. It is computed once and stored.
 """
 function proj_mps(P::ProjMPS2)::ITensor
     isnothing(P.proj) && (P.proj = _proj_mps(P))
@@ -208,7 +215,8 @@ end
 """
     function product(P::ProjMPS2, v::ITensor)::ITensor
 
-Returns the projector onto the penalty state, at the current position, applied to `v`.
+Returns ``|M\\rangle\\langle M|v\\rangle``: the projector onto the penalty state
+``|M\\rangle``, at the current position, applied to `v`.
 """
 function product(P::ProjMPS2, v::ITensor)::ITensor
 
@@ -237,7 +245,7 @@ end
 """
     function (P::ProjMPS2)(v::ITensor)
 
-Returns the projector onto the penalty state, at the current position, applied to `v`.
+Returns `product(P, v)`, the projector onto the penalty state applied to `v`.
 """
 (P::ProjMPS2)(v::ITensor) = product(P, v)
 
