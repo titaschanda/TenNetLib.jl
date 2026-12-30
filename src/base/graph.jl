@@ -41,17 +41,19 @@ LFTNGraph{T}(nodes::Vector{T}) where T = LFTNGraph{T}(Set(nodes))
 #################################################################################
 
 """
-    function Base.copy(graph::LFTNGraph{T}) where T
+    function Base.copy(graph::LFTNGraph)
 
 Returns a copy of the `LFTNGraph`. Adding or removing nodes and edges in the copy does not
 change the original.
 """
-function Base.copy(graph::LFTNGraph{T}) where T
-    newedges = Dict{T, Set{T}}()
+function Base.copy(graph::LFTNGraph)
+    # Not `where T`: Documenter would also show the docstring of a method with a type
+    # parameter under the entries of the other one-argument methods of `copy`
+    newedges = empty(graph.edges)
     for (key, value) in graph.edges
         newedges[key] = Base.copy(value)
     end
-    return LFTNGraph{T}(Base.copy(graph.nodes), newedges)
+    return typeof(graph)(Base.copy(graph.nodes), newedges)
 end
 
 #################################################################################

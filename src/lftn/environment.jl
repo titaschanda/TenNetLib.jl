@@ -85,8 +85,7 @@ LFTNProjCouplingModel(psi::AbstractLFTN{T}, M::CouplingModel) where T =
 
 Returns a shallow copy of the `LFTNProjCouplingModel`. The copy shares the kept operator.
 """
-Base.copy(env::LFTNProjCouplingModel{T}) where T =
-    LFTNProjCouplingModel{T}(Base.copy(env.tensors), env.opcache)
+Base.copy(env::LFTNProjCouplingModel) = typeof(env)(Base.copy(env.tensors), env.opcache)
 
 #################################################################################
 
@@ -326,8 +325,8 @@ end
 
 Returns a shallow copy of the `LFTNProjPenalty`.
 """
-Base.copy(env::LFTNProjPenalty{T, S}) where {T, S} =
-    LFTNProjPenalty(Base.copy(env.PH), _LinkProj{LFTN{S}}[Base.copy(x) for x in env.projs],
+Base.copy(env::LFTNProjPenalty) =
+    LFTNProjPenalty(Base.copy(env.PH), eltype(env.projs)[Base.copy(x) for x in env.projs],
                     env.weight)
 
 #################################################################################

@@ -12,7 +12,7 @@ networks are listed in [Generating networks and graphs](../lftn/generators.md).
 LFTNGraph
 LFTNGraph{T}() where T
 LFTNGraph{T}(nodes::Set{T}) where T
-Base.copy(graph::LFTNGraph{T}) where T
+Base.copy(graph::LFTNGraph)
 Base.:(==)(graph1::LFTNGraph{T}, graph2::LFTNGraph{T}) where T
 ```
 
