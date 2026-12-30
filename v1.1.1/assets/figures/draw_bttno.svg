@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="290.0" height="149.0" viewBox="14.0 -136.0 290.0 149.0" font-family="serif">
+<rect x="14.0" y="-136.0" width="290.0" height="149.0" fill="white"/>
+<g stroke="black" stroke-width="1.6" stroke-linecap="round">
+<line x1="53.0" y1="-58.2" x2="88.4" y2="-116.4" class="link"/>
+<line x1="123.7" y1="-58.2" x2="88.4" y2="-116.4" class="link"/>
+<line x1="194.4" y1="-58.2" x2="229.7" y2="-116.4" class="link"/>
+<line x1="265.1" y1="-58.2" x2="229.7" y2="-116.4" class="link"/>
+<line x1="88.4" y1="-116.4" x2="229.7" y2="-116.4" class="link"/>
+<line x1="53.0" y1="-58.2" x2="35.3" y2="-8.3" class="leg" stroke-width="4.8"/>
+<line x1="53.0" y1="-58.2" x2="35.3" y2="-8.3" stroke="white" stroke-width="1.8"/>
+<line x1="53.0" y1="-58.2" x2="70.7" y2="-8.3" class="leg" stroke-width="4.8"/>
+<line x1="53.0" y1="-58.2" x2="70.7" y2="-8.3" stroke="white" stroke-width="1.8"/>
+<line x1="123.7" y1="-58.2" x2="106.0" y2="-8.3" class="leg" stroke-width="4.8"/>
+<line x1="123.7" y1="-58.2" x2="106.0" y2="-8.3" stroke="white" stroke-width="1.8"/>
+<line x1="123.7" y1="-58.2" x2="141.4" y2="-8.3" class="leg" stroke-width="4.8"/>
+<line x1="123.7" y1="-58.2" x2="141.4" y2="-8.3" stroke="white" stroke-width="1.8"/>
+<line x1="194.4" y1="-58.2" x2="176.7" y2="-8.3" class="leg" stroke-width="4.8"/>
+<line x1="194.4" y1="-58.2" x2="176.7" y2="-8.3" stroke="white" stroke-width="1.8"/>
+<line x1="194.4" y1="-58.2" x2="212.1" y2="-8.3" class="leg" stroke-width="4.8"/>
+<line x1="194.4" y1="-58.2" x2="212.1" y2="-8.3" stroke="white" stroke-width="1.8"/>
+<line x1="265.1" y1="-58.2" x2="247.4" y2="-8.3" class="leg" stroke-width="4.8"/>
+<line x1="265.1" y1="-58.2" x2="247.4" y2="-8.3" stroke="white" stroke-width="1.8"/>
+<line x1="265.1" y1="-58.2" x2="282.7" y2="-8.3" class="leg" stroke-width="4.8"/>
+<line x1="265.1" y1="-58.2" x2="282.7" y2="-8.3" stroke="white" stroke-width="1.8"/>
+</g>
+<text x="70.7" y="-84.0" font-size="9.4" text-anchor="middle" class="dim" font-family="sans-serif" fill="#555555" stroke="white" stroke-width="3.3" paint-order="stroke">5</text>
+<text x="106.0" y="-84.0" font-size="9.4" text-anchor="middle" class="dim" font-family="sans-serif" fill="#555555" stroke="white" stroke-width="3.3" paint-order="stroke">8</text>
+<text x="212.1" y="-84.0" font-size="9.4" text-anchor="middle" class="dim" font-family="sans-serif" fill="#555555" stroke="white" stroke-width="3.3" paint-order="stroke">8</text>
+<text x="247.4" y="-84.0" font-size="9.4" text-anchor="middle" class="dim" font-family="sans-serif" fill="#555555" stroke="white" stroke-width="3.3" paint-order="stroke">5</text>
+<text x="159.0" y="-113.2" font-size="9.4" text-anchor="middle" class="dim" font-family="sans-serif" fill="#555555" stroke="white" stroke-width="3.3" paint-order="stroke">5</text>
+<rect class="node" x="42.0" y="-69.2" width="22.0" height="22.0" rx="2.2" fill="#987CB0" stroke="black" stroke-width="1.2"/>
+<rect class="node" x="112.7" y="-69.2" width="22.0" height="22.0" rx="2.2" fill="#987CB0" stroke="black" stroke-width="1.2"/>
+<rect class="node" x="183.4" y="-69.2" width="22.0" height="22.0" rx="2.2" fill="#987CB0" stroke="black" stroke-width="1.2"/>
+<rect class="node" x="254.1" y="-69.2" width="22.0" height="22.0" rx="2.2" fill="#987CB0" stroke="black" stroke-width="1.2"/>
+<rect class="node" x="77.4" y="-127.4" width="22.0" height="22.0" rx="2.2" fill="#987CB0" stroke="black" stroke-width="1.2"/>
+<rect class="node" x="218.8" y="-127.4" width="22.0" height="22.0" rx="2.2" fill="#987CB0" stroke="black" stroke-width="1.2"/>
+<text x="106.0" y="5.5" font-size="13.2" text-anchor="middle" class="site">3</text>
+<text x="141.4" y="5.5" font-size="13.2" text-anchor="middle" class="site">4</text>
+<text x="35.3" y="5.5" font-size="13.2" text-anchor="middle" class="site">1</text>
+<text x="70.7" y="5.5" font-size="13.2" text-anchor="middle" class="site">2</text>
+<text x="176.7" y="5.5" font-size="13.2" text-anchor="middle" class="site">5</text>
+<text x="212.1" y="5.5" font-size="13.2" text-anchor="middle" class="site">6</text>
+<text x="247.4" y="5.5" font-size="13.2" text-anchor="middle" class="site">7</text>
+<text x="282.7" y="5.5" font-size="13.2" text-anchor="middle" class="site">8</text>
+</svg>
