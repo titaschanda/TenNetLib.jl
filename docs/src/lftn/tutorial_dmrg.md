@@ -28,14 +28,14 @@ let
         os += 0.5, "S-" => j, "S+" => j + 1
     end
 
-    psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+    psi0 = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
 
     H = BTTNO(os, psi0)
 
-    params = DMRGParams(; maxdim = [16, 32, 64],
+    params = DMRGParams(; maxdim = [32, 64, 128],
                         nsweeps = [5, 5, 5],
                         cutoff = 1e-12,
-                        noise = [1e-3, 1e-5, 1e-7],
+                        noise = [1e-3, 1e-5, 1e-5],
                         noisedecay = 2.0,
                         disable_noise_after = [4, 4, 3])
 
@@ -60,7 +60,7 @@ the same as for an MPS.
 `qn`, here $S^z = 0$ (see [Random networks](tutorial_networks.md#Random-networks)):
 
 ```julia
-psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+psi0 = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
 ```
 
 !!! warning "Initial bond dimension"
@@ -85,10 +85,10 @@ H = BTTNO(os, psi0)
 [MPS tutorial](../mps/tutorial_dmrg.md#The-parameters):
 
 ```julia
-params = DMRGParams(; maxdim = [16, 32, 64],
+params = DMRGParams(; maxdim = [32, 64, 128],
                     nsweeps = [5, 5, 5],
                     cutoff = 1e-12,
-                    noise = [1e-3, 1e-5, 1e-7],
+                    noise = [1e-3, 1e-5, 1e-5],
                     noisedecay = 2.0,
                     disable_noise_after = [4, 4, 3])
 ```
@@ -100,8 +100,10 @@ two nodes are then updated alternately. For the parameters, this means:
  - every stage that raises `maxdim` needs noise. Here every stage has noise, switched off
    before the end of the stage;
  - `noise` is the norm of the random tensors, relative to the tensors they pad. It differs
-   from the noise of MPS DMRG (see [Noise](../start/parameters.md#Noise));
- - `cutoff` truncates the links only during the expansion.
+   from the noise of MPS DMRG;
+ - `cutoff` truncates the links only during the expansion. There it also removes the new states
+   if the noise is too small, which is why the last stage still starts with a noise of `1e-5`
+   (see [Noise](../start/parameters.md#Noise)).
 
 [How the links grow during DMRG](advanced.md#How-the-links-grow-during-DMRG) describes the
 named arguments that set how many states the expansion adds. The subspace expansion is based

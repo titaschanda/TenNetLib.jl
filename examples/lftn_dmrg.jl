@@ -15,14 +15,14 @@ let
         os += 0.5, "S-" => j, "S+" => j + 1
     end
 
-    psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+    psi0 = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
 
     H = BTTNO(os, psi0)
 
-    params = DMRGParams(; maxdim = [16, 32, 64],
+    params = DMRGParams(; maxdim = [32, 64, 128],
                         nsweeps = [5, 5, 5],
                         cutoff = 1e-12,
-                        noise = [1e-3, 1e-5, 1e-7],
+                        noise = [1e-3, 1e-5, 1e-5],
                         noisedecay = 2.0,
                         disable_noise_after = [4, 4, 3])
 

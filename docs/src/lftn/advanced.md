@@ -176,7 +176,7 @@ The product is computed by
 returns a new network:
 
 ```julia
-psi = random_bttn(sites; linkdims = 16, qn = QN("Sz", 0))
+psi = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
 
 H = BTTNO(os, psi)
 
@@ -205,7 +205,7 @@ The code uses a fork with two arms of 16 sites, for the 32 sites of the chain:
 
 ```julia
 graph, site_to_node = fork_graph([16, 16])
-psi_fork = random_lftn(sites, graph, site_to_node; linkdims = 16, qn = QN("Sz", 0))
+psi_fork = random_lftn(sites, graph, site_to_node; linkdims = 32, qn = QN("Sz", 0))
 
 H_fork = LFTNO(os, psi_fork)
 

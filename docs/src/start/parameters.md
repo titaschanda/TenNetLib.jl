@@ -60,8 +60,8 @@ It is set per stage in `DMRGParams`:
    Any value below `1` leaves it on.
 
 The last sweeps of a calculation must run without noise, since the noise changes the state. A
-common choice switches the noise off one sweep before the end of each stage, and runs the last
-stage without noise:
+common choice for two-site DMRG switches the noise off one sweep before the end of each stage,
+and runs the last stage without noise:
 
 ```julia
 params = DMRGParams(; maxdim = [32, 64, 128],
@@ -81,8 +81,11 @@ values differ:
  - **Loop-free network**: the subspace expansion pads the two tensors of a link with random
    tensors. The noise is the norm of each random tensor, relative to the tensor it pads. The
    links grow only while the noise is on, so every stage that raises `maxdim` needs noise. The
-   named arguments `expand_dim` and `max_expand_dim` set how many states the expansion adds.
-   `expand_numiter` sets the number of alternate updates of the two nodes of the link. See
+   added states carry only a small weight, which the truncation with `cutoff` can remove right
+   away: with `cutoff = 1e-12`, a noise of `1e-7` lets no link grow, while a noise of `1e-5`
+   does. The named arguments `expand_dim` and `max_expand_dim` set how many states the
+   expansion adds. `expand_numiter` sets the number of alternate updates of the two nodes of
+   the link. See
    [how the links grow during DMRG](../lftn/advanced.md#How-the-links-grow-during-DMRG).
 
 ## Ending a stage early

@@ -160,7 +160,7 @@ other graph. Both are built from the same `OpStrings`. They take their structure
 network or from a graph (see [building networks](../lftn/tutorial_networks.md)):
 
 ```julia
-tree = random_bttn(sites; linkdims = 16, qn = QN("Sz", 0))
+tree = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
 H = BTTNO(os, tree)
 
 graph, site_to_node = fork_graph([N ÷ 2, N ÷ 2])  # two arms of N/2 sites

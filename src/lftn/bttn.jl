@@ -292,7 +292,7 @@ of 2.
 
 #### Example:
     sites = siteinds("S=1/2", 16; conserve_qns = true)
-    psi = random_bttn(sites; linkdims = 16, qn = QN("Sz", 0))
+    psi = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
 """
 function random_bttn(sites::Vector{Index{T}}; linkdims::Int, qn::QN = QN(),
                      numclean::Int = 100)::BTTN{T} where T

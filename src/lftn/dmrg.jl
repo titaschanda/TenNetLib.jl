@@ -154,7 +154,7 @@ The links grow only while the noise is on, by subspace expansion, so a stage tha
 
 #### Example:
     sites = siteinds("S=1/2", N; conserve_qns = true)
-    psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+    psi0 = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
     H = BTTNO(os, psi0)
 
     # noise in every stage: the links grow only with noise

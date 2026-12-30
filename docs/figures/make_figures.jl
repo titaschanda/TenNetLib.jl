@@ -308,11 +308,11 @@ function make_drawing(name::String, drawing::NetworkDrawing)
     println("  ", name, ".svg")
 end
 
-# The network of the examples in howto/lftn.md: a fork with QNs, then its center moved
+# The network of the examples in lftn/howto.md: a fork with QNs, then its center moved
 function draw_fork_figures()
     Random.seed!(1234)
     s = siteinds("S=1/2", 12; conserve_qns = true)
-    phi = random_lftn(s, fork_graph([4, 4, 4])...; linkdims = 8, qn = QN("Sz", 0))
+    phi = random_lftn(s, fork_graph([4, 4, 4])...; linkdims = 32, qn = QN("Sz", 0))
     make_drawing("draw_fork", draw_network(phi; scale = DRAWSCALE))
     orthogonalize!(phi, (3, 3); cutoff = 0.0)
     make_drawing("draw_fork_moved", draw_network(phi; scale = DRAWSCALE))

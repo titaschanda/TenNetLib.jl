@@ -76,7 +76,7 @@ graph allows. The links and legs never cross.
 #### Example:
     sites = siteinds("S=1/2", 12; conserve_qns = true)
     graph, site_to_node = fork_graph([4, 4, 4])
-    psi = random_lftn(sites, graph, site_to_node; linkdims = 8, qn = QN("Sz", 0))
+    psi = random_lftn(sites, graph, site_to_node; linkdims = 32, qn = QN("Sz", 0))
 
     draw_network(psi)
 

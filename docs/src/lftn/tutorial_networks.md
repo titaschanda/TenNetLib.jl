@@ -181,9 +181,9 @@ N = 16
 sites = siteinds("S=1/2", N; conserve_qns = true)
 
 graph, site_to_node = fork_graph([8, 8])
-psi_fork = random_lftn(sites, graph, site_to_node; linkdims = 8, qn = QN("Sz", 0))
+psi_fork = random_lftn(sites, graph, site_to_node; linkdims = 32, qn = QN("Sz", 0))
 
-psi_tree = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+psi_tree = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
 ```
 
 ITensors stores $2S^z$ in the `QN`, so `QN("Sz", 0)` is the sector $S^z = 0$ and

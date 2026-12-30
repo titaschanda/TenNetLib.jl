@@ -21,7 +21,7 @@ sites (see [Fork tensor networks](tutorial_networks.md#Fork-tensor-networks)):
 
 ```julia
 graph, site_to_node = fork_graph([16, 16])
-phi0 = random_lftn(sites, graph, site_to_node; linkdims = 8, qn = QN("Sz", 0))
+phi0 = random_lftn(sites, graph, site_to_node; linkdims = 32, qn = QN("Sz", 0))
 
 Hf = LFTNO(os, phi0)
 
@@ -55,7 +55,7 @@ it as often as you like. [`getpsi`](@ref getpsi(::StateEnvs)) returns a copy of 
 sysenv = StateEnvs(psi0, H)
 dmrg!(sysenv, params)
 
-params1 = DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12)
+params1 = DMRGParams(; maxdim = [128], nsweeps = [4], cutoff = 1e-12)
 dmrg!(sysenv, params1)
 
 psi = getpsi(sysenv)
@@ -80,7 +80,7 @@ Run DMRG at a small bond dimension, expand, and run DMRG again at the final bond
 sysenv = StateEnvs(psi0, H)
 
 # DMRG at a small bond dimension
-params_small = DMRGParams(; maxdim = [16, 32],
+params_small = DMRGParams(; maxdim = [32, 64],
                           nsweeps = [5, 5],
                           cutoff = 1e-12,
                           noise = [1e-3, 1e-5],
@@ -89,11 +89,11 @@ params_small = DMRGParams(; maxdim = [16, 32],
 
 dmrg!(sysenv, params_small)
 
-# Global Subspace Expansion: at most about 16 new states on each link
-krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 16)
+# Global Subspace Expansion: at most about 32 new states on each link
+krylov_extend!(sysenv; extension_applyH_maxdim = 128, extension_maxdim = 32)
 
 # DMRG at the final bond dimension
-params_final = DMRGParams(; maxdim = [64],
+params_final = DMRGParams(; maxdim = [128],
                           nsweeps = [5],
                           cutoff = 1e-12,
                           noise = [1e-5],
@@ -104,7 +104,7 @@ dmrg!(sysenv, params_final)
 psi = getpsi(sysenv)
 ```
 
-The last stage still has noise. The expansion added at most about 16 states to each link, and
+The last stage still has noise. The expansion added at most about 32 states to each link, and
 the links grow further, up to `maxdim`, only by the subspace expansion of the sweeps.
 
 !!! warning "Set extension_maxdim"
@@ -118,7 +118,7 @@ instance, a network of small bond dimension for single-site TDVP:
 
 ```julia
 phi = copy(psi)
-krylov_extend!(phi, H; extension_applyH_maxdim = 64, extension_maxdim = 16)
+krylov_extend!(phi, H; extension_applyH_maxdim = 128, extension_maxdim = 32)
 ```
 
 With a `CouplingModel`, the expansion builds an operator from the terms. The environment of a
@@ -140,7 +140,7 @@ recomputes the environments:
 sysenv = StateEnvs(psi0, Hs[1])
 dmrg!(sysenv, params)  # full DMRG for the first value
 
-params_follow = DMRGParams(; maxdim = [64], nsweeps = [4], cutoff = 1e-12)
+params_follow = DMRGParams(; maxdim = [128], nsweeps = [4], cutoff = 1e-12)
 for Hp in Hs[2 : end]
     updateH!(sysenv, Hp)
     dmrg!(sysenv, params_follow)  # a few sweeps from the previous ground state
@@ -210,7 +210,7 @@ end
 
 append!(gates, reverse(gates))  # forward and backward: second order
 
-psi_t = apply(gates, psi; maxdim = 64, cutoff = 1e-12)
+psi_t = apply(gates, psi; maxdim = 128, cutoff = 1e-12)
 ```
 
 [`apply`](@ref ITensors.product(::ITensor, ::AbstractLFTN)) applies a gate or a list of gates
@@ -330,10 +330,10 @@ not normalized. Here `psi1` is the excited state of
 [Finding excited states](#Finding-excited-states):
 
 ```julia
-phi = psi + psi1                                       # cutoff = Float64_threshold()
-phi = +(psi, 0.5 * psi1; maxdim = 64, cutoff = 1e-12)  # truncated
-phi = -(psi, psi1; maxdim = 64, cutoff = 1e-12)
-add!(phi, psi1; maxdim = 64, cutoff = 1e-12)           # in place: phi = phi + psi1
+phi = psi + psi1  # cutoff = Float64_threshold()
+phi = +(psi, 0.5 * psi1; maxdim = 128, cutoff = 1e-12)  # truncated
+phi = -(psi, psi1; maxdim = 128, cutoff = 1e-12)
+add!(phi, psi1; maxdim = 128, cutoff = 1e-12)  # in place: phi = phi + psi1
 normalize!(phi)
 ```
 
@@ -351,7 +351,7 @@ draw a small fork network with QNs:
 s = siteinds("S=1/2", 12; conserve_qns = true)
 
 graph_fork, site_to_node_fork = fork_graph([4, 4, 4])
-phi = random_lftn(s, graph_fork, site_to_node_fork; linkdims = 8, qn = QN("Sz", 0))
+phi = random_lftn(s, graph_fork, site_to_node_fork; linkdims = 32, qn = QN("Sz", 0))
 
 draw_network(phi)
 ```
@@ -481,7 +481,7 @@ let
     params = DMRGParams(; maxdim = [32, 64, 128],
                         nsweeps = [5, 5, 5],
                         cutoff = 1e-12,
-                        noise = [1e-3, 1e-5, 1e-7],
+                        noise = [1e-3, 1e-5, 1e-5],
                         noisedecay = 2.0,
                         disable_noise_after = [4, 4, 3])
 

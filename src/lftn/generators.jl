@@ -363,7 +363,7 @@ sector `qn`. The graph and the map `site_to_node` come from a graph function, su
     sites = siteinds("Electron", 12; conserve_qns = true)
 
     qn = QN(("Nf", 12, -1), ("Sz", 0))
-    psi = random_lftn(sites, graph, site_to_node; linkdims = 16, qn = qn)
+    psi = random_lftn(sites, graph, site_to_node; linkdims = 32, qn = qn)
 """
 function random_lftn(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                      site_to_node::Dict{Int, LFTNNode};

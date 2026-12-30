@@ -136,7 +136,7 @@ become far slower or run out of memory.
     sysenv = StateEnvs(psi0, H)
 
     # DMRG at a small bond dimension
-    params_small = DMRGParams(; maxdim = [16, 32],
+    params_small = DMRGParams(; maxdim = [32, 64],
                               nsweeps = [4, 4],
                               cutoff = 1e-12,
                               noise = [1e-3, 1e-5],
@@ -144,11 +144,11 @@ become far slower or run out of memory.
 
     dmrg!(sysenv, params_small)
 
-    # about 16 more states on each link
-    krylov_extend!(sysenv; extension_applyH_maxdim = 32, extension_maxdim = 16)
+    # about 32 more states on each link
+    krylov_extend!(sysenv; extension_applyH_maxdim = 64, extension_maxdim = 32)
 
     # DMRG at the final bond dimension
-    params_final = DMRGParams(; maxdim = [64],
+    params_final = DMRGParams(; maxdim = [128],
                               nsweeps = [4],
                               cutoff = 1e-12,
                               noise = [1e-5],

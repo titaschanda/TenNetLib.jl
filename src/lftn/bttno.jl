@@ -38,7 +38,7 @@ term must have zero flux.
 #### Example:
     # os: the Heisenberg chain of 16 sites, as an OpStrings
     sites = siteinds("S=1/2", 16; conserve_qns = true)
-    psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
+    psi0 = random_bttn(sites; linkdims = 32, qn = QN("Sz", 0))
     H = BTTNO(os, psi0)
 
     energy, psi = dmrg1(psi0, H, params)
