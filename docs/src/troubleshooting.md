@@ -33,15 +33,8 @@ single-site DMRG of an MPS (`dmrg1`, see
 network and for single-site iDMRG (`idmrg1`). `dmrg!` and `idmrg!` give this warning for a
 stage that raises `maxdim` without noise. Give noise to every stage that raises `maxdim`.
 
-For a loop-free network, also start from links of dimension at least 2 (`linkdims` of
-`random_bttn` and `random_lftn`). The sweeps cannot make a link larger than the product of the
-dimensions of the other legs of either of its two tensors. The links of a node without sites,
-as in a binary tree, therefore stay at dimension 1 if they all have dimension 1.
-`krylov_extend!` can enlarge them.
-
-With QNs, `random_bttn` and `random_lftn` can give links smaller than `linkdims`: a link
-carries only the symmetry sectors that the sites on each side of it can form. `linkdims = 2`
-can then give links of dimension 1, so ask for `linkdims` of 4 or more.
+For a loop-free network, the links of the initial network must also be able to grow (see
+[a node whose links cannot grow](#A-node-whose-links-cannot-grow)).
 
 ### Unknown option
 
@@ -406,6 +399,23 @@ They may have no other index, except the one tagged `"QN"`.
 A node with only two legs, links and sites counted together, only passes a link on. Its tensor
 adds cost but no structure, and it can stop the bonds from growing. Remove it from the graph,
 or give it a site.
+
+### A node whose links cannot grow
+
+```text
+`...()`: Nodes [...] have no sites and only links of dimension 1, which the sweeps cannot enlarge.
+```
+
+`random_bttn` and `random_lftn` give this warning. The sweeps cannot make a link larger than
+the product of the dimensions of the other legs of either of its two tensors. At a node
+without sites, such as the nodes above the lowest layer of a binary tree, those other legs are
+links. If they all have dimension 1, none of them can grow. This happens with `linkdims = 1`
+and, with QNs, usually with `linkdims = 2`: each link then keeps at most two symmetry sectors,
+and at a node without sites the symmetry may allow only one combination of them. Make a new
+network with a large `linkdims`, such as 32 or 64, or enlarge the links by
+[the Global Subspace Expansion](lftn/howto.md#Leaving-a-local-minimum-with-the-Global-Subspace-Expansion)
+(`krylov_extend!`). In a symmetry sector with a single state, such as all spins up, the warning
+is harmless: no link can be larger.
 
 ### Invalid cutoff for splitting a gate
 

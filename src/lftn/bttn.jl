@@ -280,7 +280,8 @@ of 2.
  - `linkdims::Int` (required): Initial bond dimension, the largest one. A link has fewer
    states if the sites on its side away from the orthogonality center form fewer. With QNs,
    the sites on both sides limit it, and it keeps only the symmetry sectors that they can
-   form.
+   form. A warning is given if a node without sites has only links of dimension 1, which
+   the sweeps cannot enlarge. With QNs, start from a large value, such as 32 or 64.
  - `qn::QN = QN()`: The symmetry sector of the network (only with QNs).
  - `numclean::Int = 100`: Number of passes that bring the bond dimensions of a QN-conserving
    network close to `linkdims`. Not used without QNs.
@@ -301,6 +302,7 @@ function random_bttn(sites::Vector{Index{T}}; linkdims::Int, qn::QN = QN(),
     psi = BTTN(sites, graph, tensors, LFTNNode())
     orthogonalize!(psi, center_node; full = true, normalize = true, cutoff = 0.0,
                    maxdim = linkdims)
+    _warn_frozen_nodes("random_bttn", psi)
     return psi
 end
 

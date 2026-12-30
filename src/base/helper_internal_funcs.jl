@@ -124,17 +124,45 @@ end
 
 #################################################################################
 
+# The distance between the QNs `a` and `b`: the sum of the absolute differences of their
+# values, each the shorter way round for a quantum number with a modulus (e.g., a parity)
+function _qn_distance(a::QN, b::QN)::Int
+    d = a - b
+    dist = 0
+    for nn = 1 : length(d)
+        m = abs(ITensors.modulus(d[nn]))
+        # A quantum number not in use has modulus 0
+        m == 0 && continue
+        v = ITensors.val(d[nn])
+        dist += m == 1 ? abs(v) : min(mod(v, m), m - mod(v, m))
+    end
+    return dist
+end
+
+#################################################################################
+
 # Shrinks the QN blocks in proportion to their dimensions, so that their total dimension is
 # at most `maxdim`. Each kept block keeps at least one state. With more blocks than `maxdim`,
 # only `maxdim` blocks are kept, with one state each: the block with the QN `keep`, if it is
-# given and present, and the largest others.
+# given and present, and the largest others. Among blocks of the same dimension, those
+# nearest to `keep` are kept, and among those at the same distance, random ones. The links of
+# a random network then keep the blocks near their reference sectors, which fit together at
+# every node. Kept in their stored order instead, the blocks of every link would lie toward
+# one end of its charges, and those of neighboring links might not fit together.
 function _cap_blockdims(blocks::QNBlocks, maxdim::Int,
                         keep::Union{Nothing, QN} = nothing)::QNBlocks
     blockdims = Int[x.second for x in blocks]
     total = sum(blockdims; init = 0)
     total <= maxdim && return blocks
     if length(blocks) > maxdim
-        order = sortperm(blockdims; rev = true)
+        if isnothing(keep)
+            order = sortperm(blockdims; rev = true)
+        else
+            r = rand(length(blocks))
+            order = sortperm(1 : length(blocks);
+                             by = ii -> (-blockdims[ii], _qn_distance(blocks[ii].first, keep),
+                                         r[ii]))
+        end
         kref = isnothing(keep) ? nothing : findfirst(x -> x.first == keep, blocks)
         !isnothing(kref) && (order = [kref; filter(!=(kref), order)])
         return QNBlocks([blocks[ii].first => 1 for ii in sort(order[1 : maxdim])])

@@ -490,11 +490,7 @@ end
 ```
 
 In `QN(("Nf", N, -1), ("Sz", 0))`, the `-1` marks `"Nf"` as a fermionic quantum number, as in
-the QNs of the `"Electron"` sites of ITensors. `("Sz", 0)` is the sector $S^z = 0$. With these
-QNs, a small `linkdims` often gives a node without sites whose links all have dimension 1.
-The sweeps cannot enlarge such links (see
-[the initial state](tutorial_dmrg.md#The-initial-state) of the DMRG tutorial).
-`linkdims = 32` makes this less likely.
+the QNs of the `"Electron"` sites of ITensors. `("Sz", 0)` is the sector $S^z = 0$.
 
 The Jordan-Wigner strings follow the numbering of the sites, not the structure of the network.
 Sites 16 and 17, for example, are neighbors in the numbering and need no string between them,

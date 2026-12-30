@@ -64,17 +64,11 @@ psi0 = random_bttn(sites; linkdims = 8, qn = QN("Sz", 0))
 ```
 
 !!! warning "Initial bond dimension"
-    Start from a network whose links have dimension at least 2. The sweeps cannot make a link
-    larger than the product of the dimensions of the other legs of either of its two tensors.
     A binary tree has nodes without sites. If all the links of such a node have dimension 1,
-    they therefore stay at dimension 1. The
-    [Global Subspace Expansion](howto.md#Leaving-a-local-minimum-with-the-Global-Subspace-Expansion)
-    can enlarge them.
-
-    With QNs, `random_bttn` can give links of dimension 1 even for a larger `linkdims`, and
-    does so more often for a small one. Check the bond dimensions of the initial network,
-    e.g., with [`draw_network`](howto.md#Drawing-a-network). If a node without sites has only
-    links of dimension 1, make a new network.
+    the sweeps cannot enlarge them. With QNs, a small `linkdims` such as 2 usually leaves such
+    a node, and `random_bttn` then warns about it (see
+    [a node whose links cannot grow](../troubleshooting.md#A-node-whose-links-cannot-grow)).
+    Start from a large `linkdims`, such as 32 or 64.
 
 ### The Hamiltonian
 

@@ -1,20 +1,47 @@
 
 #################################################################################
 
+# A random index `ii` of `weights`, drawn with a probability proportional to `weights[ii]`
+function _random_index(weights::Vector{Float64})::Int
+    r = rand() * sum(weights)
+    for ii = 1 : length(weights)
+        r -= weights[ii]
+        r < 0.0 && return ii
+    end
+    # Only through rounding errors
+    return length(weights)
+end
+
+#################################################################################
+
 # A reference symmetry sector for every link, consistent at every node. From `center_node`
 # to the leaves, each node splits its target charge among its legs (its sites and the links
-# to its children), one random leg at a time, such that the rest stays reachable. The target
-# charge is `qn` at the center, and elsewhere the charge chosen for the link to the parent.
-# The link indices, built from the leaves with all their sectors, already hold the charges
-# that each subtree can form. So only the legs of one node are combined at a time, as in the
-# construction of the links. Returns, for each link, its child node and the charge of the
-# subtree below the link.
+# to its children), one leg at a time, such that the rest stays reachable. The target charge
+# is `qn` at the center, and elsewhere the charge chosen for the link to the parent. The
+# link indices, built from the leaves with all their sectors, already hold the charges that
+# each subtree can form, and the number of states of each. So only the legs of one node are
+# combined at a time, as in the construction of the links. Returns, for each link, its child
+# node and the charge of the subtree below the link.
+#
+# A charge is drawn with the probability that a random state of the legs has it: in
+# proportion to the number of states of the leg with this charge, times that of the other
+# legs with the rest of the target. Drawn uniformly, it would often be a rare charge with few
+# states, e.g., a subtree full of fermions, and the reduced links would keep fewer states.
 function _reference_charges(fname::String, graph::LFTNGraph{LFTNNode},
                             inds::Dict{LFTNNode, Vector{Index{QNBlocks}}},
                             center_node::LFTNNode, qn::QN)::Dict{LFTNLink, Tuple{LFTNNode, QN}}
     # The charge that an index puts on its node, for each block
     contrib(i::Index, q::QN) = dir(i) == ITensors.Out ? q : QN() - q
     charges(i::Index) = QN[contrib(i, b.first) for b in space(i)]
+    # The number of states of an index for each charge that it puts on its node
+    function numstates(i::Index)::Dict{QN, Int}
+        counts = Dict{QN, Int}()
+        for b in space(i)
+            q = contrib(i, b.first)
+            counts[q] = get(counts, q, 0) + b.second
+        end
+        return counts
+    end
 
     target = Dict{LFTNNode, QN}(center_node => qn)
     refs = Dict{LFTNLink, Tuple{LFTNNode, QN}}()
@@ -26,19 +53,23 @@ function _reference_charges(fname::String, graph::LFTNGraph{LFTNNode},
         for jj = 1 : length(legs)
             leg = legs[jj]
             if jj == length(legs)
-                options = filter(==(T), charges(leg))
+                options = filter(==(T), unique(charges(leg)))
+                weights = ones(length(options))
             else
                 rest = legs[jj + 1 : end]
                 # A combiner of the indices `rest` puts on its node, with its combined index,
                 # the sums of the charges of `rest`
-                restcharges = Set(length(rest) == 1 ? charges(rest[1]) :
-                                  charges(combinedind(combiner(rest...))))
-                options = filter(x -> (T - x) in restcharges, charges(leg))
+                reststates = numstates(length(rest) == 1 ? rest[1] :
+                                       combinedind(combiner(rest...)))
+                legstates = numstates(leg)
+                options = filter(x -> haskey(reststates, T - x), unique(charges(leg)))
+                # In floating point, as the product may not fit in an `Int`
+                weights = Float64[Float64(legstates[x]) * reststates[T - x] for x in options]
             end
             if isempty(options)
                 error("`$fname()`: No QN sector of the links fits at node $node !!")
             end
-            c = rand(unique(options))
+            c = options[_random_index(weights)]
             T = T - c
             for x in graph[node]
                 if x != parent && leg in inds[x]
@@ -282,6 +313,22 @@ end
 
 #################################################################################
 
+# Warns about the nodes without sites whose links all have dimension 1. No sweep can enlarge
+# these links: a link cannot be larger than the product of the dimensions of the other legs
+# of either of its two tensors.
+function _warn_frozen_nodes(fname::String, psi::AbstractLFTN)::Nothing
+    frozen = sort([node for node in psi.graph.nodes
+                   if isempty(get(psi.nodesites, node, Int[])) &&
+                      all(x -> dim(linkind(psi, node, x)) == 1, psi.graph[node])])
+    if !isempty(frozen)
+        @warn "`$fname()`: Nodes $frozen have no sites and only links of dimension 1, which " *
+              "the sweeps cannot enlarge."
+    end
+    return nothing
+end
+
+#################################################################################
+
 """
     function random_lftn(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
                          site_to_node::Dict{Int, LFTNNode};
@@ -301,7 +348,8 @@ sector `qn`. The graph and the map `site_to_node` come from a graph function, su
  - `linkdims::Int` (required): Initial bond dimension, the largest one. A link has fewer
    states if the sites on its side away from the orthogonality center form fewer. With QNs,
    the sites on both sides limit it, and it keeps only the symmetry sectors that they can
-   form.
+   form. A warning is given if a node without sites has only links of dimension 1, which
+   the sweeps cannot enlarge. With QNs, start from a large value, such as 32 or 64.
  - `qn::QN = QN()`: The symmetry sector of the network (only with QNs).
  - `numclean::Int = 100`: Number of passes that bring the bond dimensions of a QN-conserving
    network close to `linkdims`. Not used without QNs.
@@ -325,6 +373,7 @@ function random_lftn(sites::Vector{Index{T}}, graph::LFTNGraph{LFTNNode},
     psi = LFTN(sites, graph, tensors, LFTNNode())
     orthogonalize!(psi, center_node; full = true, normalize = true, cutoff = 0.0,
                    maxdim = linkdims)
+    _warn_frozen_nodes("random_lftn", psi)
     return psi
 end
 
