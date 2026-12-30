@@ -48,6 +48,13 @@
    before passing it on, and the pages of infinite MPS show the high-level functions (`vumps`,
    `idmrg1`, `idmrg2`) before the ones that take a `UnitCellEnvs`.
 
+### Tests
+
+ - The test of `enlarge_cell` compares VUMPS on the enlarged cell with VUMPS on the original
+   cell, both with the parallel update, under which the enlarged cell repeats the iterations of
+   the original one. Before, it required the energy not to rise in the first two iterations of
+   the sequential update, which VUMPS does not guarantee, and it failed on some machines.
+
 ## v1.1.0
 
 ### Changes in behavior

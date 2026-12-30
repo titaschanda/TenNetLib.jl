@@ -263,11 +263,15 @@ heis3() = unitcell_siteinds(siteinds("S=1/2", 3; conserve_qns = true), ["Up", "U
         @test inner(psik, enlarge_cell(psi, k)) ≈ 1 atol = 1e-10   # two copies
         phi1, phik = make_finite_mps(psi, 7), make_finite_mps(psik, 7)
         @test measure(phik, [o => 2, o => 7]) ≈ measure(phi1, [o => 2, o => 7]) atol = 1e-12
-        # the algorithms run on the large cell
-        sysenv = UnitCellEnvs(psik, Hk)
+        # the algorithms run on the large cell. With the parallel update, all the sites see
+        # the same environments, so VUMPS repeats the iterations of the original cell (the
+        # sequential update need not lower the energy in its first iterations)
+        sysenv, small = UnitCellEnvs(psik, Hk), UnitCellEnvs(psi, H)
         @test sysenv.energy / n ≈ inner(psi, H, psi) atol = 1e-10
-        noerr(() -> vumps!(sysenv, VUMPSParams(; maxdim = 8, niter = 4); quiet...))
-        @test sysenv.energy / n <= inner(psi, H, psi) + 1e-8
+        params = VUMPSParams(; maxdim = 8, niter = 4)
+        noerr(() -> vumps!(sysenv, params; update = "parallel", quiet...))
+        noerr(() -> vumps!(small, params; update = "parallel", quiet...))
+        @test sysenv.energy / n ≈ small.energy / L atol = 1e-7
         e, _ = noerr(() -> idmrg2(psik, Hk, DMRGParams(; maxdim = [8], nsweeps = [2]); quiet...))
         @test e <= inner(psi, H, psi) + 1e-6
         @test enlarge_cell(psi, 1).AL[1] == psi.AL[1]
