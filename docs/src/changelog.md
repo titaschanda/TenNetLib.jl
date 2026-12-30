@@ -33,7 +33,7 @@
    of their own, as iDMRG has no time step. Before, the call failed with a `MethodError`, or
    with "Unknown option `time_step`" when a time step was given.
  - The warning of `vumps!` about a stage that converged with a large two-site gradient reads
-   "... two-site gradient ... >= `galerkin_tol` = ...", as the test is. Before, it read
+   "... two-site gradient ... >= `galerkin_tol` = ...", which matches the test. Before, it read
    "> tolerance" and did not give the tolerance.
 
 ### Documentation
