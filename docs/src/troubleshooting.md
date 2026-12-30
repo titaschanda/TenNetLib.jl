@@ -421,6 +421,20 @@ network with a large `linkdims`, such as 32 or 64, or enlarge the links by
 (`krylov_extend!`). In a symmetry sector with a single state, such as all spins up, the warning
 is harmless: no link can be larger.
 
+### Options of the subspace expansion
+
+```text
+`fullsweep!()`: `noise` needs `expand_dim > 0` !!
+`fullsweep!()`: `expand_numiter=...` cannot be less than 2 for `expand_dim=...` !!
+```
+
+While the noise is on, the sweeps of a loop-free network enlarge the links by subspace
+expansion, set by `expand_dim`, `max_expand_dim` and `expand_numiter` (see
+[how the links grow during DMRG](lftn/advanced.md#How-the-links-grow-during-DMRG)). Noise
+therefore needs `expand_dim > 0`, and an expansion needs at least two alternate updates of the
+two nodes of a link. For the first message, leave out `expand_dim`, whose default is `20` when
+the noise is on, or give a positive value. For the second, set `expand_numiter` to 2 or more.
+
 ### Invalid cutoff for splitting a gate
 
 ```text

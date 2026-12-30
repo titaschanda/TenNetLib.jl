@@ -14,6 +14,10 @@ Use it before TDVP, whose sweeps cannot grow the links, or to leave a local mini
 The main options are `extension_applyH_maxdim`, the bond dimension of the Krylov vectors, and
 `extension_maxdim`, the largest number of states added to each link.
 
+With QNs, measure a copy of `psi` right after the expansion. Moving the orthogonality center
+of `psi`, as `measure` does, drops the added states in the symmetry sectors that have no
+weight yet.
+
 !!! warning "Bond dimension"
     Without `extension_maxdim`, a link can grow by up to about
     `extension_krylovdim * extension_applyH_maxdim` states. The cost of an update grows as

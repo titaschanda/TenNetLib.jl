@@ -590,6 +590,10 @@ to leave a local minimum of DMRG. The main options are `extension_applyH_maxdim`
 dimension of the Krylov vectors, and `extension_maxdim`, the largest number of states added
 to each bond.
 
+With QNs, measure a copy of `psi` right after the expansion. Moving the orthogonality center
+of `psi`, as `measure` does, drops the added states in the symmetry sectors that have no
+weight yet.
+
 #### Arguments:
  - `psi::MPS`: The state. Modified.
  - `H`: The Hamiltonian: an `MPO`, a `Vector{MPO}`, a `CouplingModel`, or any environment

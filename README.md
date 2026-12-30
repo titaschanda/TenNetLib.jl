@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/logo-dark.png">
-    <img alt="TenNetLib.jl" src="docs/src/assets/logo.png" width="340">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/titaschanda/TenNetLib.jl/main/docs/src/assets/logo-dark.png">
+    <img alt="TenNetLib.jl" src="https://raw.githubusercontent.com/titaschanda/TenNetLib.jl/main/docs/src/assets/logo.png" width="340">
   </picture>
 </p>
 
@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml?query=branch%3Amain"><img alt="Build status" src="https://github.com/titaschanda/TenNetLib.jl/actions/workflows/CI.yml/badge.svg?branch=main"></a>
   <a href="https://titaschanda.github.io/TenNetLib.jl/dev/"><img alt="Documentation" src="https://img.shields.io/badge/docs-dev-blue.svg"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/titaschanda/TenNetLib.jl"></a>
+  <a href="https://github.com/titaschanda/TenNetLib.jl/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/titaschanda/TenNetLib.jl"></a>
 </p>
 
 Tensor network algorithms for quantum many-body problems in Julia. TenNetLib.jl works with
