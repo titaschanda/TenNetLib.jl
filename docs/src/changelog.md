@@ -1,5 +1,53 @@
 # Changelog
 
+## v1.1.1
+
+### Changes in behavior
+
+ - `measure` of an operator on every site, `measure(psi, opstr; sites)` or
+   `measure(circuit, phi, opstr; sites)`, rejects named arguments other than `sites`. Before,
+   a misspelled `site = 3` was ignored, and the values of every site were returned.
+
+### Fixes
+
+ - [`random_bttn`](@ref) and [`random_lftn`](@ref) with QNs leave far fewer nodes whose links
+   cannot grow. When a link had more symmetry sectors than `linkdims`, it kept, among sectors
+   of equal dimension, the first ones in the order of their charges. The sectors kept by
+   neighboring links then often did not fit together, and a node without sites could be left
+   with links of dimension 1 only, which the sweeps cannot enlarge. For the Hubbard chain of 32
+   sites at half filling with `linkdims = 8`, most networks had such a node, and DMRG stayed
+   far above the ground state. Among sectors of equal dimension, a link now keeps those
+   nearest to a reference sector, drawn with the probability that a random state has it, and
+   breaks ties at random. For a given seed, the networks differ from before. Both functions
+   now warn about a node whose links cannot grow. A binary tree with QNs and `linkdims = 2`
+   still usually has one: start from a large `linkdims`, such as 32 or 64.
+ - `tdvpsweep!` of an MPS, a loop-free network or a Clifford-augmented MPS rejects a nonzero
+   `noise` with an error of its own. Before, the error came from a function that it calls and
+   named `reverse_step` or `time_step`, options that `tdvpsweep!` sets itself.
+ - `entanglement_entropy` no longer warns that a normalized state with many Schmidt states
+   does not have unit norm. The weights of a bond add up to 1 only up to rounding errors that
+   grow with their number, so the warning now allows a difference of `10 * Float64_threshold()`
+   times the number of weights, at most `1e-10`. Before, it allowed a fixed
+   `100 * Float64_threshold()`.
+ - `update_position!` and `fullsweep!` of an infinite MPS reject `exp_solver` with an error
+   of their own, as iDMRG has no time step. Before, the call failed with a `MethodError`, or
+   with "Unknown option `time_step`" when a time step was given.
+ - The warning of `vumps!` about a stage that converged with a large two-site gradient reads
+   "... two-site gradient ... >= `galerkin_tol` = ...", as the test is. Before, it read
+   "> tolerance" and did not give the tolerance.
+
+### Documentation
+
+ - Every example of a loop-free network starts from `linkdims = 32`, and the DMRG schedules of
+   these examples start at `maxdim = 32`. The last stage of the three-stage schedules starts
+   with a noise of `1e-5`: with `cutoff = 1e-12`, the former `1e-7` let no link grow, and that
+   stage stayed at the bond dimension of the one before.
+ - Troubleshooting has new entries for the new warning and errors, and for the two errors of
+   the options of the subspace expansion of loop-free networks, which were missing.
+ - The code examples of the documentation, the docstrings and the README build each object
+   before passing it on, and the pages of infinite MPS show the high-level functions (`vumps`,
+   `idmrg1`, `idmrg2`) before the ones that take a `UnitCellEnvs`.
+
 ## v1.1.0
 
 ### Changes in behavior
