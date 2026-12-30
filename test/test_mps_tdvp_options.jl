@@ -118,11 +118,16 @@ include("helpers.jl")
                                                extension_maxdim = 4, outputlevel = 0)
         @test_throws "`tdvpsweep!()`: `eigthreshold` has no effect with a time step" (
             tdvpsweep!(engine, -im * dt; eigthreshold = 1e-8, outputlevel = 0))
+        msg = "`tdvpsweep!()`: `noise` cannot be used in time evolution"
+        @test_throws msg tdvpsweep!(engine, -im * dt; nsite = 2, noise = 1e-4, outputlevel = 0)
+        @test_throws msg tdvpsweep!(engine, -im * dt; noise = -1e-4, outputlevel = 0)
+        # The sweeps refuse it too, as they evolve backward with a time step
         msg = "`noise` must be zero with `reverse_step = true`"
-        @test_throws "`update_position!()`: $msg" tdvpsweep!(engine, -im * dt; nsite = 2,
-                                                              noise = 1e-4, outputlevel = 0)
-        @test_throws "`dynamic_fullsweep!()`: $msg" tdvpsweep!(engine, -im * dt; noise = -1e-4,
-                                                                outputlevel = 0)
+        @test_throws "`update_position!()`: $msg" update_position!(
+            engine.sysenv, exp_solver, 1, 2, "left"; time_step = -0.5im * dt, noise = 1e-4)
+        @test_throws "`dynamic_fullsweep!()`: $msg" dynamic_fullsweep!(
+            engine.sysenv, exp_solver, engine.swdata; time_step = -0.5im * dt, noise = -1e-4,
+            outputlevel = 0)
         # A sweep that stops with an error is not counted
         @test sweepcount(engine) == 0
     end

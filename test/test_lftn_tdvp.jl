@@ -138,8 +138,11 @@ include("helpers.jl")
                                                sweeppath = [leaves; setdiff(path, leaves)],
                                                outputlevel = 0)
         @test_throws ErrorException getentropy(engine)
-        @test_throws "`fullsweep!()`: `noise` cannot be used with `time_step`" tdvpsweep!(
+        @test_throws "`tdvpsweep!()`: `noise` cannot be used in time evolution" tdvpsweep!(
             engine, -im * dt; noise = 1e-3, outputlevel = 0)
+        @test_throws "`fullsweep!()`: `noise` cannot be used with `time_step`" fullsweep!(
+            engine.sysenv, exp_solver, engine.swdata; time_step = -0.5im * dt, noise = 1e-3,
+            outputlevel = 0)
         # A sweep that stops with an error is not counted
         @test sweepcount(engine) == 2
     end

@@ -44,7 +44,8 @@ For a loop-free network, the links of the initial network must also be able to g
 
 With a built-in solver, the functions check every named argument, so that a misspelled option
 does not go unnoticed. The options of a user-defined solver are not checked. The functions of
-Clifford-augmented MPS and of infinite MPS check their options in the same way. Check the
+Clifford-augmented MPS and of infinite MPS check their options in the same way, and so does
+`measure` of an operator on every site, whose only named argument is `sites`. Check the
 spelling against the option lists of the API reference, e.g., [Sweeps of MPS](mps/sweep.md)
 and [Sweeps of loop-free networks](lftn/sweep.md).
 
@@ -255,12 +256,15 @@ time step as its second argument.
 ### Noise and the backward steps of TDVP
 
 ```text
+`tdvpsweep!()`: `noise` cannot be used in time evolution !!
 `...()`: `noise` must be zero with `reverse_step = true` !!
 ```
 
-The backward steps of the TDVP of an MPS cannot be combined with noise of either sign. When a
-`time_step` is given to `fullsweep!`, `dynamic_fullsweep!` or `update_position!` of an MPS,
-`reverse_step = true` is the default, so do not give `noise`. For a loop-free network, see
+The backward steps of TDVP cannot be combined with noise. `tdvpsweep!` therefore rejects a
+nonzero `noise`, for an MPS, a loop-free network and a Clifford-augmented MPS. The second
+message comes from `dynamic_fullsweep!`, or from `update_position!` of an MPS, which
+`fullsweep!` calls. With a `time_step`, `reverse_step = true` is their default. In both cases,
+leave out `noise`. For the sweeps of a loop-free network, see
 [TDVP of loop-free networks](#TDVP-of-loop-free-networks).
 
 ### Automatic expansion with `nsite = 1` or `2`
@@ -353,7 +357,7 @@ The four messages, in order, have these causes and fixes:
    `nsite = 1`;
  - a network has no middle bond, so the sweeps record no entropy: measure it with
    `entanglement_entropy(getpsi(engine), link)`;
- - a TDVP sweep cannot use noise: leave out `noise`;
+ - a TDVP sweep, `fullsweep!` with a `time_step`, cannot use noise: leave out `noise`;
  - the path must reach each node from a node already visited: in a `sweeppath` of your own,
    every node after the first must be a neighbor of an earlier one, as in the default path.
 
@@ -535,7 +539,7 @@ below the tolerance, but in an iteration that did not close the gauge.
 
 ```text
 `vumps!()`: Stage ... not converged; bonds [...] below maxdim could not grow.
-`vumps!()`: Stage ... converged with bonds [...] below maxdim, two-site gradient ... > tolerance; may or may not be a problem.
+`vumps!()`: Stage ... converged with bonds [...] below maxdim, two-site gradient ... >= `galerkin_tol` = ...; may or may not be a problem.
 ```
 
 The growth adds the directions of the two-site update of a bond, projected onto the complement
@@ -571,6 +575,16 @@ sweeps, with grown environments. It then serves only further sweeps. Read the st
 `getpsi`, or finish with `idmrg!`, which brings `sysenv` back to the mixed canonical form.
 Neither a new sweep nor `getpsi` can start in the middle of a sweep (see
 [iDMRG sweeps by hand](ucmps/advanced.md#iDMRG-sweeps)).
+
+### A solver for time evolution in iDMRG
+
+```text
+`...()`: iDMRG cannot use `exp_solver`, which needs a time step !!
+```
+
+`update_position!` and `fullsweep!` of a `UnitCellEnvs` solve the eigenvalue problem of iDMRG,
+which has no time step. Give them `eig_solver`, or a solver of your own (see
+[the sweeps and updates of iDMRG](ucmps/idmrg.md#Sweeps-and-updates)).
 
 ### A noncanonical cell after the last iDMRG sweep
 
@@ -690,7 +704,9 @@ complex value.
 The entropy is computed from the weights of the Schmidt states of a bond, which add up to the
 squared norm of the state. For a state without unit norm, the weights are divided by their
 sum, which gives the entropy of the normalized state. Normalize the state with `normalize!`
-to avoid the warning.
+to avoid the warning. Rounding errors are allowed: the warning appears only when the sum
+differs from 1 by more than `10 * Float64_threshold()` times the number of weights, or by more
+than `1e-10`.
 
 ## Other problems
 

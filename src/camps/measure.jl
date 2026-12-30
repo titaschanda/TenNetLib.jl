@@ -105,6 +105,7 @@ Returns the expectation values of the operator named `opstr` on every site, or o
 """
 function measure(::Type{T}, circuit::CliffordCircuit, phi::MPS, opstr::String;
                  kwargs...)::Vector{T} where T <: Union{ComplexF64, Float64}
+    _check_known_options("measure", kwargs, (:sites,))
     sites = get(kwargs, :sites, 1 : length(phi))
     return T[measure(T, circuit, phi, opstr, pos) for pos in sites]
 end

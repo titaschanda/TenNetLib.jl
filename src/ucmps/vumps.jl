@@ -820,11 +820,13 @@ function vumps!(sysenv::UnitCellEnvs, params::VUMPSParams; kwargs...)::VUMPSData
             below = [ii for ii = 1 : L if dims[ii] < maxdim]
             grads = [norm(_project_twosite(sysenv.psi, ii, _gradient_twosite(sysenv, ii)))
                      for ii in below]
-            large = below[grads .>= params.galerkin_tol[stage]]
+            tol = params.galerkin_tol[stage]
+            large = below[grads .>= tol]
             if !isempty(large)
                 @warn "`$fname()`: Stage $stage converged with bonds $large below maxdim, " *
-                      "two-site gradient $(round(maximum(grads), sigdigits = 2)) > " *
-                      "tolerance; may or may not be a problem."
+                      "two-site gradient $(round(maximum(grads), sigdigits = 2)) >= " *
+                      "`galerkin_tol` = $(round(tol, sigdigits = 2)); may or may not be " *
+                      "a problem."
             end
             if outputlevel > 0
                 println(_rule)

@@ -4,7 +4,9 @@
 function _entropy(p::Vector{Float64})::Float64
 
     norm = sum(p)
-    if abs(norm - 1.0) > 100 * Float64_threshold()
+    # Even for a normalized state, the weights add up to 1 only up to the rounding errors of
+    # the canonical form, which grow with their number; never more than 1e-10
+    if abs(norm - 1.0) > min(1e-10, 10 * length(p) * Float64_threshold())
         @warn "`entanglement_entropy()`: The state does not have unit norm; the " *
               "eigenvalues are normalized."
         p /= norm
@@ -257,6 +259,7 @@ warning if an imaginary part is larger than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::MPS, opstr::String;
                  kwargs...) where T <: Union{ComplexF64, Float64}
+    _check_known_options("measure", kwargs, (:sites,))
     N = length(psi)
     sites = get(kwargs, :sites, 1:N)
     return map(pos -> measure(T, psi, opstr, pos), sites)

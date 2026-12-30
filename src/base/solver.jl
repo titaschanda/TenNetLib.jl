@@ -240,12 +240,17 @@ end
 
 #################################################################################
 
-# `tdvpsweep!` sets the time step of each half sweep and always evolves backward
+# `tdvpsweep!` sets the time step of each half sweep and always takes the backward steps,
+# which cannot be combined with noise. A noise below the threshold counts as none, as in the
+# sweeps, so that `noise = 0.0` stays allowed.
 function _check_tdvp_options(kwargs)::Nothing
     for key in (:time_step, :reverse_step)
         haskey(kwargs, key) &&
             error("`tdvpsweep!()`: `$key` is set by `tdvpsweep!` and cannot be given !!")
     end
+    noise::Float64 = get(kwargs, :noise, 0.0)
+    _noiseless(noise) ||
+        error("`tdvpsweep!()`: `noise` cannot be used in time evolution !!")
     return nothing
 end
 

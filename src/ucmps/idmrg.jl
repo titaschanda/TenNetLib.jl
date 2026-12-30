@@ -138,6 +138,7 @@ the bond between two cells.
  - `sysenv::UnitCellEnvs`: Holds the state and its environments. Modified.
  - `solver`: Solver for the update: `eig_solver`, or a user-defined solver called as
    `solver(heff, phi0, nothing; kwargs...)`, where `heff` applies the effective Hamiltonian.
+   Not `exp_solver`: iDMRG has no time step.
  - `pos::Int`: Position of the site (`nsite = 1`), or of the first site of the bond
    (`nsite = 2`), in `1 : L`.
  - `nsite::Int`: `1` for a single-site update, `2` for a two-site update.
@@ -193,6 +194,10 @@ function update_position!(sysenv::UnitCellEnvs, solver, pos::Int, nsite::Int, or
                           kwargs...)::Tuple{Union{Float64, ComplexF64}, Float64,
                                             Vector{Float64}}
     fname = "update_position!"
+    # Checked before the options: a call with `exp_solver` usually brings `time_step`, which
+    # would be reported as unknown
+    solver == exp_solver &&
+        error("`$fname()`: iDMRG cannot use `exp_solver`, which needs a time step !!")
     _check_options(fname, solver, kwargs, _idmrg_update_options; pairing = false)
     _check_cell_size(fname, sysenv.psi)
     L = length(sysenv.psi)
@@ -356,7 +361,7 @@ The environments grow as in any sweep, and nothing is added to `swdata`.
  - `sysenv::UnitCellEnvs`: Holds the state and its environments. Modified.
  - `solver`: Solver for the updates: `eig_solver`, or a user-defined solver called as
    `solver(heff, phi0, nothing; kwargs...)`, where `heff` applies the effective Hamiltonian.
-   Not used with `optimize = false`.
+   Not `exp_solver`: iDMRG has no time step. Not used with `optimize = false`.
  - `nsite::Int`: `1` for single-site updates, `2` for two-site updates.
  - `swdata::SweepData`: The data of the sweeps. Updated (not with `optimize = false`).
 
@@ -410,11 +415,15 @@ See [`eig_solver`](@ref). The defaults are those of the finite DMRG, except
 function fullsweep!(sysenv::UnitCellEnvs, solver, nsite::Int, swdata::SweepData;
                     kwargs...)::NamedTuple{(:energy_change, :entropy_change)}
     fname = "fullsweep!"
+    optimize::Bool = get(kwargs, :optimize, true)
+    # Checked before the options: a call with `exp_solver` usually brings `time_step`, which
+    # would be reported as unknown. A sweep with `optimize = false` does not use the solver.
+    optimize && solver == exp_solver &&
+        error("`$fname()`: iDMRG cannot use `exp_solver`, which needs a time step !!")
     _check_options(fname, solver, kwargs, _idmrg_sweep_options; pairing = false)
     _check_cell_size(fname, sysenv.psi)
     nsite in (1, 2) || error("`$fname()`: `nsite` must be 1 or 2 !!")
     _check_between_sweeps(fname, sysenv)
-    optimize::Bool = get(kwargs, :optimize, true)
     outputlevel::Int = get(kwargs, :outputlevel, 1)
     noise::Float64 = get(kwargs, :noise, 0.0)
     updkwargs = _without_options(kwargs, (:outputlevel, :optimize))

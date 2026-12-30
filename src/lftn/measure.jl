@@ -81,6 +81,7 @@ warning if an imaginary part is larger than `100 * Float64_threshold()`.
 """
 function measure(::Type{T}, psi::AbstractLFTN, opstr::String;
                  kwargs...) where T <: Union{ComplexF64, Float64}
+    _check_known_options("measure", kwargs, (:sites,))
     N = numsites(psi)
     sites = get(kwargs, :sites, 1:N)
     return map(pos -> measure(T, psi, opstr, pos), sites)
